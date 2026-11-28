@@ -10,7 +10,17 @@ const SERVER_FIELD: Record<string, string> = {
   "Work plan already assigned": "Kế hoạch đã phân công hoặc mời nhân viên; không thể sửa nội dung ca",
   "Work plan already answered": "Kế hoạch đã có phản hồi",
   "Work plan mismatch": "Bè, ngày và loại việc phải khớp kế hoạch đã duyệt",
-  "Plan responsible": "Người phụ trách phải có quyền phân công tại vùng này và đã nhận kế hoạch",
+  "Plan responsible": "Người phụ trách phải có quyền phân công tại vùng này",
+  // Kế hoạch ngày làm (`api/work-day-plans`).
+  "Required people": "Số người cần (từ 1 đến 500)",
+  "Starts at": "Giờ bắt đầu (phải trong ngày làm)",
+  "Expected end at": "Giờ dự kiến xong (phải sau giờ bắt đầu)",
+  "Nursery batch": "Lô ươm",
+  "Deadline minutes": "Hạn trả lời (15, 30 hoặc 60 phút)",
+  "Work day plan": "Kế hoạch ngày làm",
+  People: "Số người (từ 1 đến 500)",
+  "Rate per session": "Tiền công mỗi buổi (số nguyên, không âm)",
+  "Payee name": "Tên người nhận tiền",
   "Requested cages": "Số lồng đặt mua",
   "Accepted cages": "Số lồng chấp nhận",
   "Pickup date": "Ngày nhận hàng",
@@ -237,6 +247,25 @@ function fieldName(d: ProblemDetails): string {
   return SERVER_FIELD[field] ?? "Thông tin đã nhập";
 }
 
+/**
+ * Lý do từ chối của kế hoạch ngày làm (`reasonCode` của MSG-GEN-09): cổng vào ca, cổng ghi nhận và các thao tác nhân lực.
+ * Câu nào cũng nói cách xử lý để người dùng biết làm gì tiếp.
+ */
+const PLAN_REASON: Record<string, string> = {
+  PLAN_SHORT_OF_PEOPLE: "Kế hoạch chưa đủ người. Mời thêm người, thêm người thuê ngoài hoặc giảm số người cần rồi thử lại.",
+  PLAN_REQUIRED: "Cần có kế hoạch ngày làm. Hãy tạo hoặc chọn kế hoạch của ngày và nơi này trong mục Hôm nay, thêm người vào kế hoạch rồi thử lại.",
+  PLAN_CLOSED: "Kế hoạch đã hoàn thành hoặc đã hủy nên không thao tác thêm được.",
+  PLAN_MISMATCH: "Kế hoạch không khớp loại việc hoặc nơi làm của bản ghi này. Hãy chọn đúng kế hoạch.",
+  PLAN_FULL: "Kế hoạch đã đủ người nên không mời thêm được. Tăng số người cần nếu muốn mời thêm.",
+  PAST_DAY: "Ngày làm đã qua nên không mời hay xác nhận thêm người được.",
+  PLAN_STARTED: "Kế hoạch đang làm nên không đổi ngày hoặc nơi làm được.",
+  PLAN_NOT_RUNNING: "Chỉ hoàn thành được kế hoạch đã đủ người và đã đến ngày làm.",
+  HARVEST_FROM_PLAN: "Kế hoạch thu hoạch đi theo dòng của kế hoạch thu hoạch (KHT): tạo, đổi và hủy ở đó.",
+  OUTSIDER_PAID: "Khoản người thuê ngoài này đã trả tiền nên không sửa hay xóa được.",
+  OUTSIDER_VOUCHER: "Phiếu chi của khoản người thuê ngoài không hủy được.",
+  ASSIGNMENT_ON_PLAN: "Phân công này thuộc một kế hoạch ngày làm. Hãy đổi trong kế hoạch.",
+};
+
 /** Lý do chưa chốt được bảng lương (MSG-LABOR-28), chỉ có trong `detail` tiếng Anh. */
 function payrollNotReady(detail: string) {
   const reasons = [
@@ -291,6 +320,10 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   // Mã cũ của MSG-GEN-09. Khiếu nại và vật tư sửa bè nói rõ lý do; các trường hợp khác giữ câu chung.
   MSG61: (d) => {
     const detail = String(d.detail ?? "");
+    const planReason = PLAN_REASON[String(d.reasonCode ?? "")];
+    if (planReason) return planReason;
+    const jobName = (d.parameters as { job_name?: unknown } | undefined)?.job_name;
+    if (typeof jobName === "string") return `Chưa có loại việc “${jobName}” đang dùng. Chủ HTX cần thêm loại việc này rồi mới xác nhận người được.`;
     if (d.reasonCode === "WEIGHING_NOT_AGREED") return `Thương lái chưa đồng ý số cân của lô ${String(d.lotCode ?? "")}, nên chưa lập hóa đơn được.`;
     if (d.cycleId) return "Ngày này thuộc chu kỳ nuôi đã đóng nên không ghi hay sửa được. Hãy chọn ngày khác.";
     if (/under a quality claim/i.test(detail)) return "Hóa đơn này đang có khiếu nại chờ HTX trả lời.";

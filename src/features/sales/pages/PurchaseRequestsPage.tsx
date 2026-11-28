@@ -6,7 +6,6 @@ import FormError from "@/components/FormError/FormError";
 import { PurchaseBadge, PurchaseFacts, PurchasePager, PURCHASE_FILTERS } from "@/features/sales/components/PurchaseRequest/PurchaseRequest";
 import SalesGate from "@/features/sales/components/SalesGate/SalesGate";
 import OrderHarvestPlans from "@/features/sales/components/OrderHarvestPlans/OrderHarvestPlans";
-import PurchaseStaffing from "@/features/sales/components/PurchaseStaffing/PurchaseStaffing";
 import { Chips } from "@/components/Chips/Chips";
 import { Empty } from "@/components/Empty/Empty";
 import { Loadable } from "@/components/Loadable/Loadable";
@@ -39,14 +38,13 @@ function Inbox() {
   // Mở thẳng yêu cầu khi đi từ thông báo (`?open=<id>`).
   useEffect(() => { if (openId) void open(openId); }, [openId]);
   const choose = (accept: boolean) => {
-    if (!selected || (accept && !selected.staffing?.hasEnoughStaff)) return;
+    if (!selected) return;
     setDecision(accept); setCages(String(selected.staffing?.cages ?? selected.requestedCages));
     setPickup(selected.staffing?.pickupDate ?? selected.pickupDate); setNote(""); setPayLater(false); setError("");
   };
   const save = async () => {
     if (!selected || decision === null || lock.current) return;
     const count = wholeCages(cages);
-    if (decision && !selected.staffing?.hasEnoughStaff) { setError("Chưa đủ nhân viên đồng ý ca để nhận đơn."); return; }
     if (decision && (count === null || count > selected.requestedCages)) { setError("Số lồng chấp nhận phải là số nguyên từ 1 đến số lồng đặt mua."); return; }
     if (decision && pickupDateError(pickup)) { setError(pickupDateError(pickup)); return; }
     if (!decision && !note.trim()) { setError("Nhập lý do từ chối cho thương lái."); return; }
@@ -60,16 +58,15 @@ function Inbox() {
   const backToList = () => { if (lock.current) return; setSelected(null); setError(""); setNotice(""); void list.reload(); };
   const canDecide = !!owner && !!selected && (isAwaitingAnswer(selected.statusId));
   const footer = canDecide ? <div className="sheet-actions">
-    <Button fullWidth size="large" disabled={busy || !selected.staffing?.hasEnoughStaff} onClick={() => choose(true)}>Chấp nhận đơn</Button>
+    <Button fullWidth size="large" disabled={busy} onClick={() => choose(true)}>Chấp nhận đơn</Button>
     <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => choose(false)}>Từ chối đơn</Button>
   </div> : undefined;
   return <ManagePage title={selected ? "Chi tiết yêu cầu mua" : "Yêu cầu mua của thương lái"} footer={footer} onBack={selected ? backToList : undefined}>
     {notice && <p className="card form sales-notice" role="status">{notice}</p>}{decision === null && <FormError text={error} />}
     {selected ? <>
       <PurchaseFacts row={selected} />
-      {owner && <PurchaseStaffing key={selected.id} row={selected} onUpdated={row => { setSelected(row); void list.reload(); }} />}
       {owner && selected.statusId === PURCHASE_STATUS.accepted && selected.salesOrderId && <OrderHarvestPlans key={`plans-${selected.id}`} salesOrderId={selected.salesOrderId} salesOrderCode={selected.salesOrderCode ?? null} />}
-      <div className="button-stack">{canDecide && !selected.staffing?.hasEnoughStaff && <p className="form__hint">Chưa đủ nhân viên đồng ý ca nên chưa thể chấp nhận đơn.</p>}<Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void open(selected.id)}>Cập nhật yêu cầu</Button></div>
+      <div className="button-stack"><Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void open(selected.id)}>Cập nhật yêu cầu</Button></div>
     </> : <>
       <p className="sales-filter-label">Lọc theo trạng thái</p>
       <Chips options={PURCHASE_FILTERS} value={filter} onChange={v => { setFilter(v); setPage(1); }} />

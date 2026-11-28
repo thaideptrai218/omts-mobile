@@ -1,69 +1,94 @@
-import type { WorkDayPlan, WorkDayPlanStatus } from "@/features/workforce/models/WorkDayPlan";
-import { useRef, useState } from "react";
-import { Button, Input } from "zmp-ui";
+import type { WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
+import { useEffect, useState } from "react";
+import { Button } from "zmp-ui";
 import { Badge } from "@/components/Badge/Badge";
-import FormError from "@/components/FormError/FormError";
+import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
+import { Facts } from "@/components/Facts/Facts";
 import { Loadable } from "@/components/Loadable/Loadable";
+import { ReasonSheet } from "@/components/ReasonSheet/ReasonSheet";
+import { PlanAttendance } from "@/features/workforce/components/PlanAttendance/PlanAttendance";
+import { PlanMembers } from "@/features/workforce/components/PlanMembers/PlanMembers";
+import { PlanOutsiders } from "@/features/workforce/components/PlanOutsiders/PlanOutsiders";
+import { PlanRecord } from "@/features/workforce/components/PlanRecord/PlanRecord";
+import { cancelWorkDayPlan, completeWorkDayPlan, getWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
+import { dayTime, KIND_TEXT, planHours, planStatus } from "@/features/workforce/utils/workPlanText";
+import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
-import { purchaseShiftInvitations } from "@/features/sales/services/purchaseStaffingService";
-import { assignWorkPlan, getWorkPlan, respondWorkPlan, workPlanEmployees } from "@/features/workforce/services/workDayPlanService";
 import { date } from "@/utils/format";
-import { errorText } from "@/utils/errorText";
 import "@/features/workforce/styles/workforce.scss";
 
-const LABEL: Record<WorkDayPlanStatus, string> = { PENDING_MANAGER: "Chờ quản lý nhận kế hoạch", DECLINED: "Quản lý từ chối", READY_TO_ASSIGN: "Chờ người phụ trách phân công", AWAITING_STAFF: "Chờ nhân viên phản hồi", ASSIGNED: "Đã phân công", CLOSED: "Đơn đã đóng" };
-
-export function WorkPlanBadge({ status }: { status: WorkDayPlanStatus }) {
-  return <Badge text={LABEL[status]} tone={status === "DECLINED" ? "danger" : status === "ASSIGNED" ? "success" : "warning"} />;
+/** "3/5 người, đủ người" hoặc "3/5 người, còn thiếu 2". */
+function staffingText(plan: WorkDayPlan) {
+  const s = plan.staffing;
+  return `${s.present}/${s.required} người, ${s.full ? "đủ người" : `còn thiếu ${s.missing}`}`;
 }
 
-export default function WorkDayPlanDetail({ plan, onUpdated }: { plan: WorkDayPlan; onUpdated: (plan: WorkDayPlan) => void }) {
-  const [reason, setReason] = useState(""); const [ids, setIds] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false); const lock = useRef(false);
-  const [error, setError] = useState(""); const [notice, setNotice] = useState("");
-  const employees = useLoad(() => plan.canAssign ? workPlanEmployees(plan.id) : Promise.resolve([]), [plan.id, plan.rowVersion, plan.canAssign]);
-  const invitations = useLoad(() => plan.purchaseRequestId ? purchaseShiftInvitations(plan.purchaseRequestId) : Promise.resolve([]), [plan.id, plan.rowVersion]);
-  const run = async (action: () => Promise<WorkDayPlan>, message: string) => {
-    if (lock.current) return;
-    lock.current = true; setBusy(true); setError(""); setNotice("");
-    try { const updated = await action(); setIds([]); setReason(""); onUpdated(updated); setNotice(message); }
-    catch (e) { setError(errorText(e)); } finally { lock.current = false; setBusy(false); }
+/**
+ * Chi tiết kế hoạch ngày làm: thông tin chung, người tham gia, người thuê ngoài, chấm công và ghi nhận. Mọi thao tác máy chủ
+ * trả về cả kế hoạch; màn thay bản cũ và báo `onChanged` để danh sách tải lại khi quay về.
+ */
+export default function WorkDayPlanDetail({ planId, onChanged }: { planId: string; onChanged: (plan: WorkDayPlan) => void }) {
+  const loaded = useLoad(() => getWorkDayPlan(planId), [planId]);
+  const { busy, run } = useAction();
+  const [completing, setCompleting] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+
+  const setPlan = (plan: WorkDayPlan) => loaded.setData(plan);
+  // Báo màn chứa khi kế hoạch tải xong hoặc đổi ngày, để danh sách theo đúng ngày của kế hoạch.
+  const workDate = loaded.data?.workDate;
+  useEffect(() => { if (loaded.data) onChanged(loaded.data); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workDate]);
+  // Tải lại lặng lẽ sau khi vào ca hoặc ra ca: lỗi ở đây không làm hỏng thao tác vừa xong.
+  const refresh = async () => { try { setPlan(await getWorkDayPlan(planId)); } catch { /* giữ bản đang hiện */ } };
+  const complete = async () => {
+    const plan = loaded.data;
+    if (!plan) return;
+    const updated = await run(() => completeWorkDayPlan(plan), "Đã đánh dấu kế hoạch hoàn thành.");
+    setCompleting(false);
+    if (updated) setPlan(updated);
   };
-  const respond = (approved: boolean) => {
-    if (!approved && !reason.trim()) { setError("Nhập lý do từ chối kế hoạch."); return; }
-    void run(() => respondWorkPlan(plan.id, { approved, reason: reason.trim(), rowVersion: plan.rowVersion }), approved ? "Đã nhận kế hoạch. Bạn có thể phân công nhân viên." : "Đã gửi lý do từ chối cho Chủ HTX.");
+  const cancel = async (reason: string) => {
+    const plan = loaded.data;
+    if (!plan) return false;
+    const updated = await run(() => cancelWorkDayPlan(plan, reason), "Đã hủy kế hoạch.");
+    if (updated) setPlan(updated);
+    return !!updated;
   };
-  const invited = new Set(invitations.data?.map(i => i.employeeId));
-  return <div className="card form">
-    <h3 className="block__title">{plan.jobName} · {date(plan.workDate)}</h3>
-    <WorkPlanBadge status={plan.status} />
-    <p>Bè {plan.raftCode} · {plan.zoneName}</p>
-    <p>Phụ trách: {plan.responsibleName}</p>
-    {plan.requestCode && <p>Đơn {plan.requestCode} · {plan.cages} lồng · {plan.approvedEmployees}/{plan.requiredEmployees} người đồng ý</p>}
-    {plan.note && <p>{plan.note}</p>}
-    {plan.responseReason && <p className="form__hint">Phản hồi quản lý: {plan.responseReason}</p>}
-    {plan.canRespond && <>
-      <Input.TextArea label="Phản hồi (bắt buộc khi từ chối)" value={reason} maxLength={500} disabled={busy} onChange={e => setReason(e.target.value)} />
-      <Button fullWidth size="large" disabled={busy} onClick={() => respond(true)}>Đồng ý nhận kế hoạch</Button>
-      <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => respond(false)}>Từ chối kế hoạch</Button>
-    </>}
-    <Loadable data={invitations.data} error={invitations.error} reload={() => void invitations.reload()}>{items => items.map(i => <p key={i.id}>{i.employeeName} · {i.approved === null ? "Chờ trả lời" : i.approved ? "Đồng ý" : `Từ chối: ${i.reason ?? ""}`}</p>)}</Loadable>
-    {plan.canAssign && <>
-      <h3 className="block__title">{plan.purchaseRequestId ? "Mời nhân viên xác nhận ca" : "Phân công nhân viên"}</h3>
-      {plan.purchaseRequestId && <p className="form__hint">Khi đủ người đồng ý, Chủ HTX mới quyết định nhận đơn. Phân công sẽ được chốt khi nhận đơn.</p>}
-      <Loadable data={employees.data} error={employees.error} reload={() => void employees.reload()}>{items => {
-        const open = items.filter(e => !invited.has(e.id));
-        // Danh sách rỗng thì nói rõ vì sao nút bên dưới không bấm được.
-        if (!open.length) return <p className="form__hint">{items.length ? "Đã mời hết nhân viên có thể mời." : "Chưa có nhân viên nào để chọn."}</p>;
-        return <div className="crew-list">{open.map(e => <label className="crew-choice" key={e.id}>
-          <input type="checkbox" checked={ids.includes(e.id)} disabled={busy || !e.available} onChange={event => setIds(current => event.target.checked ? [...current, e.id] : current.filter(id => id !== e.id))} />
-          <span>{e.name}{e.unavailableReason ? ` · ${e.unavailableReason}` : ""}</span>
-        </label>)}</div>;
-      }}</Loadable>
-      <Button fullWidth size="large" disabled={busy || !ids.length || !!employees.error || !!invitations.error} loading={busy} onClick={() => void run(() => assignWorkPlan(plan.id, { employeeIds: ids, rowVersion: plan.rowVersion }), plan.purchaseRequestId ? "Đã gửi lời mời ca cho nhân viên." : "Đã phân công và thông báo cho nhân viên.")}>{plan.purchaseRequestId ? "Gửi lời mời ca" : "Xác nhận phân công"}</Button>
-    </>}
-    <FormError text={error} />
-    {notice && <p role="status">{notice}</p>}
-    <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void run(() => getWorkPlan(plan.id), "Đã cập nhật kế hoạch.")}>Cập nhật kế hoạch</Button>
-  </div>;
+
+  return <Loadable data={loaded.data} error={loaded.error} reload={() => void loaded.reload()}>{plan => <>
+    <div className="card form">
+      <h3 className="block__title">{plan.code} · {KIND_TEXT[plan.kind]}</h3>
+      <div><Badge {...planStatus(plan.status)} /></div>
+      {plan.status === "Staffing" && <p className="form__hint">Chưa đủ người nên chưa vào ca và chưa ghi nhận được. Mời thêm người, thêm người thuê ngoài hoặc giảm số người cần.</p>}
+      {plan.status === "Cancelled" && <p className="form__hint">Kế hoạch đã hủy{plan.cancelReason ? `: ${plan.cancelReason}` : "."}</p>}
+    </div>
+    <Facts items={[
+      ["Ngày làm", date(plan.workDate)],
+      ["Giờ làm", planHours(plan)],
+      ["Vùng", plan.zone.name],
+      ["Bè", plan.raft?.code ?? null],
+      ["Lô ươm đang chăm", plan.nurseryBatch?.code ?? null],
+      ["Kế hoạch thu hoạch", plan.harvestPlan ? `${plan.harvestPlan.harvestPlanCode}, dòng ${plan.harvestPlan.lineNumber}` : null],
+      ["Người phụ trách", plan.responsible.name],
+      ["Người tạo", plan.createdBy],
+      ["Số người", staffingText(plan)],
+      ["Ghi chú", plan.note],
+      ["Hoàn thành lúc", plan.completedAt ? dayTime(plan.completedAt) : null],
+    ]} />
+    <PlanMembers plan={plan} onPlan={setPlan} />
+    <PlanOutsiders plan={plan} onPlan={setPlan} />
+    <PlanAttendance plan={plan} onRefresh={refresh} />
+    <PlanRecord plan={plan} />
+    <div className="button-stack">
+      {plan.allowed.canComplete && <Button fullWidth size="large" disabled={busy} onClick={() => setCompleting(true)}>Hoàn thành kế hoạch</Button>}
+      <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void loaded.reload()}>Cập nhật kế hoạch</Button>
+      {plan.allowed.canCancel && <Button fullWidth size="large" variant="tertiary" type="danger" disabled={busy} onClick={() => setCancelling(true)}>Hủy kế hoạch</Button>}
+    </div>
+    <ConfirmSheet visible={completing} busy={busy} title="Hoàn thành kế hoạch?" confirmText="Đúng, đã làm xong"
+      message={<p>Đánh dấu kế hoạch {plan.code} đã làm xong. Nên làm sau khi mọi người đã ra ca.</p>}
+      onClose={() => { if (!busy) setCompleting(false); }} onConfirm={() => void complete()} />
+    <ReasonSheet visible={cancelling} busy={busy} danger title="Hủy kế hoạch?" confirmText="Hủy kế hoạch"
+      intro="Phân công của những người chưa vào ca sẽ bị gỡ. Người đã vào ca thì không hủy được."
+      onClose={() => setCancelling(false)} onConfirm={cancel} />
+  </>}</Loadable>;
 }

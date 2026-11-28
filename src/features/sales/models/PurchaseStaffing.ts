@@ -15,31 +15,6 @@ export type PurchaseStaffing = {
   note: string | null;
 };
 
-export type PlanPurchaseStaffing = {
-  cages: number;
-  workDate: string;
-  pickupDate: string;
-  cagesPerEmployeePerDay: number;
-  employeeIds: string[];
-  note: string;
-};
-
-export type StaffingEmployeeOption = {
-  id: string;
-  name: string;
-  available: boolean;
-  unavailableReason: string | null;
-};
-
-export type PurchaseShiftInvitation = {
-  id: string;
-  employeeId: string;
-  employeeName: string;
-  approved: boolean | null;
-  reason: string | null;
-  respondedAt: string | null;
-};
-
 export type MyPurchaseShift = {
   id: string;
   purchaseRequestId: string;
