@@ -5,7 +5,7 @@ import { loadPermissions } from "@/features/auth/services/permissionsService";
 import { errorText } from "@/utils/errorText";
 
 /**
- * Chỗ chờ của các cổng quyền (Lương, Mua bán, Khiếu nại, Công việc) khi chưa có quyền của phiên. Tự tải lại quyền thay vì
+ * Chỗ chờ của các cổng quyền (Mua bán, Khiếu nại, Công việc) khi chưa có quyền của phiên. Tự tải lại quyền thay vì
  * chỉ chờ `SessionGuard`: lần tải đó bỏ qua lỗi (ví dụ mở app lúc mất mạng), nên trước đây màn đứng mãi ở "Đang tải...".
  * Lỗi thì hiện chữ lỗi và nút "Thử lại" như mọi màn khác.
  */
