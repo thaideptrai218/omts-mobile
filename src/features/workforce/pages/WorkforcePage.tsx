@@ -12,6 +12,7 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
 import { AttendanceMarkSheet, type AttendanceMark } from "@/features/workforce/components/AttendanceMarkSheet/AttendanceMarkSheet";
+import { usePlanOfEmployee } from "@/features/workforce/hooks/usePlanOfEmployee";
 import NativePicker from "@/features/workforce/components/NativePicker/NativePicker";
 import WorkforceGate from "@/features/workforce/components/WorkforceGate/WorkforceGate";
 import { useLoad } from "@/hooks/useLoad";
@@ -21,6 +22,7 @@ import { date, todayIso } from "@/utils/format";
 import {
   assignWork, changeCrew, checkIn, checkOut, crewStart, editWork, removeWork, staffCheckIn, staffCheckOut, staffList, workList, workLookups,
 } from "@/features/workforce/services/workforceService";
+import { workPlansPath } from "@/features/workforce/utils/workPlanText";
 import { attendanceStatus, clock, recordedText } from "@/features/workforce/utils/workText";
 import { isApiError } from "@/services/errors";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
@@ -33,6 +35,9 @@ type Choice = { id: string; name: string; note: string; disabled?: boolean };
 
 const TITLE: Record<Mode, string> = { assign: "Phân công nhân viên", edit: "Đổi bè hoặc loại việc", change: "Đổi việc cho đội", start: "Ghi giờ bắt đầu của đội" };
 const CONFIRM: Record<Mode, string> = { assign: "Xác nhận phân công", edit: "Lưu thay đổi", change: "Xác nhận đổi việc", start: "Ghi giờ vào cho đội" };
+/** Việc ngoài đồng (Thu hoạch, Ươm, Treo giống) chỉ đến từ kế hoạch ngày làm, không phân công ở bảng này. */
+const FIELD_JOBS = new Set(["thu hoạch", "ươm", "treo giống"]);
+const isFieldJob = (name: string) => FIELD_JOBS.has(name.trim().toLowerCase());
 const ids = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
 
 export default function WorkforcePage() { return <WorkforceGate mode="manager"><BoardContent /></WorkforceGate>; }
@@ -69,6 +74,7 @@ function BoardContent() {
   const zones = useLoad(zoneLookup, []);
   const rafts = useLoad(() => zone ? listRafts(zone, 101) : Promise.resolve([]), [zone]);
   const rows = useLoad(() => workList(day), [day]);
+  const plans = usePlanOfEmployee(day);
   const staff = useLoad(() => seesStaff ? staffList(day) : Promise.resolve([]), [day, seesStaff]);
   useEffect(() => {
     if (!zone && zones.data?.length) setZone((zones.data.find(z => can("WORK_ASSIGNMENTS", "Create", z.id)) ?? zones.data[0]).id);
@@ -90,7 +96,7 @@ function BoardContent() {
       close();
       const message = done(result);
       openSnackbar({ text: message.text, type: message.warning ? "warning" : "success", duration: message.warning ? 8000 : 3000 });
-      await Promise.all([rows.reload(), staff.reload(), lookup.reload()]);
+      await Promise.all([rows.reload(), staff.reload(), lookup.reload(), plans.reload()]);
     } catch (e) { if (!handled?.(e)) setError(errorText(e)); } finally { setBusy(false); }
   };
   // Người đã ở bè khác trong ngày mà chưa vào ca: server trả 409 MSG-LABOR-06, hỏi rồi gửi lại với moveExisting (LABOR-02.4).
@@ -160,7 +166,9 @@ function BoardContent() {
           {!a.checkedInAt && !a.checkedOutAt && <Button size="large" disabled={busy} onClick={() => { setMark({ id: a.id, staff: false, name: a.employeeName, detail: `${a.job} · bè ${a.raftCode ?? "—"}`, out: false, checkedIn: false }); setError(""); }}>Vào ca</Button>}
           {!a.checkedOutAt && <Button size="large" variant="secondary" disabled={busy} onClick={() => { setMark({ id: a.id, staff: false, name: a.employeeName, detail: `${a.job} · bè ${a.raftCode ?? "—"}`, out: true, checkedIn: !!a.checkedInAt }); setError(""); }}>Ra ca</Button>}
         </div>}
-        {!a.checkedInAt && !a.checkedOutAt && day >= todayIso() && <div className="action-row">
+        {plans.data?.get(a.employeeId) && <p className="form__hint">Thuộc kế hoạch {plans.data.get(a.employeeId)?.code}. Đổi hoặc gỡ trong kế hoạch.{" "}
+          <button type="button" className="link-button" onClick={() => navigate(workPlansPath(a.date, plans.data?.get(a.employeeId)?.id))}>Mở kế hoạch</button></p>}
+        {!plans.data?.get(a.employeeId) && !a.checkedInAt && !a.checkedOutAt && day >= todayIso() && <div className="action-row">
           {can("WORK_ASSIGNMENTS", "Edit", a.zoneId) && <Button size="large" variant="secondary" disabled={busy} onClick={() => open("edit", a)}>Đổi bè hoặc loại việc</Button>}
           {can("WORK_ASSIGNMENTS", "Delete", a.zoneId) && <Button size="large" variant="secondary" disabled={busy} onClick={() => { setRemoving(a); setError(""); }}>Gỡ phân công</Button>}
         </div>}
@@ -208,9 +216,11 @@ function BoardContent() {
           </div></Section>
           <Loadable data={lookup.data} error={lookup.error} reload={() => void lookup.reload()}>{data => <Section step={2} title="Loại việc"><div className="form">
             <Select label="Loại việc (bắt buộc)" placeholder="Chọn loại việc" value={job} onChange={v => setJob(String(v))} closeOnSelect>
-              {data.jobs.map(j => <Select.Option key={j.id} value={j.id} title={j.name} />)}
+              {data.jobs.filter(j => !isFieldJob(j.name)).map(j => <Select.Option key={j.id} value={j.id} title={j.name} />)}
             </Select>
-            {!data.jobs.length && <p className="form__hint">Chủ HTX cần thêm loại việc trước.</p>}
+            {!data.jobs.some(j => !isFieldJob(j.name)) && <p className="form__hint">Chủ HTX cần thêm loại việc trước.</p>}
+            <p className="form__hint">Việc ngoài đồng: tạo kế hoạch ngày làm.{" "}
+              <button type="button" className="link-button" onClick={() => { setMode(null); navigate(workPlansPath(day)); }}>Mở Hôm nay</button></p>
           </div></Section>}</Loadable>
         </>}
         {mode !== "edit" && <Section step={3} title={mode === "start" ? "Chọn người đã có mặt (bắt buộc)" : "Chọn ít nhất một nhân viên (bắt buộc)"}>{choices.length

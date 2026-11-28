@@ -23,7 +23,7 @@ import {
   completeSeeding, completionPreview, correctSeeding, CULTIVATION_LIMITS, getCycle, recordSeeding, removeSeeding, SEEDING_PHOTOS, seedingDraftError, seedingList, seedLots,
 } from "@/features/farming/services/cultivationService";
 import { getWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
-import { isConfirmed, planStatus } from "@/features/workforce/utils/workPlanText";
+import { isConfirmed, planStatus, workPlansPath } from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { date, num, todayIso } from "@/utils/format";
@@ -101,7 +101,7 @@ export default function SeedingPage() {
     close();
     if (saved.offerMarkComplete) { await data.reload(); await askCompletion(); return; }
     // Kế hoạch đã hoàn thành cùng phiên này: về chi tiết kế hoạch để thấy bản ghi.
-    navigate(`/manage/work-plans?plan=${planId}`, { replace: true });
+    navigate(workPlansPath(data.data?.plan?.workDate ?? todayIso(), planId), { replace: true });
   };
 
   const withReason = async (reason: string): Promise<boolean> => {

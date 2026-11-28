@@ -47,3 +47,6 @@ export function planHours(plan: Pick<WorkDayPlan, "startsAt" | "expectedEndAt">)
 
 /** "3/5 người" trong danh sách. */
 export const peopleText = (plan: Pick<WorkDayPlan, "staffing">) => `${plan.staffing.present}/${plan.staffing.required} người`;
+
+/** Màn Hôm nay với ngày và kế hoạch đang xem nằm trên đường dẫn, để quay lại từ màn khác về đúng chỗ. */
+export const workPlansPath = (day: string, plan?: string | null) => `/manage/work-plans?date=${day}${plan ? `&plan=${plan}` : ""}`;

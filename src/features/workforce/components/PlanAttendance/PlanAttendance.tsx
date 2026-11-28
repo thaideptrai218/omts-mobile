@@ -1,12 +1,14 @@
 import type { WorkRow } from "@/features/workforce/models/WorkAssignment";
 import type { WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
 import { useState } from "react";
-import { Button, useSnackbar } from "zmp-ui";
+import { Button, Input, Sheet, useSnackbar } from "zmp-ui";
 import { Badge } from "@/components/Badge/Badge";
+import FormError from "@/components/FormError/FormError";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { Section } from "@/components/Section/Section";
 import { AttendanceMarkSheet, type AttendanceMark } from "@/features/workforce/components/AttendanceMarkSheet/AttendanceMarkSheet";
-import { checkIn, checkOut, workList } from "@/features/workforce/services/workforceService";
+import NativePicker from "@/features/workforce/components/NativePicker/NativePicker";
+import { checkIn, checkOut, crewStart, workList } from "@/features/workforce/services/workforceService";
 import { attendanceStatus, clock, recordedText } from "@/features/workforce/utils/workText";
 import { isConfirmed, isOpenPlan, planPlace } from "@/features/workforce/utils/workPlanText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
@@ -33,6 +35,25 @@ export function PlanAttendance({ plan, onRefresh }: { plan: WorkDayPlan; onRefre
   const [mark, setMark] = useState<Mark | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [starting, setStarting] = useState(false);
+  const [startTime, setStartTime] = useState("");
+  const [reason, setReason] = useState("");
+
+  // Người đã xác nhận mà chưa có giờ vào: "Bắt đầu cả tổ" ghi giờ vào cho tất cả những người này cùng lúc.
+  const notStarted = crew.filter(m => { const r = rows.data?.find(x => x.employeeId === m.employeeId); return r && !r.checkedInAt && !r.checkedOutAt; });
+  const startCrew = async () => {
+    if (busy || !plan.raft) return;
+    if (!startTime || !reason.trim()) { setError("Nhập giờ đội bắt đầu và lý do."); return; }
+    setBusy(true);
+    setError("");
+    try {
+      const result = await crewStart({ raftId: plan.raft.id, startTime, reason: reason.trim(), employeeIds: notStarted.map(m => m.employeeId) });
+      setStarting(false);
+      setReason("");
+      openSnackbar({ text: `Đã ghi giờ vào lúc ${startTime} cho ${result.length} người.`, type: "success", duration: 4000 });
+      await Promise.all([rows.reload(), onRefresh()]);
+    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
 
   const record = async (qrCode: string | null) => {
     if (!mark || busy) return;
@@ -52,6 +73,9 @@ export function PlanAttendance({ plan, onRefresh }: { plan: WorkDayPlan; onRefre
     <p className="form__hint">{marking
       ? "Quét mã QR chấm công trên điện thoại của nhân viên, hoặc ghi thủ công. Chỉ vào ca được khi kế hoạch đã đủ người."
       : "Chỉ ghi giờ vào, giờ ra trong ngày làm của kế hoạch đang mở, và cần quyền chấm công."}</p>
+    {marking && plan.raft && notStarted.length > 0 && <div className="button-stack">
+      <Button fullWidth size="large" disabled={busy} onClick={() => { setError(""); setStartTime(""); setReason(""); setStarting(true); }}>Bắt đầu cả tổ ({notStarted.length} người)</Button>
+    </div>}
     <Loadable data={rows.data} error={rows.error} reload={() => void rows.reload()}>{items => <div className="workforce-cards">{crew.map(m => {
       const row = items.find(r => r.employeeId === m.employeeId);
       const detail = planPlace(plan);
@@ -67,6 +91,18 @@ export function PlanAttendance({ plan, onRefresh }: { plan: WorkDayPlan; onRefre
         </> : <p className="form__hint">Chưa thấy phân công của người này trong ngày. Bấm Cập nhật để tải lại.</p>}
       </div>;
     })}</div>}</Loadable>
-    <AttendanceMarkSheet mark={mark} busy={busy} error={error} onRecord={qr => void record(qr)} onClose={() => setMark(null)} />
+    <Sheet visible={starting} onClose={() => { if (!busy) setStarting(false); }} autoHeight mask handler title="Bắt đầu cả tổ">
+      <div className="sheet-form form workforce-sheet">
+        <p className="form__hint">Ghi giờ vào cho {notStarted.length} người chưa vào ca của {plan.raft ? `bè ${plan.raft.code}` : "kế hoạch"}: {notStarted.map(m => m.name).join(", ")}. Dùng khi bạn không có mặt ở bè lúc đội bắt đầu; giờ vào ghi theo giờ bạn nhập, kèm lý do.</p>
+        <NativePicker label="Giờ đội bắt đầu (bắt buộc)" type="time" value={startTime} hint="Không được sau giờ hiện tại." disabled={busy} onChange={setStartTime} />
+        <Input.TextArea label="Lý do (bắt buộc)" maxLength={1000} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} />
+        <FormError text={error} />
+        <div className="sheet-actions">
+          <Button fullWidth size="large" disabled={busy} loading={busy} onClick={() => void startCrew()}>Ghi giờ vào cho cả tổ</Button>
+          <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setStarting(false)}>Không, quay lại</Button>
+        </div>
+      </div>
+    </Sheet>
+    <AttendanceMarkSheet mark={mark} busy={busy} error={starting ? "" : error} onRecord={qr => void record(qr)} onClose={() => setMark(null)} />
   </Section>;
 }

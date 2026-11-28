@@ -1,5 +1,5 @@
 import type { WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "zmp-ui";
 import { Badge } from "@/components/Badge/Badge";
 import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
@@ -33,7 +33,11 @@ export default function WorkDayPlanDetail({ planId, onChanged }: { planId: strin
   const [completing, setCompleting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
-  const setPlan = (plan: WorkDayPlan) => { loaded.setData(plan); onChanged(plan); };
+  const setPlan = (plan: WorkDayPlan) => loaded.setData(plan);
+  // Báo màn chứa khi kế hoạch tải xong hoặc đổi ngày, để danh sách theo đúng ngày của kế hoạch.
+  const workDate = loaded.data?.workDate;
+  useEffect(() => { if (loaded.data) onChanged(loaded.data); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workDate]);
   // Tải lại lặng lẽ sau khi vào ca hoặc ra ca: lỗi ở đây không làm hỏng thao tác vừa xong.
   const refresh = async () => { try { setPlan(await getWorkDayPlan(planId)); } catch { /* giữ bản đang hiện */ } };
   const complete = async () => {
