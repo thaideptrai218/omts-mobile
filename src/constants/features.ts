@@ -1,7 +1,7 @@
 import type { Feature, FeatureKey } from "@/models/Navigation";
 
 export const FEATURES = {
-  workPlans: { title: "Kế hoạch ngày làm", icon: "zi-calendar", description: "Lập kế hoạch, nhận hoặc từ chối và phân công nhân viên." },
+  workPlans: { title: "Hôm nay", icon: "zi-calendar", description: "Kế hoạch ngày làm của vùng: mời người, chấm công và ghi nhận công việc trong ngày." },
   myWork: { title: "Công việc của tôi", icon: "zi-calendar", description: "Lịch làm việc, phân công, mã chấm công, giờ làm và nghỉ phép cá nhân." },
   leaveRequests: { title: "Duyệt nghỉ phép", icon: "zi-user-check", description: "Phản hồi yêu cầu nghỉ phép của nhân viên." },
   attendanceSettings: { title: "Cài đặt chấm công", icon: "zi-clock-1", description: "Loại việc, giờ nghỉ và làm tròn giờ công." },
@@ -211,7 +211,7 @@ export const FEATURES = {
 
 /** Một dòng ngắn dưới tên chức năng trong danh sách. Câu giải thích đầy đủ là `description`, hiện ở trang của chức năng. */
 export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
-  workPlans: "Ngày nào làm việc gì",
+  workPlans: "Kế hoạch ngày làm của vùng",
   myWork: "Lịch làm, mã chấm công",
   leaveRequests: "Ai xin nghỉ ngày nào",
   attendanceSettings: "Giờ nghỉ, làm tròn giờ",

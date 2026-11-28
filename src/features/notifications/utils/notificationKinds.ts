@@ -147,9 +147,13 @@ function employeeRequest(n: N) {
 }
 
 export const KINDS: Record<string, Kind> = {
-  WORK_PLAN_REQUESTED: { title: "Kế hoạch ngày làm cần xác nhận", body: () => "Bạn được giao phụ trách kế hoạch. Bấm để nhận hoặc từ chối trước khi phân công nhân viên.", icon: "zi-calendar", tone: "warning", to: page("/manage/work-plans") },
-  WORK_PLAN_RESPONDED: { title: "Quản lý phản hồi kế hoạch", body: () => "Người phụ trách đã nhận hoặc từ chối kế hoạch. Bấm để xem phản hồi.", icon: "zi-user-check", tone: "neutral", to: page("/manage/work-plans") },
-  WORK_PLAN_STAFF_RESPONDED: { title: "Nhân viên phản hồi ca", body: () => "Nhân viên đã phản hồi ca thuộc kế hoạch bạn phụ trách.", icon: "zi-user-check", tone: "neutral", to: page("/manage/work-plans") },
+  // Kế hoạch ngày làm: máy chủ viết sẵn câu tiếng Việt cho hai loại mới. Ba loại WORK_PLAN_* của luồng nhận hoặc từ chối cũ vẫn
+  // có thể nằm trong hộp thư, bấm vào mở kế hoạch tương ứng.
+  WORK_DAY_PLAN_STAFFING: { title: "Kế hoạch ngày làm", body: (n) => n.body || `Kế hoạch ${n.relatedRecordCode ?? ""} có thay đổi về số người. Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: page("/manage/work-plans") },
+  WORK_DAY_PLAN_INVITED: { title: "Mời làm việc", body: (n) => n.body || `Bạn được mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"}. Hãy trả lời người phụ trách qua điện thoại hoặc Zalo.`, icon: "zi-calendar", tone: "warning", to: myWorkPage },
+  WORK_PLAN_REQUESTED: { title: "Kế hoạch ngày làm", body: () => "Có kế hoạch ngày làm giao cho bạn phụ trách. Bấm để xem kế hoạch và người tham gia.", icon: "zi-calendar", tone: "neutral", to: page("/manage/work-plans") },
+  WORK_PLAN_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Kế hoạch ngày làm có cập nhật. Bấm để xem kế hoạch.", icon: "zi-calendar", tone: "neutral", to: page("/manage/work-plans") },
+  WORK_PLAN_STAFF_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Nhân viên đã phản hồi ca thuộc kế hoạch bạn phụ trách. Bấm để xem kế hoạch.", icon: "zi-user-check", tone: "neutral", to: page("/manage/work-plans") },
   TRADER_ACCESS_REQUESTED: { title: "Thương lái xin tài khoản", body: () => "Có yêu cầu tài khoản thương lái mới từ Zalo. Bấm để xem và duyệt.", icon: "zi-user-check", tone: "warning", to: page("/account/trader-requests") },
   TRADER_ACCESS_APPROVED: { title: "Tài khoản đã được duyệt", body: () => "HTX đã duyệt tài khoản thương lái của bạn. Bạn đã dùng được các chức năng của thương lái.", icon: "zi-check-circle", tone: "success" },
   WATER_ALERT: {
@@ -384,7 +388,7 @@ export const kindOf = (n: N) => KINDS[n.type] ?? OTHER;
 export function notificationTarget(n: N): string | null {
   const to = KINDS[n.type]?.to;
   if (!to) return null;
-  return n.relatedRecordType === "WorkDayPlan" && n.relatedRecordCode
-    ? `/manage/work-plans?plan=${encodeURIComponent(n.relatedRecordCode)}`
+  return n.relatedRecordType === "WorkDayPlan" && n.relatedRecordId
+    ? `/manage/work-plans?plan=${encodeURIComponent(n.relatedRecordId)}`
     : to(n);
 }

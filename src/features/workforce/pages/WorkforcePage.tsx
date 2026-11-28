@@ -11,6 +11,7 @@ import { Empty } from "@/components/Empty/Empty";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
+import { AttendanceMarkSheet, type AttendanceMark } from "@/features/workforce/components/AttendanceMarkSheet/AttendanceMarkSheet";
 import NativePicker from "@/features/workforce/components/NativePicker/NativePicker";
 import WorkforceGate from "@/features/workforce/components/WorkforceGate/WorkforceGate";
 import { useLoad } from "@/hooks/useLoad";
@@ -20,27 +21,19 @@ import { date, todayIso } from "@/utils/format";
 import {
   assignWork, changeCrew, checkIn, checkOut, crewStart, editWork, removeWork, staffCheckIn, staffCheckOut, staffList, workList, workLookups,
 } from "@/features/workforce/services/workforceService";
-import { attendanceStatus, clock } from "@/features/workforce/utils/workText";
+import { attendanceStatus, clock, recordedText } from "@/features/workforce/utils/workText";
 import { isApiError } from "@/services/errors";
-import { scanQr, ScanUnavailable } from "@/services/zaloService";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import "@/features/workforce/styles/workforce.scss";
 
 /** Người được ghi giờ: một dòng phân công (LABOR-04.0, 04.1) hoặc một nhân viên chính thức (LABOR-04.7). */
-type Mark = { id: string; staff: boolean; name: string; detail: string; out: boolean; checkedIn: boolean };
+type Mark = AttendanceMark & { id: string; staff: boolean };
 type Mode = "assign" | "edit" | "change" | "start";
 type Choice = { id: string; name: string; note: string; disabled?: boolean };
 
 const TITLE: Record<Mode, string> = { assign: "Phân công nhân viên", edit: "Đổi bè hoặc loại việc", change: "Đổi việc cho đội", start: "Ghi giờ bắt đầu của đội" };
 const CONFIRM: Record<Mode, string> = { assign: "Xác nhận phân công", edit: "Lưu thay đổi", change: "Xác nhận đổi việc", start: "Ghi giờ vào cho đội" };
 const ids = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
-
-/** Câu báo sau khi vào ca, ra ca: MSG-LABOR-12 khi ra ca mà chưa có giờ vào (LABOR-04.6), còn lại MSG-GEN-05. */
-function recordedText(r: Pick<WorkRow, "employeeName" | "checkedInAt" | "checkedOutAt" | "messageCode">, out: boolean) {
-  return r.messageCode === "MSG-LABOR-12"
-    ? `${r.employeeName} chưa có giờ vào hôm nay. Giờ ra lúc ${clock(r.checkedOutAt)} đã được lưu, nhưng ngày này chưa tính công cho tới khi Chủ HTX sửa giờ vào hoặc duyệt yêu cầu của nhân viên.`
-    : `Đã ghi giờ ${out ? "ra" : "vào"} của ${r.employeeName} lúc ${clock(out ? r.checkedOutAt : r.checkedInAt)}.`;
-}
 
 export default function WorkforcePage() { return <WorkforceGate mode="manager"><BoardContent /></WorkforceGate>; }
 
@@ -127,15 +120,6 @@ function BoardContent() {
     void run((): Promise<WorkRow | StaffAttendance> => isStaff ? (out ? staffCheckOut(id, body) : staffCheckIn(id, body)) : (out ? checkOut(id, body) : checkIn(id, body)),
       r => ({ text: recordedText(r, out), warning: r.messageCode === "MSG-LABOR-12" }));
   };
-  const scanAndRecord = async () => {
-    let code: string;
-    try { code = await scanQr(); } catch (e) {
-      setError(e instanceof ScanUnavailable && !e.insideZalo ? "Chỉ quét được khi mở trong Zalo. Bạn có thể ghi thủ công." : "Chưa quét được mã. Bấm quét lại hoặc ghi thủ công.");
-      return;
-    }
-    record(code);
-  };
-
   // Bè có người chưa vào ca hôm nay, trong vùng được chấm công: nơi dùng được "Ghi giờ bắt đầu của đội".
   const startRafts = [...new Map((rows.data ?? [])
     .filter(a => a.raftId && !a.checkedInAt && !a.checkedOutAt && can("ATTENDANCE", "Create", a.zoneId))
@@ -160,7 +144,7 @@ function BoardContent() {
     <DateField label="Ngày làm việc" value={day} onChange={value => { if (value) setDay(value); }} />
     <div className="action-row">
       {day >= todayIso() && can("WORK_ASSIGNMENTS", "Create") && <Button size="large" disabled={busy} onClick={() => open("assign")}>Phân công nhân viên</Button>}
-      {day >= todayIso() && can("WORK_ASSIGNMENTS", "Create") && <Button size="large" variant="secondary" disabled={busy} onClick={() => navigate("/manage/work-plans")}>Kế hoạch và phân công</Button>}
+      {day >= todayIso() && can("WORK_ASSIGNMENTS", "Create") && <Button size="large" variant="secondary" disabled={busy} onClick={() => navigate("/manage/work-plans")}>Hôm nay: kế hoạch ngày làm</Button>}
       {today && can("WORK_ASSIGNMENTS", "Edit") && rows.data?.some(a => a.checkedInAt && !a.checkedOutAt) &&
         <Button size="large" variant="secondary" disabled={busy} onClick={() => open("change")}>Đổi việc cho đội</Button>}
       {today && startRafts.length > 0 && <Button size="large" variant="secondary" disabled={busy} onClick={() => open("start")}>Ghi giờ bắt đầu của đội</Button>}
@@ -247,19 +231,7 @@ function BoardContent() {
       confirmText="Đồng ý chuyển" cancelText="Không, chọn lại"
       onClose={() => { if (!busy) { setMoveAsk(null); setError(""); } }}
       onConfirm={() => assign(true)} />
-    <Sheet visible={mark !== null} onClose={() => { if (!busy) setMark(null); }} autoHeight mask handler title={mark?.out ? "Xác nhận ra ca" : "Xác nhận vào ca"}>
-      <div className="sheet-form form workforce-sheet">
-        <p className="block__title">{mark?.name}</p>
-        <p>{mark?.detail}</p>
-        {mark?.out && !mark.checkedIn && <p className="form__hint">Chưa có giờ vào. Giờ ra vẫn được lưu nhưng ngày này chưa tính công cho tới khi Chủ HTX sửa giờ vào hoặc duyệt yêu cầu của nhân viên.</p>}
-        <FormError text={error} />
-        <div className="sheet-actions">
-          <Button size="large" fullWidth disabled={busy} loading={busy} onClick={() => void scanAndRecord()}>Quét mã QR của nhân viên</Button>
-          <Button size="large" fullWidth variant="secondary" disabled={busy} onClick={() => record(null)}>Xác nhận ghi thủ công</Button>
-          <Button size="large" fullWidth variant="secondary" disabled={busy} onClick={() => setMark(null)}>Không, quay lại</Button>
-        </div>
-      </div>
-    </Sheet>
+    <AttendanceMarkSheet mark={mark} busy={busy} error={error} onRecord={record} onClose={() => setMark(null)} />
     <ConfirmSheet visible={removing !== null} title="Gỡ phân công" danger busy={busy}
       message={<><p>Gỡ công việc {removing?.job} ở bè {removing?.raftCode ?? "—"} của {removing?.employeeName} ngày {date(removing?.date)}?</p><FormError text={error} /></>}
       confirmText="Xác nhận gỡ" cancelText="Không, giữ phân công"
