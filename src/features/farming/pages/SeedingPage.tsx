@@ -1,8 +1,9 @@
 import type { LaneState } from "@/features/farming/models/Harvest";
 import type { SeedingCompletionPreview, SeedingDraft, SeedingList, SeedingRecordView, SeedLotList } from "@/features/farming/models/Seeding";
+import type { WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
 import type { Tone } from "@/models/UI";
 import { useState } from "react";
-import { Button, Checkbox, Select, useParams } from "zmp-ui";
+import { Button, Checkbox, Select, useLocation, useNavigate, useParams } from "zmp-ui";
 
 import { Badge } from "@/components/Badge/Badge";
 import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
@@ -13,13 +14,16 @@ import FormError from "@/components/FormError/FormError";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { NumberInput } from "@/components/NumberInput/NumberInput";
+import PhotoCapture from "@/components/PhotoCapture/PhotoCapture";
 import { ReasonSheet } from "@/components/ReasonSheet/ReasonSheet";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
 import {
-  completeSeeding, completionPreview, correctSeeding, CULTIVATION_LIMITS, getCycle, recordSeeding, removeSeeding, seedingDraftError, seedingList, seedLots,
+  completeSeeding, completionPreview, correctSeeding, CULTIVATION_LIMITS, getCycle, recordSeeding, removeSeeding, SEEDING_PHOTOS, seedingDraftError, seedingList, seedLots,
 } from "@/features/farming/services/cultivationService";
+import { getWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
+import { isConfirmed, planStatus } from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { date, num, todayIso } from "@/utils/format";
@@ -32,21 +36,40 @@ const LANE_STATE: Record<LaneState, [string, Tone]> = {
   Harvested: ["Đã thu hết", "neutral"],
 };
 
-const emptyDraft = (): SeedingDraft => ({ seedingDate: todayIso(), seedLotId: "", laneNumbers: [], quantity: "" });
+const emptyDraft = (): SeedingDraft => ({ seedingDate: todayIso(), seedLotId: "", laneNumbers: [], quantity: "", photos: [] });
 
 const draftOf = (record: SeedingRecordView): SeedingDraft => ({
-  seedingDate: record.seedingDate, seedLotId: record.seedLot.id, laneNumbers: [...record.laneNumbers], quantity: String(record.quantity).replace(".", ","),
+  seedingDate: record.seedingDate, seedLotId: record.seedLot.id, laneNumbers: [...record.laneNumbers], quantity: String(record.quantity).replace(".", ","), photos: [],
 });
+
+/**
+ * Kế hoạch ngày làm dùng được cho phiên thả giống này: đúng loại Thả giống, đúng bè, đã đủ người (Đủ người hoặc Đang làm).
+ * Chuỗi rỗng là dùng được; còn lại là lý do bằng tiếng Việt.
+ */
+function planProblem(plan: WorkDayPlan, raftId: string): string {
+  if (plan.kind !== "Seeding" || plan.raft?.id !== raftId) return `Kế hoạch ${plan.code} không phải kế hoạch Thả giống của bè này.`;
+  if (plan.status === "Staffing") return `Kế hoạch ${plan.code} chưa đủ người. Mời thêm người hoặc giảm số người cần rồi ghi nhận.`;
+  if (plan.status === "Completed" || plan.status === "Cancelled") return `Kế hoạch ${plan.code} đã ${plan.status === "Completed" ? "hoàn thành" : "hủy"} nên không ghi nhận thêm được.`;
+  return "";
+}
+
+/** Tên những người đã xác nhận trong kế hoạch: đội làm việc của phiên. */
+const crewNames = (plan: WorkDayPlan) => (plan.members ?? []).filter((m) => isConfirmed(m.state)).map((m) => m.name).join(", ");
 
 const lanesText = (lanes: number[]) => (lanes.length ? `luống ${lanes.join(", ")}` : "không còn luống nào");
 
-/** Thả giống của một chu kỳ (CYCLE-02, SCR-CYCLE-02): mỗi phiên là một lô giống treo trên một hoặc nhiều luống. */
+/**
+ * Thả giống của một chu kỳ (CYCLE-02, SCR-CYCLE-02): mỗi phiên là một lô giống treo trên một hoặc nhiều luống. Phiên mới chỉ
+ * ghi từ một kế hoạch ngày làm Thả giống của bè (`?plan=<id>`, mở từ màn Hôm nay): đội làm việc lấy từ kế hoạch, chỉ xem.
+ */
 export default function SeedingPage() {
   const { cycleId = "" } = useParams();
+  const navigate = useNavigate();
+  const planId = new URLSearchParams(useLocation().search).get("plan");
   const data = useLoad(async () => {
-    const [list, cycle] = await Promise.all([seedingList(cycleId), getCycle(cycleId)]);
-    return { list, cycle };
-  }, [cycleId]);
+    const [list, cycle, plan] = await Promise.all([seedingList(cycleId), getCycle(cycleId), planId ? getWorkDayPlan(planId) : Promise.resolve(null)]);
+    return { list, cycle, plan };
+  }, [cycleId, planId]);
   const [lots, setLots] = useState<SeedLotList | null>(null);
   /** null: đang xem; "new": ghi phiên mới; một phiên: đang sửa phiên đó. */
   const [editing, setEditing] = useState<"new" | SeedingRecordView | null>(null);
@@ -68,15 +91,17 @@ export default function SeedingPage() {
   const close = () => { setEditing(null); setError(""); };
 
   const review = async () => {
-    const problem = seedingDraftError(draft, data.data?.cycle.startDate ?? "");
+    const problem = seedingDraftError(draft, data.data?.cycle.startDate ?? "", editing === "new");
     setError(problem);
     if (problem || busy) return;
     if (editing !== "new") { setReasonFor("correct"); return; }
-    const saved = await run(() => recordSeeding(cycleId, draft), "Đã lưu phiên thả giống.");
+    if (!planId) { setError("Cần kế hoạch ngày làm Thả giống để ghi phiên mới. Mở Hôm nay và chọn kế hoạch của bè."); return; }
+    const saved = await run(() => recordSeeding(cycleId, draft, planId), "Đã lưu phiên thả giống.");
     if (!saved) return;
     close();
-    await data.reload();
-    if (saved.offerMarkComplete) await askCompletion();
+    if (saved.offerMarkComplete) { await data.reload(); await askCompletion(); return; }
+    // Kế hoạch đã hoàn thành cùng phiên này: về chi tiết kế hoạch để thấy bản ghi.
+    navigate(`/manage/work-plans?plan=${planId}`, { replace: true });
   };
 
   const withReason = async (reason: string): Promise<boolean> => {
@@ -105,11 +130,14 @@ export default function SeedingPage() {
 
   const loaded = data.data;
   // Chân trang dính chỉ giữ nút chính; nút xóa và nút quay lại nằm cuối phiếu để không che nội dung.
+  const blocked = loaded?.plan ? planProblem(loaded.plan, loaded.list.raftId) : "";
   const footer = !loaded ? undefined : editing ? (
     <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void review()}>{editing === "new" ? "Lưu phiên thả giống" : "Lưu thay đổi"}</Button>
   ) : loaded.list.canRecord || loaded.list.canMarkComplete ? (
     <div className="sheet-actions">
-      {loaded.list.canRecord && <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void openForm(loaded.list, null)}>Ghi phiên thả giống</Button>}
+      {loaded.list.canRecord && (loaded.plan
+        ? !blocked && <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void openForm(loaded.list, null)}>Ghi phiên thả giống</Button>
+        : <Button fullWidth size="large" disabled={busy} onClick={() => navigate("/manage/work-plans")}>Chọn kế hoạch Thả giống</Button>)}
       {loaded.list.canMarkComplete && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void askCompletion()}>Đánh dấu thả giống xong</Button>}
     </div>
   ) : undefined;
@@ -117,10 +145,10 @@ export default function SeedingPage() {
   return (
     <ManagePage title={loaded ? `Thả giống bè ${loaded.list.raftCode}` : "Thả giống"} footer={footer} onBack={editing ? close : undefined}>
       <Loadable data={loaded} error={data.error} reload={() => void data.reload()}>
-        {({ list, cycle }) =>
+        {({ list, cycle, plan }) =>
           editing ? (
             <>
-              <SeedingForm list={list} lots={lots} draft={draft} editing={editing === "new" ? null : editing} busy={busy} error={error}
+              <SeedingForm list={list} lots={lots} draft={draft} editing={editing === "new" ? null : editing} busy={busy} error={error} plan={plan}
                 cycleStart={cycle.startDate} onChange={(d) => { setDraft(d); setError(""); }} />
               <div className="button-stack">
                 {editing !== "new" && <Button fullWidth size="large" variant="tertiary" type="danger" disabled={busy} onClick={() => setReasonFor("remove")}>Xóa phiên này</Button>}
@@ -129,6 +157,13 @@ export default function SeedingPage() {
             </>
           ) : (
             <>
+              {plan && <Facts items={[
+                ["Kế hoạch ngày làm", `${plan.code} · ${planStatus(plan.status).text}`],
+                ["Ngày làm", date(plan.workDate)],
+                ["Đội làm việc", crewNames(plan) || "Chưa có người xác nhận"],
+              ]} />}
+              {plan && blocked && <p className="form__hint" role="alert">{blocked}</p>}
+              {!plan && list.canRecord && <p className="form__hint">Phiên thả giống mới ghi từ kế hoạch ngày làm Thả giống của bè. Bấm “Chọn kế hoạch Thả giống” để mở Hôm nay.</p>}
               <Facts items={[
                 ["Chu kỳ bắt đầu", date(cycle.startDate)],
                 ["Đã thả giống", `${num(list.seededCount)} trên ${num(list.laneCount, "luống")}`],
@@ -190,8 +225,8 @@ export default function SeedingPage() {
   );
 }
 
-/** Phiếu một phiên: ngày thả, lô giống, các luống và lượng giống theo đơn vị của lô. */
-function SeedingForm({ list, lots, draft, editing, busy, error, cycleStart, onChange }: {
+/** Phiếu một phiên: ngày thả, lô giống, các luống, lượng giống theo đơn vị của lô và ảnh tại bè. Phiên mới từ kế hoạch thì đội chỉ xem. */
+function SeedingForm({ list, lots, draft, editing, busy, error, cycleStart, plan, onChange }: {
   list: SeedingList;
   lots: SeedLotList | null;
   draft: SeedingDraft;
@@ -199,6 +234,7 @@ function SeedingForm({ list, lots, draft, editing, busy, error, cycleStart, onCh
   busy: boolean;
   error: string;
   cycleStart: string;
+  plan: WorkDayPlan | null;
   onChange: (draft: SeedingDraft) => void;
 }) {
   const set = (patch: Partial<SeedingDraft>) => onChange({ ...draft, ...patch });
@@ -212,6 +248,10 @@ function SeedingForm({ list, lots, draft, editing, busy, error, cycleStart, onCh
 
   return (
     <div className="card form">
+      {plan && !editing && <>
+        <p className="form__intro">Đội làm việc theo kế hoạch {plan.code} (chỉ xem)</p>
+        <p>{crewNames(plan) || "Kế hoạch chưa có người xác nhận."}</p>
+      </>}
       <DateField label="1. Ngày thả giống" value={draft.seedingDate || null} onChange={(seedingDate) => set({ seedingDate })} disabled={busy} />
       {draft.seedingDate && draft.seedingDate < cycleStart && <p className="form__hint">Chu kỳ bắt đầu ngày {date(cycleStart)}.</p>}
       {options.length ? (
@@ -238,6 +278,16 @@ function SeedingForm({ list, lots, draft, editing, busy, error, cycleStart, onCh
       )) : <p className="form__hint">Không còn luống nào chưa thả giống.</p>}
       <NumberInput label={`4. Lượng giống đã thả${unit ? ` (${unit})` : ""}`} decimal value={draft.quantity} disabled={busy}
         helperText="Tổng của cả phiên, không chia theo từng luống." onChange={(quantity) => set({ quantity })} />
+      {!editing && <>
+        <p className="form__intro">5. Ảnh tại bè (bắt buộc, từ 1 đến {SEEDING_PHOTOS} ảnh). Đã có {draft.photos.length} ảnh.</p>
+        {draft.photos.map((photo, i) => (
+          <div key={`${i}-${photo.size}`} className="harvest-lane">
+            <p>Ảnh {i + 1} · {Math.max(1, Math.round(photo.size / 1024))} KB</p>
+            <Button size="small" variant="tertiary" type="danger" disabled={busy} onClick={() => set({ photos: draft.photos.filter((_, j) => j !== i) })}>Bỏ ảnh</Button>
+          </div>
+        ))}
+        {draft.photos.length < SEEDING_PHOTOS && <PhotoCapture label="Chụp ảnh tại bè" disabled={busy} onPhoto={(photo) => set({ photos: [...draft.photos, photo] })} />}
+      </>}
       <FormError text={error} />
     </div>
   );
