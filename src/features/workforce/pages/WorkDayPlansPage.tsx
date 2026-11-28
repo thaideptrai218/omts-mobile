@@ -1,51 +1,67 @@
 import type { WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
-import { useAtomValue } from "jotai";
-import { useEffect, useState } from "react";
-import { Button, useLocation } from "zmp-ui";
+import { useState } from "react";
+import { Button, useLocation, useNavigate } from "zmp-ui";
+import { Badge } from "@/components/Badge/Badge";
 import DateField from "@/components/DateField/DateField";
-import FormError from "@/components/FormError/FormError";
 import { Empty } from "@/components/Empty/Empty";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
-import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import WorkforceGate from "@/features/workforce/components/WorkforceGate/WorkforceGate";
+import WorkDayPlanDetail from "@/features/workforce/components/WorkDayPlanDetail/WorkDayPlanDetail";
 import WorkDayPlanForm from "@/features/workforce/components/WorkDayPlanForm/WorkDayPlanForm";
-import WorkDayPlanDetail, { WorkPlanBadge } from "@/features/workforce/components/WorkDayPlanDetail/WorkDayPlanDetail";
-import { getWorkPlan, workPlans } from "@/features/workforce/services/workDayPlanService";
+import { workDayPlans } from "@/features/workforce/services/workDayPlanService";
+import { KIND_TEXT, peopleText, planHours, planPlace, planStatus, workPlansPath } from "@/features/workforce/utils/workPlanText";
+import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { todayIso } from "@/utils/format";
 
-export default function WorkDayPlansPage() { return <WorkforceGate mode="manager"><Plans /></WorkforceGate>; }
-function Plans() {
-  const owner = useAtomValue(permissionsAtom)?.isCooperativeOwner;
-  const [day, setDay] = useState(todayIso); const [selected, setSelected] = useState<WorkDayPlan | null>(null);
-  const [creating, setCreating] = useState(false); const [editing, setEditing] = useState(false);
-  const notificationPlanId = new URLSearchParams(useLocation().search).get("plan");
-  const linked = useLoad(() => notificationPlanId ? getWorkPlan(notificationPlanId) : Promise.resolve(null), [notificationPlanId]);
-  useEffect(() => { if (linked.data) { setSelected(linked.data); setDay(linked.data.workDate); } }, [linked.data]);
-  const list = useLoad(() => workPlans(day, day), [day]);
-  const saved = (plan: WorkDayPlan) => { setCreating(false); setEditing(false); setSelected(plan); void list.reload(); };
-  /** "Quay lại" lùi một bước trên cùng màn: đang sửa về chi tiết, đang tạo và chi tiết về danh sách. */
+export default function WorkDayPlansPage() { return <WorkforceGate mode="manager"><Today /></WorkforceGate>; }
+
+/** Kế hoạch đang làm trước, đã hủy cuối; trong mỗi nhóm theo giờ bắt đầu rồi mã. */
+const byOrder = (a: WorkDayPlan, b: WorkDayPlan) =>
+  Number(a.status === "Cancelled") - Number(b.status === "Cancelled") || (a.startsAt ?? "").localeCompare(b.startsAt ?? "") || a.code.localeCompare(b.code);
+
+/**
+ * "Hôm nay": kế hoạch ngày làm của các vùng người dùng được xem, theo ngày (mặc định hôm nay). Bấm một kế hoạch để xem người
+ * tham gia, chấm công và ghi nhận. Chủ HTX và Quản lý vùng tạo kế hoạch Ươm giống và Thả giống; kế hoạch Thu hoạch đến từ KHT
+ * và chỉ xem ở đây. Ngày và kế hoạch đang xem nằm trên đường dẫn (`?date=&plan=<id>`): thông báo mở thẳng kế hoạch, và màn
+ * Thả giống mở từ kế hoạch quay lại đúng chi tiết kế hoạch. Đổi ngày hay kế hoạch thay mục lịch sử hiện tại, không thêm mục mới.
+ */
+function Today() {
+  const can = useBusinessPermission();
+  const navigate = useNavigate();
+  const query = new URLSearchParams(useLocation().search);
+  const day = query.get("date") || todayIso();
+  const selected = query.get("plan");
+  const [creating, setCreating] = useState(false);
+  const list = useLoad(() => workDayPlans(day, day), [day]);
+
+  const go = (nextDay: string, plan: string | null) => navigate(workPlansPath(nextDay, plan), { replace: true, animate: false });
+  /** Ngày đang xem theo ngày của kế hoạch vừa mở hoặc vừa tạo (kể cả từ thông báo), để "Quay lại" về đúng danh sách. */
+  const changed = (plan: WorkDayPlan) => { if (plan.workDate !== day) go(plan.workDate, selected); };
   const goBack = () => {
-    if (editing) { setEditing(false); return; }
-    if (creating) setCreating(false); else setSelected(null);
+    if (creating) setCreating(false); else go(day, null);
     void list.reload();
   };
-  const footer = creating || editing ? undefined
-    : selected ? (owner && selected.status === "DECLINED" && !selected.purchaseRequestId ? <Button size="large" fullWidth onClick={() => setEditing(true)}>Sửa và giao lại kế hoạch</Button> : undefined)
-    : owner ? <Button size="large" fullWidth onClick={() => setCreating(true)}>Tạo kế hoạch ngày làm</Button> : undefined;
-  return <ManagePage title="Kế hoạch ngày làm" footer={footer} onBack={selected || creating || editing ? goBack : undefined}>
-    <FormError text={linked.error} />
-    {creating || editing ? <WorkDayPlanForm existing={editing && selected ? selected : undefined} onSaved={saved} /> : selected ? <>
-      <WorkDayPlanDetail key={selected.id} plan={selected} onUpdated={saved} />
-      {owner && selected.status === "DECLINED" && selected.purchaseRequestId && <div className="button-stack"><p className="form__hint">Mở yêu cầu mua tương ứng để sửa và giao lại kế hoạch.</p></div>}
-    </> : <>
-      <DateField label="Ngày làm việc" value={day} onChange={setDay} />
-      <div className="button-stack"><p className="form__hint">{owner ? "Lập lịch thu hàu, sửa bè… rồi chọn tự phụ trách hoặc giao quản lý." : "Chỉ các kế hoạch giao cho bạn trong vùng được cấp quyền mới hiển thị."}</p></div>
-      <Loadable data={list.data} error={list.error} reload={() => void list.reload()}>{items => items.length ? <Rows>{items.map(p => <Row key={p.id} title={`${p.jobName} · bè ${p.raftCode}`} meta={`Phụ trách: ${p.responsibleName}${p.requestCode ? ` · ${p.requestCode}` : ""}`} badge={<WorkPlanBadge status={p.status} />} onClick={() => setSelected(p)} />)}</Rows> : <Empty title="Chưa có kế hoạch trong ngày" />}</Loadable>
-      <div className="button-stack"><Button fullWidth variant="secondary" size="large" onClick={() => void list.reload()}>Tải lại</Button></div>
-    </>}
+  const footer = !creating && !selected && can("WORK_ASSIGNMENTS", "Create")
+    ? <Button size="large" fullWidth onClick={() => setCreating(true)}>Tạo kế hoạch ngày làm</Button> : undefined;
+
+  return <ManagePage title="Hôm nay" footer={footer} onBack={selected || creating ? goBack : undefined}>
+    {creating ? <WorkDayPlanForm day={day} onSaved={plan => { setCreating(false); go(plan.workDate, plan.id); }} />
+      : selected ? <WorkDayPlanDetail key={selected} planId={selected} onChanged={changed} />
+        : <>
+          <DateField label="Ngày làm việc" value={day} onChange={value => { if (value) go(value, null); }} />
+          <div className="button-stack"><p className="form__hint">Kế hoạch ngày làm của các vùng bạn được xem. Bấm một kế hoạch để mời người, chấm công và ghi nhận.</p></div>
+          <Loadable data={list.data} error={list.error} reload={() => void list.reload()}>{items => items.length
+            ? <Rows>{[...items].sort(byOrder).map(p => <Row key={p.id}
+              title={`${p.code} · ${KIND_TEXT[p.kind]}`}
+              meta={`${planPlace(p)} · ${planHours(p)} · ${peopleText(p)}`}
+              badge={<Badge {...planStatus(p.status)} />}
+              onClick={() => go(day, p.id)} />)}</Rows>
+            : <Empty title="Chưa có kế hoạch trong ngày" text="Chỉ hiển thị kế hoạch của các vùng bạn có quyền." />}</Loadable>
+          <div className="button-stack"><Button fullWidth variant="secondary" size="large" onClick={() => void list.reload()}>Tải lại</Button></div>
+        </>}
   </ManagePage>;
 }

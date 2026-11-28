@@ -94,4 +94,6 @@ export type SeedingDraft = {
   seedLotId: string;
   laneNumbers: number[];
   quantity: string;
+  /** Ảnh tại bè của phiên mới (1 đến 3). Sửa phiên không gửi ảnh: ảnh cũ giữ nguyên. */
+  photos: Blob[];
 };

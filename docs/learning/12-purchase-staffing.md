@@ -46,3 +46,7 @@ Hai request có thể cùng đọc thấy nhân viên rảnh rồi cùng ghi. Ki
 - Đủ người thì tự nhận không? Không, Owner đã được chủ dự án xác nhận là người quyết định cuối.
 - Có thể sửa ngày sau khi nhân viên đồng ý không? Không trong lát cắt này; phản hồi phải gắn với nội dung ca mà nhân viên đã đọc.
 - Đồng ý ca có tạo giờ công hoặc xác nhận thu hoạch chưa? Chưa; đây là cam kết tham gia để quyết định nhận đơn. Phân công tại bè, vào/ra ca và thực hiện thu hoạch là dữ liệu nghiệp vụ tiếp theo.
+
+## Cập nhật 29/11/2026
+
+Màn lập kế hoạch nhân lực cho yêu cầu mua (`PurchaseStaffing`) đã được gỡ khỏi Mini App cùng các lời gọi `staffingEmployees`, `planPurchaseStaffing`, `purchaseShiftInvitations`. Nhân lực theo ngày nay nằm trong kế hoạch ngày làm (màn Hôm nay, `/manage/work-plans`): mời người, xác nhận thay, người thuê ngoài, chấm công và ghi nhận. Phần lời mời ca của nhân viên (`MyPurchaseShifts`) vẫn nằm sau cờ `EMPLOYEE_WORK_ENABLED`.

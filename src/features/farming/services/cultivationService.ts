@@ -11,6 +11,9 @@ export const CYCLE_STATUS = { open: 601, closed: 602 } as const;
 /** Giới hạn của backend: ghi chú nhật ký, lý do sửa hoặc xóa, đánh giá khi đóng chu kỳ, số ảnh của một nhật ký. */
 export const CULTIVATION_LIMITS = { notes: 2000, reason: 1000, assessment: 2000, photos: 10, photoBytes: 10 * 1024 * 1024 } as const;
 
+/** Phiên thả giống mới cần 1 đến 3 ảnh tại bè, mỗi ảnh tối đa 10 MB. */
+export const SEEDING_PHOTOS = 3;
+
 // ---- Chu kỳ nuôi (CYCLE-01, CYCLE-05, CYCLE-06)
 
 /** Màn Chu kỳ nuôi của một vùng: mỗi bè với chu kỳ đang mở hoặc chu kỳ đóng gần nhất và các nút được phép. */
@@ -73,8 +76,8 @@ export const seedLots = (raftId: string) => api<SeedLotList>(`/api/rafts/${raftI
 /** Màn Thả giống của một chu kỳ: các luống, các phiên và tổng theo lô giống. */
 export const seedingList = (cycleId: string) => api<SeedingList>(`/api/cultivation-cycles/${cycleId}/seeding-records`);
 
-/** Lỗi của phiếu thả giống trước khi gửi; chuỗi rỗng là hợp lệ. */
-export function seedingDraftError(draft: SeedingDraft, cycleStart: string): string {
+/** Lỗi của phiếu thả giống trước khi gửi; chuỗi rỗng là hợp lệ. `isNew`: phiên mới, bắt buộc có ảnh. */
+export function seedingDraftError(draft: SeedingDraft, cycleStart: string, isNew: boolean): string {
   if (!draft.seedingDate) return "Chọn ngày thả giống.";
   if (draft.seedingDate > todayIso()) return "Ngày thả giống không được sau hôm nay.";
   if (draft.seedingDate < cycleStart) return "Ngày thả giống không được trước ngày bắt đầu chu kỳ.";
@@ -82,23 +85,40 @@ export function seedingDraftError(draft: SeedingDraft, cycleStart: string): stri
   if (draft.laneNumbers.length === 0) return "Chọn ít nhất một luống đã thả giống.";
   const quantity = parseNumber(draft.quantity);
   if (quantity === null || quantity <= 0) return "Lượng giống phải lớn hơn 0.";
+  if (isNew && draft.photos.length === 0) return "Chụp ít nhất một ảnh tại bè.";
+  if (draft.photos.length > SEEDING_PHOTOS) return `Một phiên có tối đa ${SEEDING_PHOTOS} ảnh.`;
+  if (draft.photos.some((p) => p.size > CULTIVATION_LIMITS.photoBytes)) return "Mỗi ảnh tối đa 10 MB. Bỏ ảnh quá lớn rồi chụp lại.";
   return "";
 }
 
-const seedingBody = (draft: SeedingDraft) => ({
-  seedingDate: draft.seedingDate,
-  seedLotId: draft.seedLotId,
-  laneNumbers: draft.laneNumbers,
-  quantity: parseNumber(draft.quantity),
-});
+/** Máy chủ nhận phiên thả giống dạng multipart: mỗi luống một trường `laneNumbers`. */
+function seedingForm(draft: SeedingDraft) {
+  const form = new FormData();
+  form.append("seedingDate", draft.seedingDate);
+  form.append("seedLotId", draft.seedLotId);
+  draft.laneNumbers.forEach((lane) => form.append("laneNumbers", String(lane)));
+  form.append("quantity", String(parseNumber(draft.quantity)));
+  return form;
+}
 
-/** CYCLE-02.0: một lô giống và các luống đã treo giống của lô đó. */
-export const recordSeeding = (cycleId: string, draft: SeedingDraft) =>
-  api<SeedingRecordSaved>(`/api/cultivation-cycles/${cycleId}/seeding-records`, { method: "POST", body: seedingBody(draft) });
+/**
+ * CYCLE-02.0: một lô giống và các luống đã treo giống của lô đó, ghi từ một kế hoạch ngày làm Thả giống của bè
+ * (`workDayPlanId`): đội làm việc là những người của kế hoạch, và kế hoạch hoàn thành khi phiên được lưu.
+ */
+export const recordSeeding = (cycleId: string, draft: SeedingDraft, workDayPlanId: string) => {
+  const form = seedingForm(draft);
+  form.append("workDayPlanId", workDayPlanId);
+  draft.photos.forEach((photo) => appendPhoto(form, "photos", photo));
+  return api<SeedingRecordSaved>(`/api/cultivation-cycles/${cycleId}/seeding-records`, { method: "POST", form });
+};
 
-/** CYCLE-02.2: sửa phiên, kèm lý do. */
-export const correctSeeding = (record: SeedingRecordView, draft: SeedingDraft, reason: string) =>
-  api<SeedingRecordSaved>(`/api/seeding-records/${record.id}`, { method: "PUT", body: { ...seedingBody(draft), reason: reason.trim(), rowVersion: record.rowVersion } });
+/** CYCLE-02.2: sửa phiên, kèm lý do. Không gửi ảnh nên ảnh cũ giữ nguyên. */
+export const correctSeeding = (record: SeedingRecordView, draft: SeedingDraft, reason: string) => {
+  const form = seedingForm(draft);
+  form.append("reason", reason.trim());
+  form.append("rowVersion", record.rowVersion);
+  return api<SeedingRecordSaved>(`/api/seeding-records/${record.id}`, { method: "PUT", form });
+};
 
 /** CYCLE-02.2: xóa phiên, kèm lý do. */
 export const removeSeeding = (record: SeedingRecordView, reason: string) =>
