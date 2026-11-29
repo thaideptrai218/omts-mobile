@@ -9,7 +9,7 @@ export const FEATURE_AREA: Record<FeatureKey, AreaKey> = {
   orders: "sell", payment: "sell", weighSlips: "sell", myInvoices: "sell", pickup: "sell", claims: "sell", portWeighing: "sell", harvestPlans: "sell",
   customers: "sell", bankAccount: "sell",
   workPlans: "people", myWork: "people", leaveRequests: "people", attendanceSettings: "people", assignments: "people",
-  attendance: "people", schedule: "people", payroll: "people", payRates: "people", payslips: "people",
+  attendance: "people", schedule: "people",
   staff: "org", accounts: "org", permissions: "org", cooperative: "org", traderRequests: "org", settings: "org",
   auditLog: "org", broadcast: "org", reports: "org",
 };
@@ -25,8 +25,6 @@ const PATH_AREAS: [string, AreaKey][] = [
   ["/manage/quality-claims", "sell"], ["/account/claims", "sell"],
   ["/manage/work-plans", "people"], ["/account/attendance-scan", "people"], ["/manage/workforce", "people"], ["/manage/leave-requests", "people"],
   ["/manage/attendance-settings", "people"], ["/account/work", "people"],
-  ["/manage/payrolls", "people"], ["/manage/payroll-payments", "people"], ["/manage/payroll-slips", "people"],
-  ["/manage/payroll-employees", "people"], ["/manage/pay-rates", "people"],
   ["/manage/employees", "org"], ["/manage/accounts", "org"], ["/manage/roles", "org"], ["/manage/cooperative", "org"],
   ["/account/trader-requests", "org"], ["/manage/reports", "org"], ["/manage/audit-log", "org"],
 ];

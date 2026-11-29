@@ -220,14 +220,6 @@ const SERVER_FIELD: Record<string, string> = {
   "Account holder name": "Tên chủ tài khoản",
   // Khiếu nại chất lượng (QualityClaimResponseService).
   Offer: "Cách xử lý đề xuất",
-  // Bảng lương và cài đặt lương (PayrollService, PayrollPaymentService, PayrollSettingsService).
-  "Period type": "Loại kỳ lương",
-  Scope: "Nhân viên được tính lương",
-  Mode: "Cách tính lại",
-  "Expense month": "Tháng ghi chi phí lương",
-  "Pay period start day": "Ngày bắt đầu kỳ lương (từ 1 đến 28)",
-  "Automatic payroll": "Tự tạo bảng lương",
-  Kind: "Loại khoản trả",
   Search: "Từ khóa tìm kiếm",
   "Sort by": "Cách sắp xếp",
   "Sort direction": "Chiều sắp xếp",
@@ -292,11 +284,9 @@ function payrollNotReady(detail: string) {
  */
 const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)> = {
   MSG01: (d) =>
-    d.field === "Period" && d.existingId
-      ? "Khoảng ngày này trùng với một bảng lương khác. Hãy mở bảng lương đó hoặc chọn khoảng ngày khác."
-      : d.field === "Cash account" && /payOS/i.test(String(d.hint ?? ""))
-        ? "HTX chưa cài tài khoản nhận tiền cho thanh toán trong app. Vui lòng báo HTX hoặc trả theo cách khác."
-        : MESSAGES.MSG01(fieldName(d)),
+    d.field === "Cash account" && /payOS/i.test(String(d.hint ?? ""))
+      ? "HTX chưa cài tài khoản nhận tiền cho thanh toán trong app. Vui lòng báo HTX hoặc trả theo cách khác."
+      : MESSAGES.MSG01(fieldName(d)),
   MSG02: MESSAGES.MSG02,
   MSG03: "Bản ghi này đã tồn tại. Hệ thống mở bản ghi có sẵn để bạn kiểm tra, không tạo bản sao.",
   MSG04: (d) => {
@@ -379,13 +369,6 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   "MSG-PURCHASE-06": "Mã giao dịch ngân hàng này đã được ghi cho một lần trả khác. Cần xác nhận lại trước khi lưu.",
   // Phiếu xuất vật tư: màn lập phiếu nói rõ vật tư nào thiếu (issueErrorText); đây là câu chung.
   "MSG-INPUT-01": "Không đủ vật tư trong kho để xuất. Hãy giảm số lượng hoặc chọn lô giống khác.",
-  // Bảng lương (PayrollMessages).
-  "MSG-LABOR-28": (d) => payrollNotReady(String(d.detail ?? "")),
-  "MSG-LABOR-31": "Chưa chốt được bảng lương: còn yêu cầu của nhân viên cho các ngày trong kỳ đang chờ duyệt. Hãy duyệt hoặc từ chối các yêu cầu đó rồi chốt lại.",
-  "MSG-LABOR-34": (d) =>
-    typeof d.outstanding === "number"
-      ? `Số tiền trả không được lớn hơn số còn phải trả (${money(d.outstanding)}).`
-      : "Số tiền trả không được lớn hơn số còn phải trả.",
   // Lịch sử thao tác: bản ghi gốc đã không còn.
   "MSG-ACCOUNT-22": "Bản ghi này không còn nữa. Thao tác vẫn được giữ trong lịch sử.",
   NOT_FOUND: "Bản ghi không tồn tại.",

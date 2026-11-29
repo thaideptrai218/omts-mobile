@@ -41,6 +41,8 @@ Its acceptance criteria must be re-mapped to Zalo Mini App equivalents before it
 
 ## Current code status
 
+- Payroll removed (29/11/2026, owner request): payrolls, wage payments and advances, payslips and pay rates are Web-only. Their routes, menu group, sample data and error texts are gone from Mobile; Attendance settings still adds a job type with its hourly rate because the backend requires it.
+
 - Field photo and return screens (04/11/2026, mobile only, backend unchanged): multipart in `httpClient`, meter photo reading with mandatory confirmation, water charts, raft photo, zone license add/edit/replace from a photo, supplier returns. Browser checks pass against the real API; **not yet verified on a real phone in Zalo**, and backend OCR is still the fake provider. See `learning/14-field-photo-upload.md`.
 
 - Purchase staffing (31/10/2026, user-confirmed): Owner sends dated employee shift invitations before accepting a cage request. At the default 20 cages/person/day, 100 cages require five approvals; Owner makes the final decision. Added `AWAITING_STAFF`, personal approve/refuse with reason, capacity progress, replacement invitations, API guards, SQL protection against reserving one employee for two orders that day, and release on reject/cancel. FE/BE and SQL/browser checks pass; dev migration applied. Starting the replacement API was automatically rejected (`blocked by policy`), so the current Mini App backend/proxy has **not** been switched. See `learning/12-purchase-staffing.md`.

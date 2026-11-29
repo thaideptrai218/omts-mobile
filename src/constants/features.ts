@@ -86,11 +86,6 @@ export const FEATURES = {
     icon: "zi-recall",
     description: "Xử lý hoàn tiền cho thương lái sau khiếu nại hoặc điều chỉnh đơn.",
   },
-  payroll: {
-    title: "Lương nhân công",
-    icon: "zi-user-check",
-    description: "Tính và quyết toán lương theo giờ công và bảng giá công.",
-  },
   costs: {
     title: "Chi phí",
     icon: "zi-list-1",
@@ -199,8 +194,6 @@ export const FEATURES = {
   customers: { title: "Khách hàng", icon: "zi-group", description: "Hồ sơ khách hàng và thương lái, gộp hồ sơ trùng." },
   materialUsage: { title: "Vật tư sử dụng", icon: "zi-list-2", description: "Phao, dây và vật tư đã dùng để sửa bè." },
   harvestSettings: { title: "Cài đặt lô hàu", icon: "zi-setting", description: "Số kg trung bình mỗi lồng và số ngày tự đóng lô." },
-  payRates: { title: "Bảng giá công", icon: "zi-list-1", description: "Giá mỗi giờ theo loại việc." },
-  payslips: { title: "Phiếu lương", icon: "zi-file", description: "Phiếu lương hằng tháng của bạn." },
   bankAccount: { title: "Tài khoản nhận tiền", icon: "zi-check-circle", description: "Tài khoản ngân hàng nhận tiền chuyển khoản của hóa đơn." },
   lotTrace: {
     title: "Truy vết lô hàu",
@@ -237,7 +230,6 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   receipts: "Tiền đã thu",
   reconcile: "Tiền đã trả, chờ kiểm tra",
   refunds: "Trả lại tiền cho thương lái",
-  payroll: "Tính lương theo giờ công",
   costs: "Giống, vật tư, nhân công",
   staff: "Nhân viên, thời vụ",
   reports: "Sản lượng thu hoạch",
@@ -262,8 +254,6 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   customers: "Hồ sơ khách hàng",
   materialUsage: "Vật tư đã dùng sửa bè",
   harvestSettings: "Kg mỗi lồng, ngày đóng lô",
-  payRates: "Giá mỗi giờ công",
-  payslips: "Lương hằng tháng",
   bankAccount: "Tài khoản ngân hàng của HTX",
   lotTrace: "Giống từ đâu, bán cho ai",
   trace: "Xem nguồn gốc lô hàu",
@@ -277,7 +267,7 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
 export const EMPLOYEE_WORK_ENABLED = false;
 
 /** Chức năng backend chưa có API: bản dev mở màn dữ liệu mẫu `/mock/<key>`, bản production mở trang "chưa có". */
-export const MOCK_FEATURES: FeatureKey[] = ["payslips", "broadcast", "pickup"];
+export const MOCK_FEATURES: FeatureKey[] = ["broadcast", "pickup"];
 
 /**
  * Chức năng đã có màn thật (nối API). Chức năng không có ở đây mở trang "chưa có" giải thích lý do
@@ -329,8 +319,6 @@ export const FEATURE_ROUTES: Partial<Record<FeatureKey, string>> = {
   refunds: "/manage/customer-payments/pay-back",
   bankAccount: "/manage/bank-account",
   claims: "/account/claims",
-  payroll: "/manage/payrolls",
-  payRates: "/manage/pay-rates",
   reports: "/manage/reports",
   auditLog: "/manage/audit-log",
 };

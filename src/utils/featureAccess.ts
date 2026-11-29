@@ -30,8 +30,6 @@ export const FEATURE_ACCESS: Record<FeatureKey, Access> = {
   reconcile: { functions: ["CUSTOMER_PAYMENTS"] },
   // Trả lại tiền (`customer-payments/pay-back`) cần quyền tạo phiếu thu, không cần quyền khiếu nại.
   refunds: { functions: ["CUSTOMER_PAYMENTS"] },
-  // Backend chỉ cho Chủ HTX dùng bảng lương (`PayrollsController` có `[RequireCooperativeOwner]`), dù vai trò Kế toán có PAYROLL.
-  payroll: { owner: true },
   costs: { functions: ["PURCHASE_RECEIPTS", "SUPPLIER_PAYMENTS"] },
   staff: { functions: ["LABOR_WORKERS"] },
   // Báo cáo sản lượng (`api/harvest-yield`) cần quyền xem lô thu hoạch; SALES_REPORTS chưa có API nào dùng.
@@ -56,8 +54,6 @@ export const FEATURE_ACCESS: Record<FeatureKey, Access> = {
   customers: { functions: ["CUSTOMERS"] },
   materialUsage: { functions: ["CULTIVATION_CYCLES"] },
   harvestSettings: { owner: true },
-  payRates: { functions: ["PAY_RULES"] },
-  payslips: { employee: true },
   bankAccount: { owner: true },
   // Truy vết (TRACE-02): Quản lý vùng, Kế toán và Chủ HTX; backend lọc theo vùng của lô.
   lotTrace: { owner: true, functions: ["LOT_TRACING"] },

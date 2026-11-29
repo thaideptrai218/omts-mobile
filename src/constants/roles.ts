@@ -16,7 +16,6 @@ export const ROLES: Record<RoleKey, Role> = {
       { title: "Bán hàng", hint: "Thương lái đặt mua", area: "sell", actions: ["salesOrders", "harvestPlans", "portWeighing", "salesProducts", "customers", "claims"] },
       { title: "Thu tiền", hint: "Công nợ, phiếu thu", area: "sell", actions: ["receivables", "receipts", "reconcile", "refunds", "bankAccount"] },
       { title: "Nhân công", hint: "Chấm công, nghỉ phép", area: "people", actions: ["workPlans", "assignments", "attendance", "leaveRequests", "attendanceSettings", "myWork"] },
-      { title: "Lương", hint: "Bảng lương, giá công", area: "people", actions: ["payroll", "payRates"] },
       { title: "Tổ chức", hint: "Nhân sự, tài khoản, báo cáo", area: "org", actions: ["staff", "accounts", "permissions", "traderRequests", "cooperative", "reports", "auditLog"] },
       ...(import.meta.env.DEV
         ? [{ title: "Chưa có trên hệ thống", hint: "Dữ liệu mẫu", actions: devOnly(["broadcast"]) }]
@@ -31,13 +30,12 @@ export const ROLES: Record<RoleKey, Role> = {
   staff: {
     key: "staff",
     label: "Nhân viên",
-    actions: ["myWork", "schedule", "water", "purchases", "suppliers", "assignments", "attendance", "cultivationLog", "portWeighing", ...devOnly(["payslips"])],
+    actions: ["myWork", "schedule", "water", "purchases", "suppliers", "assignments", "attendance", "cultivationLog", "portWeighing"],
   },
   accountant: {
     key: "accountant",
     label: "Kế toán",
-    // Bảng lương chỉ Chủ HTX dùng được (backend), nên Kế toán không có mục "Lương nhân công".
-    actions: ["supplierPayments", "purchases", "receipts", "receivables", "reconcile", "refunds", "customers", "payRates", "costs", "inputUses", "reports", "lotTrace", ...devOnly(["payslips"])],
+    actions: ["supplierPayments", "purchases", "receipts", "receivables", "reconcile", "refunds", "customers", "costs", "inputUses", "reports", "lotTrace"],
   },
   trader: {
     key: "trader",

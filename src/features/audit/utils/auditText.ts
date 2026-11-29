@@ -470,8 +470,8 @@ export function recordPath(recordType: string, recordId: string, action: string)
     case "Customer": return `/manage/customers/${recordId}`;
     case "CustomerPayment": return `/manage/customer-payments/${recordId}`;
     case "QualityClaim": return `/manage/quality-claims/${recordId}`;
-    case "Payroll": return `/manage/payrolls/${recordId}`;
-    case "JobType": return `/manage/pay-rates/${recordId}`;
+    // Loại việc chỉ còn thêm ở Cài đặt chấm công; bảng lương chỉ có trên bản web nên không mở được từ đây.
+    case "JobType": return "/manage/attendance-settings";
     default: return null;
   }
 }
