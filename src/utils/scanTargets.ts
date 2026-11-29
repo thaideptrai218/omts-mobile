@@ -1,6 +1,6 @@
 /**
  * Nút quét QR ở giữa thanh điều hướng dùng chung cho mọi việc cần quét: đọc nội dung mã rồi mở đúng màn. Hiện
- * có mã truy xuất của hóa đơn bán; điểm danh và các loại mã khác thêm một quy tắc ở đây khi có chức năng.
+ * có mã truy xuất của hóa đơn bán và mã điểm danh của kế hoạch ngày làm; các loại mã khác thêm một quy tắc ở đây.
  */
 
 /** Mã truy xuất do máy chủ cấp cho hóa đơn: 16 byte ngẫu nhiên dạng base64url (22 ký tự). */
@@ -17,8 +17,13 @@ export function originTokenFrom(text: string): string | null {
   return ORIGIN_TOKEN.test(token) ? token : null;
 }
 
+/** Mã QR điểm danh vào ca hoặc ra ca do người phụ trách kế hoạch ngày làm tạo (quyết định 29/11/2026); máy chủ kiểm tra chữ ký và hạn. */
+const PLAN_ATTENDANCE_CODE = /^OMTS-PLAN\.[0-9a-f]{32}\.(IN|OUT)\.\d+\.[0-9A-F]{64}$/;
+
 /** Đường dẫn trong app cho nội dung vừa quét, hoặc null khi mã không thuộc OMTS. */
 export function routeForScan(content: string): string | null {
+  const value = content.trim();
+  if (PLAN_ATTENDANCE_CODE.test(value)) return `/account/attendance-scan?code=${encodeURIComponent(value)}`;
   const token = originTokenFrom(content);
   if (token) return `/trace?origin=${encodeURIComponent(token)}`;
   return null;

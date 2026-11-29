@@ -1,5 +1,5 @@
 import type {
-  AttendanceQr, AttendanceSettingsOverview, AttendanceSettingsSaved, CrewStartRequest, RecordAttendanceRequest, SaveAttendanceSettings, StaffAttendance,
+  AttendanceSettingsOverview, AttendanceSettingsSaved, CrewStartRequest, RecordAttendanceRequest, SaveAttendanceSettings, StaffAttendance,
 } from "@/features/workforce/models/Attendance";
 import type { EmployeeRequest, ReviewEmployeeRequest, SubmitEmployeeRequest } from "@/features/workforce/models/EmployeeRequest";
 import type { AddJobType, JobType, JobTypeSaved } from "@/features/workforce/models/Job";
@@ -10,7 +10,6 @@ import { api } from "@/services/httpClient";
 
 // Công việc của chính nhân viên (LABOR-07, LABOR-08, LABOR-10): chỉ đọc và đổi bản ghi của người đang đăng nhập.
 export const myWork = (from: string, to: string) => api<MyWork>(`/api/me/workforce?from=${from}&to=${to}`);
-export const attendanceQr = () => api<AttendanceQr>("/api/me/attendance-qr");
 export const submitRequest = (body: SubmitEmployeeRequest) => api<EmployeeRequest>("/api/me/leave-requests", { method: "POST", body });
 export const cancelRequest = (id: string) => api<EmployeeRequest>(`/api/me/leave-requests/${id}`, { method: "DELETE" });
 

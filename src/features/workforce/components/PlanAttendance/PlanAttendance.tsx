@@ -1,37 +1,40 @@
-import type { WorkRow } from "@/features/workforce/models/WorkAssignment";
-import type { WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
+import type { AttendanceMethod, PlanAttendanceAction, PlanMember, WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
+import type { Label } from "@/models/UI";
 import { useState } from "react";
 import { Button, Input, Sheet, useSnackbar } from "zmp-ui";
 import { Badge } from "@/components/Badge/Badge";
 import FormError from "@/components/FormError/FormError";
-import { Loadable } from "@/components/Loadable/Loadable";
 import { Section } from "@/components/Section/Section";
 import { AttendanceMarkSheet, type AttendanceMark } from "@/features/workforce/components/AttendanceMarkSheet/AttendanceMarkSheet";
 import NativePicker from "@/features/workforce/components/NativePicker/NativePicker";
-import { checkIn, checkOut, crewStart, workList } from "@/features/workforce/services/workforceService";
-import { attendanceStatus, clock, recordedText } from "@/features/workforce/utils/workText";
+import { PlanAttendanceCode } from "@/features/workforce/components/PlanAttendanceCode/PlanAttendanceCode";
+import { recordForMember } from "@/features/workforce/services/workDayPlanService";
+import { crewStart } from "@/features/workforce/services/workforceService";
+import { attendanceStatus, clock } from "@/features/workforce/utils/workText";
 import { isConfirmed, isOpenPlan, planPlace } from "@/features/workforce/utils/workPlanText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
-import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
 import { todayIso } from "@/utils/format";
 import "@/features/workforce/styles/workforce.scss";
 
-type Mark = AttendanceMark & { rowId: string };
+type Mark = AttendanceMark & { memberId: string };
+
+const METHOD_TEXT: Partial<Record<AttendanceMethod, string>> = { PlanCode: "tự quét mã", Manual: "điểm danh hộ", CrewStart: "giờ bắt đầu của tổ", QrCode: "quét mã cá nhân" };
+const how = (method: AttendanceMethod | null | undefined) => (method && METHOD_TEXT[method] ? ` (${METHOD_TEXT[method]})` : "");
+const status = (m: PlanMember): Label => attendanceStatus({ checkedInAt: m.checkInAt ?? null, checkedOutAt: m.checkOutAt ?? null });
 
 /**
- * Vào ca, ra ca của những người đã xác nhận trong kế hoạch (LABOR-04.0, 04.1): dùng đúng lời gọi và màn xác nhận của bảng
- * chấm công, nhưng phân công lấy từ kế hoạch. Chỉ ghi trong hôm nay. Máy chủ từ chối vào ca khi kế hoạch chưa đủ người, đã hủy
- * hoặc người đó không thuộc kế hoạch nào; lý do hiện nguyên trong màn xác nhận. `onRefresh` tải lại kế hoạch (vào ca đầu tiên
- * đổi kế hoạch sang Đang làm).
+ * Điểm danh của kế hoạch (quyết định 29/11/2026, thay cho việc quét mã QR cá nhân của nhân viên): người phụ trách hoặc Chủ HTX chọn tạo mã QR vào ca hoặc
+ * mã QR ra ca, người đã xác nhận trong kế hoạch tự quét; ai không quét được thì người phụ trách điểm danh hộ. Chỉ trong ngày làm của kế hoạch đã đủ người hoặc
+ * đang làm (`allowed.canTakeAttendance`). "Bắt đầu cả tổ" (LABOR-04.8) giữ cho người có quyền chấm công khi không có mặt ở bè lúc tổ bắt đầu.
  */
-export function PlanAttendance({ plan, onRefresh }: { plan: WorkDayPlan; onRefresh: () => Promise<void> }) {
+export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan; onPlan: (plan: WorkDayPlan) => void; onRefresh: () => Promise<void> }) {
   const can = useBusinessPermission();
   const { openSnackbar } = useSnackbar();
   const crew = (plan.members ?? []).filter(m => isConfirmed(m.state) && m.assignmentId);
-  const marking = plan.workDate === todayIso() && isOpenPlan(plan) && can("ATTENDANCE", "Create", plan.zone.id);
-  const rows = useLoad(() => (crew.length ? workList(plan.workDate) : Promise.resolve([] as WorkRow[])),
-    [plan.id, plan.workDate, plan.rowVersion, crew.map(m => m.assignmentId).join(",")]);
+  const taking = !!plan.allowed.canTakeAttendance;
+  const crewStarting = plan.workDate === todayIso() && isOpenPlan(plan) && can("ATTENDANCE", "Create", plan.zone.id);
+  const [code, setCode] = useState<PlanAttendanceAction | null>(null);
   const [mark, setMark] = useState<Mark | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -39,8 +42,8 @@ export function PlanAttendance({ plan, onRefresh }: { plan: WorkDayPlan; onRefre
   const [startTime, setStartTime] = useState("");
   const [reason, setReason] = useState("");
 
-  // Người đã xác nhận mà chưa có giờ vào: "Bắt đầu cả tổ" ghi giờ vào cho tất cả những người này cùng lúc.
-  const notStarted = crew.filter(m => { const r = rows.data?.find(x => x.employeeId === m.employeeId); return r && !r.checkedInAt && !r.checkedOutAt; });
+  // Người đã xác nhận mà chưa có giờ nào: "Bắt đầu cả tổ" ghi giờ vào cho tất cả những người này cùng lúc.
+  const notStarted = crew.filter(m => !m.checkInAt && !m.checkOutAt);
   const startCrew = async () => {
     if (busy || !plan.raft) return;
     if (!startTime || !reason.trim()) { setError("Nhập giờ đội bắt đầu và lý do."); return; }
@@ -51,46 +54,48 @@ export function PlanAttendance({ plan, onRefresh }: { plan: WorkDayPlan; onRefre
       setStarting(false);
       setReason("");
       openSnackbar({ text: `Đã ghi giờ vào lúc ${startTime} cho ${result.length} người.`, type: "success", duration: 4000 });
-      await Promise.all([rows.reload(), onRefresh()]);
+      await onRefresh();
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
 
-  const record = async (qrCode: string | null) => {
+  const record = async () => {
     if (!mark || busy) return;
-    const { rowId, out } = mark;
     setBusy(true);
     setError("");
     try {
-      const result = await (out ? checkOut : checkIn)(rowId, { qrCode });
+      const updated = await recordForMember(plan.id, mark.memberId, mark.out ? "CheckOut" : "CheckIn");
       setMark(null);
-      openSnackbar({ text: recordedText(result, out), type: result.messageCode === "MSG-LABOR-12" ? "warning" : "success", duration: result.messageCode === "MSG-LABOR-12" ? 8000 : 4000 });
-      await Promise.all([rows.reload(), onRefresh()]);
+      onPlan(updated);
+      const done = updated.members?.find(m => m.id === mark.memberId);
+      const at = mark.out ? done?.checkOutAt : done?.checkInAt;
+      openSnackbar({ text: `Đã điểm danh hộ ${mark.name}: ${mark.out ? "ra ca" : "vào ca"}${at ? ` lúc ${clock(at)}` : ""}.`, type: "success", duration: 4000 });
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
 
   if (!crew.length) return null;
-  return <Section title="Chấm công">
-    <p className="form__hint">{marking
-      ? "Quét mã QR chấm công trên điện thoại của nhân viên, hoặc ghi thủ công. Chỉ vào ca được khi kế hoạch đã đủ người."
-      : "Chỉ ghi giờ vào, giờ ra trong ngày làm của kế hoạch đang mở, và cần quyền chấm công."}</p>
-    {marking && plan.raft && notStarted.length > 0 && <div className="button-stack">
-      <Button fullWidth size="large" disabled={busy} onClick={() => { setError(""); setStartTime(""); setReason(""); setStarting(true); }}>Bắt đầu cả tổ ({notStarted.length} người)</Button>
+  const checkedIn = crew.filter(m => m.checkInAt).length;
+  const checkedOut = crew.filter(m => m.checkOutAt).length;
+  return <Section title="Điểm danh">
+    <p className="form__hint">{taking
+      ? `Đã vào ca ${checkedIn}/${crew.length}, đã ra ca ${checkedOut}/${crew.length}. Tạo mã cho mọi người tự quét; ai không quét được thì bấm điểm danh hộ.`
+      : "Người phụ trách kế hoạch tạo mã QR điểm danh trong ngày làm, khi kế hoạch đã đủ người hoặc đang làm."}</p>
+    {taking && <div className="action-row">
+      <Button size="large" disabled={busy} onClick={() => setCode("CheckIn")}>Tạo mã vào ca</Button>
+      <Button size="large" variant="secondary" disabled={busy} onClick={() => setCode("CheckOut")}>Tạo mã ra ca</Button>
     </div>}
-    <Loadable data={rows.data} error={rows.error} reload={() => void rows.reload()}>{items => <div className="workforce-cards">{crew.map(m => {
-      const row = items.find(r => r.employeeId === m.employeeId);
-      const detail = planPlace(plan);
-      return <div className="card form" key={m.id}>
-        <p className="block__title">{m.name}{m.code ? ` · ${m.code}` : ""}</p>
-        {row ? <>
-          <div><Badge {...attendanceStatus(row)} /></div>
-          <p className="form__hint">Vào: {clock(row.checkedInAt)} · Ra: {clock(row.checkedOutAt)}</p>
-          {marking && !row.checkedOutAt && <div className="action-row">
-            {!row.checkedInAt && <Button size="large" disabled={busy} onClick={() => { setError(""); setMark({ rowId: row.id, name: m.name, detail, out: false, checkedIn: false }); }}>Vào ca</Button>}
-            <Button size="large" variant={row.checkedInAt ? "primary" : "secondary"} disabled={busy} onClick={() => { setError(""); setMark({ rowId: row.id, name: m.name, detail, out: true, checkedIn: !!row.checkedInAt }); }}>Ra ca</Button>
-          </div>}
-        </> : <p className="form__hint">Chưa thấy phân công của người này trong ngày. Bấm Cập nhật để tải lại.</p>}
-      </div>;
-    })}</div>}</Loadable>
+    {crewStarting && plan.raft && notStarted.length > 0 && <div className="button-stack">
+      <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => { setError(""); setStartTime(""); setReason(""); setStarting(true); }}>Bắt đầu cả tổ ({notStarted.length} người)</Button>
+    </div>}
+    <div className="workforce-cards">{crew.map(m => <div className="card form" key={m.id}>
+      <p className="block__title">{m.name}{m.code ? ` · ${m.code}` : ""}</p>
+      <div><Badge {...status(m)} /></div>
+      <p className="form__hint">Vào: {clock(m.checkInAt)}{how(m.checkInMethod)} · Ra: {clock(m.checkOutAt)}{how(m.checkOutMethod)}</p>
+      {taking && !m.checkOutAt && <div className="action-row">
+        {!m.checkInAt && <Button size="large" variant="secondary" disabled={busy} onClick={() => { setError(""); setMark({ memberId: m.id, name: m.name, detail: planPlace(plan), out: false, checkedIn: false }); }}>Vào ca hộ</Button>}
+        <Button size="large" variant="secondary" disabled={busy} onClick={() => { setError(""); setMark({ memberId: m.id, name: m.name, detail: planPlace(plan), out: true, checkedIn: !!m.checkInAt }); }}>Ra ca hộ</Button>
+      </div>}
+    </div>)}</div>
+    <PlanAttendanceCode plan={plan} action={code} onClose={() => setCode(null)} onRefresh={onRefresh} />
     <Sheet visible={starting} onClose={() => { if (!busy) setStarting(false); }} autoHeight mask handler title="Bắt đầu cả tổ">
       <div className="sheet-form form workforce-sheet">
         <p className="form__hint">Ghi giờ vào cho {notStarted.length} người chưa vào ca của {plan.raft ? `bè ${plan.raft.code}` : "kế hoạch"}: {notStarted.map(m => m.name).join(", ")}. Dùng khi bạn không có mặt ở bè lúc đội bắt đầu; giờ vào ghi theo giờ bạn nhập, kèm lý do.</p>
@@ -103,6 +108,6 @@ export function PlanAttendance({ plan, onRefresh }: { plan: WorkDayPlan; onRefre
         </div>
       </div>
     </Sheet>
-    <AttendanceMarkSheet mark={mark} busy={busy} error={starting ? "" : error} onRecord={qr => void record(qr)} onClose={() => setMark(null)} />
+    <AttendanceMarkSheet mark={mark} busy={busy} error={starting ? "" : error} onRecord={() => void record()} onClose={() => setMark(null)} />
   </Section>;
 }

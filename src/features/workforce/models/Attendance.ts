@@ -90,10 +90,3 @@ export type AttendanceSettingsSaved = {
   message: string;
   messageCode: string;
 };
-
-/** LABOR-07: mã QR chấm công, dùng được `secondsValid` giây (60), hết hạn thì app xin mã mới. */
-export type AttendanceQr = {
-  code: string;
-  expiresAt: string;
-  secondsValid: number;
-};

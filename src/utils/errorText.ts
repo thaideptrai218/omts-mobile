@@ -92,7 +92,8 @@ const SERVER_FIELD: Record<string, string> = {
   Type: "Loại yêu cầu",
   Approved: "Quyết định duyệt",
   Period: "Khoảng ngày (tối đa 62 ngày)",
-  "QR code": "Mã QR chấm công",
+  "QR code": "Mã QR điểm danh (mã tự đổi sau vài chục giây, nhờ người phụ trách mở mã mới)",
+  "Plan member": "Bạn chưa có tên trong kế hoạch ngày làm này (chưa nhận ca hoặc chưa được xác nhận)",
   // Cài đặt chấm công (LABOR-15) và loại việc (LABOR-11).
   "Break start": "Giờ bắt đầu nghỉ",
   "Break end": "Giờ hết nghỉ (phải sau giờ bắt đầu nghỉ)",
@@ -351,7 +352,7 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   "MSG-LABOR-04": (d) => `Kỳ lương chứa ngày này đã gửi duyệt hoặc đã chốt nên không thay đổi được.${d.lockedUntil ? ` Hãy chọn ngày sau ${date(String(d.lockedUntil))}.` : ""}`,
   "MSG-LABOR-06": "Có nhân viên đã được phân công bè khác trong ngày này và chưa vào ca. Hãy xác nhận chuyển sang bè mới rồi gửi lại.",
   "MSG-LABOR-07": "Nhân viên đã vào ca hôm nay nên không đổi hay gỡ phân công được. Muốn chuyển sang bè khác, dùng “Đổi việc cho đội”.",
-  "MSG-LABOR-13": "Không nhận ra mã QR này hoặc mã đã hết hạn. Nhờ nhân viên mở mã chấm công mới, hoặc ghi thủ công.",
+  "MSG-LABOR-13": "Không nhận ra mã QR này hoặc mã đã hết hạn. Nhờ người phụ trách mở mã điểm danh mới rồi quét lại, hoặc nhờ điểm danh hộ.",
   "MSG-LABOR-14": (d) => `Nhân viên này đã có giờ ${/check-out/i.test(String(d.detail ?? "")) ? "ra" : "vào"} hôm nay. Giờ đã ghi được giữ nguyên.`,
   "MSG-LABOR-16": "Không duyệt được yêu cầu này: kỳ lương của ngày đó đã gửi duyệt hoặc đã chốt, hoặc giờ vào và giờ ra sẽ không đúng thứ tự. Bạn có thể từ chối kèm lời nhắn.",
   "MSG-LABOR-25": (d) => `Lương ngày ${date(String(d.date ?? ""))} đã chốt. Bạn không gửi yêu cầu cho ngày này được.`,
