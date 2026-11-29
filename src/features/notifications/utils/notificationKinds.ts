@@ -147,9 +147,13 @@ function employeeRequest(n: N) {
 }
 
 export const KINDS: Record<string, Kind> = {
-  WORK_PLAN_REQUESTED: { title: "Kế hoạch ngày làm cần xác nhận", body: () => "Bạn được giao phụ trách kế hoạch. Bấm để nhận hoặc từ chối trước khi phân công nhân viên.", icon: "zi-calendar", tone: "warning", to: page("/manage/work-plans") },
-  WORK_PLAN_RESPONDED: { title: "Quản lý phản hồi kế hoạch", body: () => "Người phụ trách đã nhận hoặc từ chối kế hoạch. Bấm để xem phản hồi.", icon: "zi-user-check", tone: "neutral", to: page("/manage/work-plans") },
-  WORK_PLAN_STAFF_RESPONDED: { title: "Nhân viên phản hồi ca", body: () => "Nhân viên đã phản hồi ca thuộc kế hoạch bạn phụ trách.", icon: "zi-user-check", tone: "neutral", to: page("/manage/work-plans") },
+  // Kế hoạch ngày làm: máy chủ viết sẵn câu tiếng Việt cho hai loại mới. Ba loại WORK_PLAN_* của luồng nhận hoặc từ chối cũ vẫn
+  // có thể nằm trong hộp thư, bấm vào mở kế hoạch tương ứng.
+  WORK_DAY_PLAN_STAFFING: { title: "Kế hoạch ngày làm", body: (n) => n.body || `Kế hoạch ${n.relatedRecordCode ?? ""} có thay đổi về số người. Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: page("/manage/work-plans") },
+  WORK_DAY_PLAN_INVITED: { title: "Mời làm việc", body: (n) => n.body || `Bạn được mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"}. Hãy trả lời người phụ trách qua điện thoại hoặc Zalo.`, icon: "zi-calendar", tone: "warning", to: myWorkPage },
+  WORK_PLAN_REQUESTED: { title: "Kế hoạch ngày làm", body: () => "Có kế hoạch ngày làm giao cho bạn phụ trách. Bấm để xem kế hoạch và người tham gia.", icon: "zi-calendar", tone: "neutral", to: page("/manage/work-plans") },
+  WORK_PLAN_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Kế hoạch ngày làm có cập nhật. Bấm để xem kế hoạch.", icon: "zi-calendar", tone: "neutral", to: page("/manage/work-plans") },
+  WORK_PLAN_STAFF_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Nhân viên đã phản hồi ca thuộc kế hoạch bạn phụ trách. Bấm để xem kế hoạch.", icon: "zi-user-check", tone: "neutral", to: page("/manage/work-plans") },
   TRADER_ACCESS_REQUESTED: { title: "Thương lái xin tài khoản", body: () => "Có yêu cầu tài khoản thương lái mới từ Zalo. Bấm để xem và duyệt.", icon: "zi-user-check", tone: "warning", to: page("/account/trader-requests") },
   TRADER_ACCESS_APPROVED: { title: "Tài khoản đã được duyệt", body: () => "HTX đã duyệt tài khoản thương lái của bạn. Bạn đã dùng được các chức năng của thương lái.", icon: "zi-check-circle", tone: "success" },
   WATER_ALERT: {
@@ -251,6 +255,37 @@ export const KINDS: Record<string, Kind> = {
     tone: "neutral",
     to: purchaseRequestPage("/account/purchases"),
   },
+  // MSG-SALE-27 (quyết định 29/11/2026): HTX đề xuất số lồng, giá mỗi kg hoặc ngày khác; thương lái mở yêu cầu để đồng ý, gửi lại điều chỉnh hoặc từ chối.
+  PURCHASE_REQUEST_PROPOSAL: {
+    title: "HTX đề xuất điều chỉnh",
+    body: (n) => has(n)
+      ? `${text(n, "cooperative_short_name")} đề xuất ${num(amount(n, "proposed_cages"), "lồng")} ${text(n, "product_name")}, ${money(amount(n, "proposed_price_per_kg"))} mỗi kg (bạn đặt ${num(amount(n, "requested_cages"), "lồng")}). Bấm để đồng ý, gửi lại điều chỉnh hoặc từ chối.${tail("Lời nhắn", text(n, "note"))}`
+      : "HTX đề xuất điều chỉnh cho yêu cầu mua của bạn. Bấm để đồng ý, gửi lại điều chỉnh hoặc từ chối.",
+    icon: "zi-note",
+    tone: "warning",
+    to: purchaseRequestPage("/account/purchases"),
+  },
+  // MSG-SALE-28 / MSG-SALE-29: thương lái đồng ý thì Chủ HTX nhận đơn khi kế hoạch thu hoạch đủ người; từ chối thì yêu cầu đã hủy.
+  PURCHASE_REQUEST_PROPOSAL_ANSWERED: {
+    title: "Thương lái trả lời đề xuất",
+    body: (n) => !has(n) ? `Thương lái đã trả lời đề xuất cho ${n.relatedRecordCode ?? "yêu cầu mua"}.`
+      : param(n, "agreed") === true
+        ? `${text(n, "customer_name")} đồng ý ${num(amount(n, "proposed_cages"), "lồng")}, ${money(amount(n, "proposed_price_per_kg"))} mỗi kg. Kế hoạch thu hoạch đủ người thì nhận đơn.`
+        : `${text(n, "customer_name")} từ chối đề xuất, yêu cầu mua đã hủy.${tail("Lý do", text(n, "reason"))}`,
+    icon: "zi-user-check",
+    tone: "neutral",
+    to: purchaseRequestPage("/manage/purchase-requests"),
+  },
+  // MSG-SALE-30 (quyết định 29/11/2026): thương lái gửi lại điều chỉnh; điều kiện đó đã là điều kiện của yêu cầu, Chủ HTX trả lời lại.
+  PURCHASE_REQUEST_COUNTERED: {
+    title: "Thương lái gửi lại điều chỉnh",
+    body: (n) => has(n)
+      ? `${text(n, "customer_name")} gửi lại cho ${text(n, "request_code")}: ${num(amount(n, "cages"), "lồng")}, ${money(amount(n, "price_per_kg"))} mỗi kg, nhận ${day(n, "pickup_date")}. Bấm để nhận đơn, điều chỉnh tiếp hoặc từ chối.${tail("Lời nhắn", text(n, "note"))}`
+      : `Thương lái đã gửi lại điều chỉnh cho ${n.relatedRecordCode ?? "yêu cầu mua"}.`,
+    icon: "zi-note",
+    tone: "warning",
+    to: purchaseRequestPage("/manage/purchase-requests"),
+  },
   PURCHASE_REQUEST_RESPONDED: { title: "HTX phản hồi yêu cầu mua", body: (n) => `HTX đã phản hồi ${n.relatedRecordCode ?? ""}. Bấm để xem số lồng và ngày nhận được xác nhận.`, icon: "zi-note", tone: "neutral", to: purchaseRequestPage("/account/purchases") },
   CYCLE_SEEDING_COMPLETED: {
     title: "Đã thả giống xong",
@@ -267,6 +302,27 @@ export const KINDS: Record<string, Kind> = {
       : `Bè ${n.relatedRecordCode ?? ""} có nhật ký chăm sóc mới. Mời xem lại.`,
     icon: "zi-note",
     tone: "neutral",
+  },
+  HARVEST_PLAN_ASSIGNED: {
+    title: "Kế hoạch thu hoạch mới",
+    body: (n) => `Bạn được giao kế hoạch thu hoạch ${n.relatedRecordCode ?? ""}. Bấm để nhận kế hoạch rồi ghi nhận thu từng bè.`,
+    icon: "zi-calendar",
+    tone: "warning",
+    to: recordPage("/manage/harvest-plans", "/manage/harvest-plans"),
+  },
+  HARVEST_PLAN_HANDED_OVER: {
+    title: "Kế hoạch thu hoạch đã bàn giao",
+    body: (n) => `Quản lý vùng đã bàn giao kế hoạch ${n.relatedRecordCode ?? ""}. Bấm để kiểm tra và hoàn thành kế hoạch.`,
+    icon: "zi-check-circle",
+    tone: "warning",
+    to: recordPage("/manage/harvest-plans", "/manage/harvest-plans"),
+  },
+  HARVEST_PLAN_LANES_SKIPPED: {
+    title: "Có luống không thu",
+    body: (n) => `Một số luống trong kế hoạch ${n.relatedRecordCode ?? ""} được báo không thu. Bấm để xem lý do.`,
+    icon: "zi-warning",
+    tone: "warning",
+    to: recordPage("/manage/harvest-plans", "/manage/harvest-plans"),
   },
   HARVEST_LOT_RECORDED: {
     title: "Có lô thu hoạch mới",
@@ -384,7 +440,7 @@ export const kindOf = (n: N) => KINDS[n.type] ?? OTHER;
 export function notificationTarget(n: N): string | null {
   const to = KINDS[n.type]?.to;
   if (!to) return null;
-  return n.relatedRecordType === "WorkDayPlan" && n.relatedRecordCode
-    ? `/manage/work-plans?plan=${encodeURIComponent(n.relatedRecordCode)}`
+  return n.relatedRecordType === "WorkDayPlan" && n.relatedRecordId
+    ? `/manage/work-plans?plan=${encodeURIComponent(n.relatedRecordId)}`
     : to(n);
 }

@@ -1,4 +1,5 @@
 import type { EmployeeRequest, EmployeeRequestType } from "@/features/workforce/models/EmployeeRequest";
+import type { WorkRow } from "@/features/workforce/models/WorkAssignment";
 import type { Label } from "@/models/UI";
 import { date } from "@/utils/format";
 
@@ -38,4 +39,11 @@ export function clock(value: string | null | undefined) {
 export function attendanceStatus(a: { checkedInAt: string | null; checkedOutAt: string | null }): Label {
   if (a.checkedOutAt) return a.checkedInAt ? { text: "Đã ra ca", tone: "success" } : { text: "Thiếu giờ vào", tone: "warning" };
   return a.checkedInAt ? { text: "Đang làm", tone: "success" } : { text: "Chưa vào ca", tone: "neutral" };
+}
+
+/** Câu báo sau khi vào ca, ra ca: MSG-LABOR-12 khi ra ca mà chưa có giờ vào (LABOR-04.6), còn lại MSG-GEN-05. */
+export function recordedText(r: Pick<WorkRow, "employeeName" | "checkedInAt" | "checkedOutAt" | "messageCode">, out: boolean) {
+  return r.messageCode === "MSG-LABOR-12"
+    ? `${r.employeeName} chưa có giờ vào hôm nay. Giờ ra lúc ${clock(r.checkedOutAt)} đã được lưu, nhưng ngày này chưa tính công cho tới khi Chủ HTX sửa giờ vào hoặc duyệt yêu cầu của nhân viên.`
+    : `Đã ghi giờ ${out ? "ra" : "vào"} của ${r.employeeName} lúc ${clock(out ? r.checkedOutAt : r.checkedInAt)}.`;
 }

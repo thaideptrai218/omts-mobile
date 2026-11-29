@@ -11,6 +11,8 @@ import { Empty } from "@/components/Empty/Empty";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
+import { AttendanceMarkSheet, type AttendanceMark } from "@/features/workforce/components/AttendanceMarkSheet/AttendanceMarkSheet";
+import { usePlanOfEmployee } from "@/features/workforce/hooks/usePlanOfEmployee";
 import NativePicker from "@/features/workforce/components/NativePicker/NativePicker";
 import WorkforceGate from "@/features/workforce/components/WorkforceGate/WorkforceGate";
 import { useLoad } from "@/hooks/useLoad";
@@ -20,35 +22,31 @@ import { date, todayIso } from "@/utils/format";
 import {
   assignWork, changeCrew, checkIn, checkOut, crewStart, editWork, removeWork, staffCheckIn, staffCheckOut, staffList, workList, workLookups,
 } from "@/features/workforce/services/workforceService";
-import { attendanceStatus, clock } from "@/features/workforce/utils/workText";
+import { workPlansPath } from "@/features/workforce/utils/workPlanText";
+import { attendanceStatus, clock, recordedText } from "@/features/workforce/utils/workText";
 import { isApiError } from "@/services/errors";
-import { scanQr, ScanUnavailable } from "@/services/zaloService";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import "@/features/workforce/styles/workforce.scss";
 
 /** Người được ghi giờ: một dòng phân công (LABOR-04.0, 04.1) hoặc một nhân viên chính thức (LABOR-04.7). */
-type Mark = { id: string; staff: boolean; name: string; detail: string; out: boolean; checkedIn: boolean };
+type Mark = AttendanceMark & { id: string; staff: boolean };
 type Mode = "assign" | "edit" | "change" | "start";
 type Choice = { id: string; name: string; note: string; disabled?: boolean };
 
 const TITLE: Record<Mode, string> = { assign: "Phân công nhân viên", edit: "Đổi bè hoặc loại việc", change: "Đổi việc cho đội", start: "Ghi giờ bắt đầu của đội" };
 const CONFIRM: Record<Mode, string> = { assign: "Xác nhận phân công", edit: "Lưu thay đổi", change: "Xác nhận đổi việc", start: "Ghi giờ vào cho đội" };
+/** Việc ngoài đồng (Thu hoạch, Ươm, Treo giống) chỉ đến từ kế hoạch ngày làm, không phân công ở bảng này. */
+const FIELD_JOBS = new Set(["thu hoạch", "ươm", "treo giống"]);
+const isFieldJob = (name: string) => FIELD_JOBS.has(name.trim().toLowerCase());
 const ids = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
-
-/** Câu báo sau khi vào ca, ra ca: MSG-LABOR-12 khi ra ca mà chưa có giờ vào (LABOR-04.6), còn lại MSG-GEN-05. */
-function recordedText(r: Pick<WorkRow, "employeeName" | "checkedInAt" | "checkedOutAt" | "messageCode">, out: boolean) {
-  return r.messageCode === "MSG-LABOR-12"
-    ? `${r.employeeName} chưa có giờ vào hôm nay. Giờ ra lúc ${clock(r.checkedOutAt)} đã được lưu, nhưng ngày này chưa tính công cho tới khi Chủ HTX sửa giờ vào hoặc duyệt yêu cầu của nhân viên.`
-    : `Đã ghi giờ ${out ? "ra" : "vào"} của ${r.employeeName} lúc ${clock(out ? r.checkedOutAt : r.checkedInAt)}.`;
-}
 
 export default function WorkforcePage() { return <WorkforceGate mode="manager"><BoardContent /></WorkforceGate>; }
 
 /**
  * Bảng phân công và chấm công trong ngày (SCR-LABOR-02). Quản lý vùng làm trong vùng của bè, Chủ HTX mọi vùng; server kiểm
  * tra lại vùng của từng bản ghi. Phân công từ hôm nay trở đi (LABOR-02.0), đổi hoặc gỡ trước khi vào ca (LABOR-02.2), đổi việc
- * cho đội trong hôm nay (LABOR-02.1), vào ca và ra ca chỉ trong hôm nay bằng mã QR của nhân viên hoặc ghi thủ công
- * (LABOR-04.0, 04.1), giờ bắt đầu của đội kèm lý do (LABOR-04.8), nhân viên chính thức chấm công không cần bè (LABOR-04.7).
+ * cho đội trong hôm nay (LABOR-02.1), vào ca và ra ca chỉ trong hôm nay bằng điểm danh hộ (LABOR-04.0, 04.1; nhân viên tự quét mã QR của người
+ * phụ trách ở kế hoạch ngày làm, quyết định 29/11/2026), giờ bắt đầu của đội kèm lý do (LABOR-04.8), nhân viên chính thức chấm công không cần bè (LABOR-04.7).
  */
 function BoardContent() {
   const navigate = useNavigate();
@@ -76,6 +74,7 @@ function BoardContent() {
   const zones = useLoad(zoneLookup, []);
   const rafts = useLoad(() => zone ? listRafts(zone, 101) : Promise.resolve([]), [zone]);
   const rows = useLoad(() => workList(day), [day]);
+  const plans = usePlanOfEmployee(day);
   const staff = useLoad(() => seesStaff ? staffList(day) : Promise.resolve([]), [day, seesStaff]);
   useEffect(() => {
     if (!zone && zones.data?.length) setZone((zones.data.find(z => can("WORK_ASSIGNMENTS", "Create", z.id)) ?? zones.data[0]).id);
@@ -97,7 +96,7 @@ function BoardContent() {
       close();
       const message = done(result);
       openSnackbar({ text: message.text, type: message.warning ? "warning" : "success", duration: message.warning ? 8000 : 3000 });
-      await Promise.all([rows.reload(), staff.reload(), lookup.reload()]);
+      await Promise.all([rows.reload(), staff.reload(), lookup.reload(), plans.reload()]);
     } catch (e) { if (!handled?.(e)) setError(errorText(e)); } finally { setBusy(false); }
   };
   // Người đã ở bè khác trong ngày mà chưa vào ca: server trả 409 MSG-LABOR-06, hỏi rồi gửi lại với moveExisting (LABOR-02.4).
@@ -127,15 +126,6 @@ function BoardContent() {
     void run((): Promise<WorkRow | StaffAttendance> => isStaff ? (out ? staffCheckOut(id, body) : staffCheckIn(id, body)) : (out ? checkOut(id, body) : checkIn(id, body)),
       r => ({ text: recordedText(r, out), warning: r.messageCode === "MSG-LABOR-12" }));
   };
-  const scanAndRecord = async () => {
-    let code: string;
-    try { code = await scanQr(); } catch (e) {
-      setError(e instanceof ScanUnavailable && !e.insideZalo ? "Chỉ quét được khi mở trong Zalo. Bạn có thể ghi thủ công." : "Chưa quét được mã. Bấm quét lại hoặc ghi thủ công.");
-      return;
-    }
-    record(code);
-  };
-
   // Bè có người chưa vào ca hôm nay, trong vùng được chấm công: nơi dùng được "Ghi giờ bắt đầu của đội".
   const startRafts = [...new Map((rows.data ?? [])
     .filter(a => a.raftId && !a.checkedInAt && !a.checkedOutAt && can("ATTENDANCE", "Create", a.zoneId))
@@ -160,12 +150,12 @@ function BoardContent() {
     <DateField label="Ngày làm việc" value={day} onChange={value => { if (value) setDay(value); }} />
     <div className="action-row">
       {day >= todayIso() && can("WORK_ASSIGNMENTS", "Create") && <Button size="large" disabled={busy} onClick={() => open("assign")}>Phân công nhân viên</Button>}
-      {day >= todayIso() && can("WORK_ASSIGNMENTS", "Create") && <Button size="large" variant="secondary" disabled={busy} onClick={() => navigate("/manage/work-plans")}>Kế hoạch và phân công</Button>}
+      {day >= todayIso() && can("WORK_ASSIGNMENTS", "Create") && <Button size="large" variant="secondary" disabled={busy} onClick={() => navigate("/manage/work-plans")}>Hôm nay: kế hoạch ngày làm</Button>}
       {today && can("WORK_ASSIGNMENTS", "Edit") && rows.data?.some(a => a.checkedInAt && !a.checkedOutAt) &&
         <Button size="large" variant="secondary" disabled={busy} onClick={() => open("change")}>Đổi việc cho đội</Button>}
       {today && startRafts.length > 0 && <Button size="large" variant="secondary" disabled={busy} onClick={() => open("start")}>Ghi giờ bắt đầu của đội</Button>}
     </div>
-    <div className="button-stack"><p className="form__hint">Giờ vào, giờ ra lấy theo giờ máy chủ lúc bấm xác nhận tại bè. Quét mã QR chấm công trên điện thoại của nhân viên, hoặc ghi thủ công.</p></div>
+    <div className="button-stack"><p className="form__hint">Giờ vào, giờ ra lấy theo giờ máy chủ lúc bấm xác nhận tại bè. Mọi người tự điểm danh bằng mã QR vào ca, ra ca ở kế hoạch ngày làm (mục Hôm nay); ở đây chỉ điểm danh hộ.</p></div>
     <Loadable data={rows.data} error={rows.error} reload={() => void rows.reload()}>{items => items.length
       ? <div className="workforce-cards">{items.map(a => <div className="card form" key={a.id}>
         <p className="block__title">{a.employeeName}{a.employeeCode ? ` · ${a.employeeCode}` : ""}</p>
@@ -176,7 +166,9 @@ function BoardContent() {
           {!a.checkedInAt && !a.checkedOutAt && <Button size="large" disabled={busy} onClick={() => { setMark({ id: a.id, staff: false, name: a.employeeName, detail: `${a.job} · bè ${a.raftCode ?? "—"}`, out: false, checkedIn: false }); setError(""); }}>Vào ca</Button>}
           {!a.checkedOutAt && <Button size="large" variant="secondary" disabled={busy} onClick={() => { setMark({ id: a.id, staff: false, name: a.employeeName, detail: `${a.job} · bè ${a.raftCode ?? "—"}`, out: true, checkedIn: !!a.checkedInAt }); setError(""); }}>Ra ca</Button>}
         </div>}
-        {!a.checkedInAt && !a.checkedOutAt && day >= todayIso() && <div className="action-row">
+        {plans.data?.get(a.employeeId) && <p className="form__hint">Thuộc kế hoạch {plans.data.get(a.employeeId)?.code}. Đổi hoặc gỡ trong kế hoạch.{" "}
+          <button type="button" className="link-button" onClick={() => navigate(workPlansPath(a.date, plans.data?.get(a.employeeId)?.id))}>Mở kế hoạch</button></p>}
+        {!plans.data?.get(a.employeeId) && !a.checkedInAt && !a.checkedOutAt && day >= todayIso() && <div className="action-row">
           {can("WORK_ASSIGNMENTS", "Edit", a.zoneId) && <Button size="large" variant="secondary" disabled={busy} onClick={() => open("edit", a)}>Đổi bè hoặc loại việc</Button>}
           {can("WORK_ASSIGNMENTS", "Delete", a.zoneId) && <Button size="large" variant="secondary" disabled={busy} onClick={() => { setRemoving(a); setError(""); }}>Gỡ phân công</Button>}
         </div>}
@@ -224,9 +216,11 @@ function BoardContent() {
           </div></Section>
           <Loadable data={lookup.data} error={lookup.error} reload={() => void lookup.reload()}>{data => <Section step={2} title="Loại việc"><div className="form">
             <Select label="Loại việc (bắt buộc)" placeholder="Chọn loại việc" value={job} onChange={v => setJob(String(v))} closeOnSelect>
-              {data.jobs.map(j => <Select.Option key={j.id} value={j.id} title={j.name} />)}
+              {data.jobs.filter(j => !isFieldJob(j.name)).map(j => <Select.Option key={j.id} value={j.id} title={j.name} />)}
             </Select>
-            {!data.jobs.length && <p className="form__hint">Chủ HTX cần thêm loại việc trước.</p>}
+            {!data.jobs.some(j => !isFieldJob(j.name)) && <p className="form__hint">Chủ HTX cần thêm loại việc trước.</p>}
+            <p className="form__hint">Việc ngoài đồng: tạo kế hoạch ngày làm.{" "}
+              <button type="button" className="link-button" onClick={() => { setMode(null); navigate(workPlansPath(day)); }}>Mở Hôm nay</button></p>
           </div></Section>}</Loadable>
         </>}
         {mode !== "edit" && <Section step={3} title={mode === "start" ? "Chọn người đã có mặt (bắt buộc)" : "Chọn ít nhất một nhân viên (bắt buộc)"}>{choices.length
@@ -247,19 +241,7 @@ function BoardContent() {
       confirmText="Đồng ý chuyển" cancelText="Không, chọn lại"
       onClose={() => { if (!busy) { setMoveAsk(null); setError(""); } }}
       onConfirm={() => assign(true)} />
-    <Sheet visible={mark !== null} onClose={() => { if (!busy) setMark(null); }} autoHeight mask handler title={mark?.out ? "Xác nhận ra ca" : "Xác nhận vào ca"}>
-      <div className="sheet-form form workforce-sheet">
-        <p className="block__title">{mark?.name}</p>
-        <p>{mark?.detail}</p>
-        {mark?.out && !mark.checkedIn && <p className="form__hint">Chưa có giờ vào. Giờ ra vẫn được lưu nhưng ngày này chưa tính công cho tới khi Chủ HTX sửa giờ vào hoặc duyệt yêu cầu của nhân viên.</p>}
-        <FormError text={error} />
-        <div className="sheet-actions">
-          <Button size="large" fullWidth disabled={busy} loading={busy} onClick={() => void scanAndRecord()}>Quét mã QR của nhân viên</Button>
-          <Button size="large" fullWidth variant="secondary" disabled={busy} onClick={() => record(null)}>Xác nhận ghi thủ công</Button>
-          <Button size="large" fullWidth variant="secondary" disabled={busy} onClick={() => setMark(null)}>Không, quay lại</Button>
-        </div>
-      </div>
-    </Sheet>
+    <AttendanceMarkSheet mark={mark} busy={busy} error={error} onRecord={() => record(null)} onClose={() => setMark(null)} />
     <ConfirmSheet visible={removing !== null} title="Gỡ phân công" danger busy={busy}
       message={<><p>Gỡ công việc {removing?.job} ở bè {removing?.raftCode ?? "—"} của {removing?.employeeName} ngày {date(removing?.date)}?</p><FormError text={error} /></>}
       confirmText="Xác nhận gỡ" cancelText="Không, giữ phân công"

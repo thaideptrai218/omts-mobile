@@ -1,7 +1,7 @@
 import type { AttendanceDay } from "@/features/workforce/models/Attendance";
 import type { EmployeeRequest, EmployeeRequestType, SubmitEmployeeRequest } from "@/features/workforce/models/EmployeeRequest";
 import { newOperationId } from "@/utils/operationId";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Button, Input } from "zmp-ui";
 import FormError from "@/components/FormError/FormError";
 import DateField from "@/components/DateField/DateField";
@@ -22,7 +22,7 @@ import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
 import { isApiError } from "@/services/errors";
 import { date, dateTime, num, todayIso } from "@/utils/format";
-import { attendanceQr, cancelRequest, myWork, submitRequest } from "@/features/workforce/services/workforceService";
+import { cancelRequest, myWork, submitRequest } from "@/features/workforce/services/workforceService";
 import { attendanceStatus, clock, REQUEST_STATUS, REQUEST_TYPE_TEXT, requestDays, requestStatus } from "@/features/workforce/utils/workText";
 import "@/features/workforce/styles/workforce.scss";
 
@@ -33,7 +33,7 @@ export default function MyWorkPage() { return <WorkforceGate mode="personal"><My
 /**
  * Công việc của tôi (LABOR-08): phân công, ngày công kèm giờ theo loại việc, yêu cầu đã gửi; mã QR chấm công đổi mỗi 60 giây
  * (LABOR-07); gửi hoặc hủy yêu cầu nghỉ phép, quên giờ vào, quên giờ ra (LABOR-10). Server chỉ trả bản ghi của chính
- * người đang đăng nhập (BR-LABOR-09).
+ * người đang đăng nhập (BR-LABOR-09). Không còn mã QR chấm công cá nhân (quyết định 29/11/2026): nhân viên quét mã của người phụ trách.
  */
 function MyWorkContent() {
   const [month, setMonth] = useState(() => todayIso().slice(0, 7));
@@ -49,30 +49,8 @@ function MyWorkContent() {
   const [error, setError] = useState("");
   const [sent, setSent] = useState("");
   const [cancelling, setCancelling] = useState<EmployeeRequest | null>(null);
-  const [qrOn, setQrOn] = useState(false);
-  const [qr, setQr] = useState<{ image: string; until: number } | null>(null);
-  const [qrError, setQrError] = useState("");
-  const [now, setNow] = useState(Date.now);
-  const fetching = useRef(false);
   const lastDay = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
   const data = useLoad(() => myWork(month + "-01", month + "-" + lastDay), [month, lastDay]);
-  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
-
-  // Hạn của mã tính theo `secondsValid` từ lúc nhận, không theo đồng hồ máy, để máy chạy lệch giờ không xin mã liên tục.
-  const loadQr = useCallback(async () => {
-    if (fetching.current) return;
-    fetching.current = true;
-    setQrError("");
-    try {
-      const code = await attendanceQr();
-      const QRCode = await import("qrcode");
-      setQr({ image: await QRCode.toDataURL(code.code, { width: 320, margin: 4 }), until: Date.now() + code.secondsValid * 1000 });
-    } catch (e) {
-      setQrOn(false); setQr(null); setQrError(errorText(e));
-    } finally { fetching.current = false; }
-  }, []);
-  // Mã đang hiện mà hết hạn thì tự xin mã tiếp theo (LABOR-07); rời màn hoặc bấm "Ẩn mã" thì dừng.
-  useEffect(() => { if (qrOn && (!qr || qr.until <= now)) void loadQr(); }, [qrOn, qr, now, loadQr]);
 
   const send = async () => {
     const text = reason.trim();
@@ -108,14 +86,7 @@ function MyWorkContent() {
       : <>
         <div className="card form">
           <p className="block__title">{work.name}</p>
-          <p className="form__hint">Đưa mã QR cho Quản lý vùng quét khi bắt đầu và kết thúc làm việc tại bè. Mã tự đổi mỗi phút.</p>
-          {qrOn
-            ? <Button size="large" fullWidth variant="secondary" onClick={() => { setQrOn(false); setQr(null); }}>Ẩn mã chấm công</Button>
-            : <Button size="large" fullWidth onClick={() => { setQrError(""); setQrOn(true); }}>Hiện mã chấm công</Button>}
-          {qrOn && <div className="attendance-qr">{qr && qr.until > now
-            ? <><img src={qr.image} alt="Mã QR chấm công cá nhân" /><p>Còn {Math.ceil((qr.until - now) / 1000)} giây</p></>
-            : <p role="status">Đang lấy mã mới...</p>}</div>}
-          <FormError text={qrError} />
+          <p className="form__hint">Điểm danh: khi bắt đầu và khi kết thúc làm việc, bấm nút Quét mã ở giữa thanh dưới và quét mã QR vào ca hoặc ra ca của người phụ trách kế hoạch.</p>
         </div>
         <div className="button-stack"><NativePicker label="Tháng" type="month" hint="Bấm vào ô để chọn tháng." value={month} onChange={(value) => { if (/^\d{4}-\d{2}$/.test(value)) setMonth(value); }} /></div>
         <Chips options={[["work", "Phân công"], ["attendance", "Chấm công"], ["requests", "Yêu cầu"]]} value={tab} onChange={setTab} />

@@ -5,14 +5,31 @@ import { date, money } from "@/utils/format";
 
 /** Tên trường backend gửi trong `field` của MSG01 (tiếng Anh) → tên hiện cho người dùng. */
 const SERVER_FIELD: Record<string, string> = {
-  "Work plan": "Kế hoạch ngày làm",
+  // Nhận đơn cần kế hoạch ngày làm thu hoạch đủ người; đề xuất điều chỉnh không còn được khi đã lập kế hoạch (quyết định 29/11/2026).
+  "Work plan": "Kế hoạch ngày làm thu hoạch đủ người",
   "Work plan required": "Cần tạo kế hoạch và chọn người phụ trách trước khi phân công",
   "Work plan already assigned": "Kế hoạch đã phân công hoặc mời nhân viên; không thể sửa nội dung ca",
   "Work plan already answered": "Kế hoạch đã có phản hồi",
   "Work plan mismatch": "Bè, ngày và loại việc phải khớp kế hoạch đã duyệt",
-  "Plan responsible": "Người phụ trách phải có quyền phân công tại vùng này và đã nhận kế hoạch",
+  "Plan responsible": "Người phụ trách phải có quyền phân công tại vùng này",
+  // Kế hoạch ngày làm (`api/work-day-plans`).
+  "Required people": "Số người cần (từ 1 đến 500)",
+  "Starts at": "Giờ bắt đầu (phải trong ngày làm)",
+  "Expected end at": "Giờ dự kiến xong (phải sau giờ bắt đầu)",
+  "Nursery batch": "Lô ươm",
+  "Deadline minutes": "Hạn trả lời (15, 30 hoặc 60 phút)",
+  "Work day plan": "Kế hoạch ngày làm",
+  People: "Số người (từ 1 đến 500)",
+  "Rate per session": "Tiền công mỗi buổi (số nguyên, không âm)",
+  "Payee name": "Tên người nhận tiền",
   "Requested cages": "Số lồng đặt mua",
-  "Accepted cages": "Số lồng chấp nhận",
+  "Accepted cages": "Số lồng chấp nhận (không quá số đã thống nhất)",
+  "Price per kg": "Giá mỗi kg (số đồng lớn hơn 0)",
+  "Proposed cages": "Số lồng đề xuất (không quá số đang đặt)",
+  "Proposed price per kg": "Giá mỗi kg đề xuất",
+  "Proposed pickup date": "Ngày nhận đề xuất (từ hôm nay, không trước ngày thu hoạch)",
+  Proposal: "Điều chỉnh (cần khác số lồng, giá hoặc ngày nhận hiện tại)",
+  Counter: "Điều chỉnh gửi lại (giống đề xuất của HTX thì bấm Đồng ý)",
   "Pickup date": "Ngày nhận hàng",
   "Pay later": "Cho trả sau",
   "Start date": "Ngày bắt đầu nuôi",
@@ -36,7 +53,7 @@ const SERVER_FIELD: Record<string, string> = {
   "Customer profile": "Hồ sơ thương lái",
   "Client operation": "Lần gửi yêu cầu",
   "Purchase request status": "Trạng thái yêu cầu mua",
-  "Purchase request": "Đơn hàng",
+  "Purchase request": "Yêu cầu mua",
   "Answered purchase request": "Yêu cầu đã được phản hồi hoặc đã hủy",
   "Work date": "Ngày làm việc",
   "Staffing capacity": "Số lồng và năng suất nhân viên",
@@ -75,7 +92,8 @@ const SERVER_FIELD: Record<string, string> = {
   Type: "Loại yêu cầu",
   Approved: "Quyết định duyệt",
   Period: "Khoảng ngày (tối đa 62 ngày)",
-  "QR code": "Mã QR chấm công",
+  "QR code": "Mã QR điểm danh (mã tự đổi sau vài chục giây, nhờ người phụ trách mở mã mới)",
+  "Plan member": "Bạn chưa có tên trong kế hoạch ngày làm này (chưa nhận ca hoặc chưa được xác nhận)",
   // Cài đặt chấm công (LABOR-15) và loại việc (LABOR-11).
   "Break start": "Giờ bắt đầu nghỉ",
   "Break end": "Giờ hết nghỉ (phải sau giờ bắt đầu nghỉ)",
@@ -230,6 +248,37 @@ function fieldName(d: ProblemDetails): string {
 }
 
 /**
+ * Lý do từ chối của kế hoạch ngày làm (`reasonCode` của MSG-GEN-09): cổng vào ca, cổng ghi nhận và các thao tác nhân lực.
+ * Câu nào cũng nói cách xử lý để người dùng biết làm gì tiếp.
+ */
+const PLAN_REASON: Record<string, string> = {
+  PLAN_SHORT_OF_PEOPLE: "Kế hoạch chưa đủ người. Mời thêm người, thêm người thuê ngoài hoặc giảm số người cần rồi thử lại.",
+  PLAN_REQUIRED: "Cần có kế hoạch ngày làm. Hãy tạo hoặc chọn kế hoạch của ngày và nơi này trong mục Hôm nay, thêm người vào kế hoạch rồi thử lại.",
+  PLAN_CLOSED: "Kế hoạch đã hoàn thành hoặc đã hủy nên không thao tác thêm được.",
+  PLAN_MISMATCH: "Kế hoạch không khớp loại việc hoặc nơi làm của bản ghi này. Hãy chọn đúng kế hoạch.",
+  PLAN_FULL: "Kế hoạch đã đủ người nên không mời thêm được. Tăng số người cần nếu muốn mời thêm.",
+  PAST_DAY: "Ngày làm đã qua nên không mời hay xác nhận thêm người được.",
+  PLAN_STARTED: "Kế hoạch đang làm nên không đổi ngày hoặc nơi làm được.",
+  PLAN_NOT_RUNNING: "Chỉ hoàn thành được kế hoạch đã đủ người và đã đến ngày làm.",
+  HARVEST_FROM_PLAN: "Kế hoạch thu hoạch đi theo dòng của kế hoạch thu hoạch (KHT): tạo, đổi và hủy ở đó.",
+  OUTSIDER_PAID: "Khoản người thuê ngoài này đã trả tiền nên không sửa hay xóa được.",
+  OUTSIDER_VOUCHER: "Phiếu chi của khoản người thuê ngoài không hủy được.",
+  ASSIGNMENT_ON_PLAN: "Phân công này thuộc một kế hoạch ngày làm. Hãy đổi trong kế hoạch.",
+};
+
+/** Lý do chưa chốt được bảng lương (MSG-LABOR-28), chỉ có trong `detail` tiếng Anh. */
+function payrollNotReady(detail: string) {
+  const reasons = [
+    [/has not ended/i, "kỳ lương chưa kết thúc"],
+    [/is incomplete/i, "có ngày chấm công của nhân viên thời vụ thiếu giờ vào hoặc ra"],
+    [/no hourly rate/i, "có giờ công chưa có tiền công cho ngày đó"],
+    [/no employee has hours/i, "không nhân viên nào có giờ công"],
+  ] as const;
+  const found = reasons.filter(([pattern]) => pattern.test(detail)).map(([, text]) => text);
+  return `Chưa chốt được bảng lương${found.length ? `: ${found.join("; ")}` : ""}. Hãy xử lý rồi chốt lại.`;
+}
+
+/**
  * Chữ tiếng Việt cho từng mã lỗi backend (`UserMessages.cs`). Mã có tham số mà server chỉ đưa vào `detail`
  * (tên người sửa, danh sách bản ghi…) thì hiện câu chung không kèm tham số.
  */
@@ -269,6 +318,10 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   // Mã cũ của MSG-GEN-09. Khiếu nại và vật tư sửa bè nói rõ lý do; các trường hợp khác giữ câu chung.
   MSG61: (d) => {
     const detail = String(d.detail ?? "");
+    const planReason = PLAN_REASON[String(d.reasonCode ?? "")];
+    if (planReason) return planReason;
+    const jobName = (d.parameters as { job_name?: unknown } | undefined)?.job_name;
+    if (typeof jobName === "string") return `Chưa có loại việc “${jobName}” đang dùng. Chủ HTX cần thêm loại việc này rồi mới xác nhận người được.`;
     if (d.reasonCode === "WEIGHING_NOT_AGREED") return `Thương lái chưa đồng ý số cân của lô ${String(d.lotCode ?? "")}, nên chưa lập hóa đơn được.`;
     if (d.cycleId) return "Ngày này thuộc chu kỳ nuôi đã đóng nên không ghi hay sửa được. Hãy chọn ngày khác.";
     if (/under a quality claim/i.test(detail)) return "Hóa đơn này đang có khiếu nại chờ HTX trả lời.";
@@ -279,13 +332,17 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   },
   MSG68: "Mật khẩu tạm đã hết hạn. Vui lòng nhờ Chủ HTX cấp lại.",
   "MSG-CYCLE-03": "Chưa có lô giống để chọn: cần hoàn tất phiếu nhập hàng của giống trước.",
+  // Kế hoạch thu hoạch (UserMessages MSG-PLAN-xx của backend).
+  "MSG-PLAN-01": "Luống của lô phải là luống của bè trong kế hoạch thu hoạch.",
+  "MSG-PLAN-02": "Luống này đang chờ thu trong một kế hoạch thu hoạch khác.",
+  "MSG-PLAN-03": "Bè này đã có lô hoặc đã bỏ luống trong kế hoạch nên không ghi thêm hay sửa được nữa. Mở lại kế hoạch để xem.",
   "MSG-CYCLE-07": "Đây là đóng sớm nên cần Chủ HTX đồng ý. Đánh dấu ô xác nhận khi Chủ HTX đã đồng ý rồi đóng lại.",
   MSG69: MESSAGES.MSG69,
   // OMTS-132 (WorkMessages.cs, UserMessages.PayrollLocksDate): `lockedUntil`, `date` là trường mở rộng của lỗi.
   "MSG-LABOR-04": (d) => `Kỳ lương chứa ngày này đã gửi duyệt hoặc đã chốt nên không thay đổi được.${d.lockedUntil ? ` Hãy chọn ngày sau ${date(String(d.lockedUntil))}.` : ""}`,
   "MSG-LABOR-06": "Có nhân viên đã được phân công bè khác trong ngày này và chưa vào ca. Hãy xác nhận chuyển sang bè mới rồi gửi lại.",
   "MSG-LABOR-07": "Nhân viên đã vào ca hôm nay nên không đổi hay gỡ phân công được. Muốn chuyển sang bè khác, dùng “Đổi việc cho đội”.",
-  "MSG-LABOR-13": "Không nhận ra mã QR này hoặc mã đã hết hạn. Nhờ nhân viên mở mã chấm công mới, hoặc ghi thủ công.",
+  "MSG-LABOR-13": "Không nhận ra mã QR này hoặc mã đã hết hạn. Nhờ người phụ trách mở mã điểm danh mới rồi quét lại, hoặc nhờ điểm danh hộ.",
   "MSG-LABOR-14": (d) => `Nhân viên này đã có giờ ${/check-out/i.test(String(d.detail ?? "")) ? "ra" : "vào"} hôm nay. Giờ đã ghi được giữ nguyên.`,
   "MSG-LABOR-16": "Không duyệt được yêu cầu này: kỳ lương của ngày đó đã gửi duyệt hoặc đã chốt, hoặc giờ vào và giờ ra sẽ không đúng thứ tự. Bạn có thể từ chối kèm lời nhắn.",
   "MSG-LABOR-25": (d) => `Lương ngày ${date(String(d.date ?? ""))} đã chốt. Bạn không gửi yêu cầu cho ngày này được.`,

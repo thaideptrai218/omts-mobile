@@ -1,7 +1,7 @@
 import type { Feature, FeatureKey } from "@/models/Navigation";
 
 export const FEATURES = {
-  workPlans: { title: "Kế hoạch ngày làm", icon: "zi-calendar", description: "Lập kế hoạch, nhận hoặc từ chối và phân công nhân viên." },
+  workPlans: { title: "Hôm nay", icon: "zi-calendar", description: "Kế hoạch ngày làm của vùng: mời người, chấm công và ghi nhận công việc trong ngày." },
   myWork: { title: "Công việc của tôi", icon: "zi-calendar", description: "Lịch làm việc, phân công, mã chấm công, giờ làm và nghỉ phép cá nhân." },
   leaveRequests: { title: "Duyệt nghỉ phép", icon: "zi-user-check", description: "Phản hồi yêu cầu nghỉ phép của nhân viên." },
   attendanceSettings: { title: "Cài đặt chấm công", icon: "zi-clock-1", description: "Loại việc, giờ nghỉ và làm tròn giờ công." },
@@ -49,6 +49,11 @@ export const FEATURES = {
     title: "Lịch làm việc",
     icon: "zi-calendar-solid",
     description: "Xem các việc được giao trong ngày và trong tuần.",
+  },
+  harvestPlans: {
+    title: "Kế hoạch thu hoạch",
+    icon: "zi-calendar",
+    description: "Nhận kế hoạch thu hoạch của đơn, ghi nhận thu từng bè thành lô chờ cân, rồi bàn giao cho Chủ HTX.",
   },
   portWeighing: {
     title: "Cân tại cảng",
@@ -204,7 +209,7 @@ export const FEATURES = {
 
 /** Một dòng ngắn dưới tên chức năng trong danh sách. Câu giải thích đầy đủ là `description`, hiện ở trang của chức năng. */
 export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
-  workPlans: "Ngày nào làm việc gì",
+  workPlans: "Kế hoạch ngày làm của vùng",
   myWork: "Lịch làm, mã chấm công",
   leaveRequests: "Ai xin nghỉ ngày nào",
   attendanceSettings: "Giờ nghỉ, làm tròn giờ",
@@ -217,6 +222,7 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   assignments: "Giao việc, ghi giờ làm",
   attendance: "Vào ca, ra ca",
   schedule: "Việc trong ngày, trong tuần",
+  harvestPlans: "Thu từng bè theo đơn",
   portWeighing: "Số cân khi giao hàu",
   salesOrders: "Thương lái đặt lồng",
   salesProducts: "Hàng đang bán",
@@ -283,6 +289,7 @@ export const FEATURE_ROUTES: Partial<Record<FeatureKey, string>> = {
   cycles: "/manage/cycles",
   seeding: "/manage/cycles?for=seeding",
   cultivationLog: "/manage/cycles?for=logs",
+  harvestPlans: "/manage/harvest-plans",
   portWeighing: "/manage/weighings",
   salesOrders: "/manage/purchase-requests",
   salesProducts: "/manage/sales-products",
