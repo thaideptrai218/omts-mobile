@@ -1,5 +1,5 @@
 import type {
-  CreateWorkDayPlan, DeadlineMinutes, OutsiderBody, PlanAvailability, PlanResponsible, WorkDayPlan,
+  AttendanceScanned, CreateWorkDayPlan, DeadlineMinutes, OutsiderBody, PlanAttendanceAction, PlanAttendanceCode, PlanAvailability, PlanResponsible, WorkDayPlan,
 } from "@/features/workforce/models/WorkDayPlan";
 import { api } from "@/services/httpClient";
 
@@ -8,6 +8,14 @@ const BASE = "/api/work-day-plans";
 /** Kế hoạch của các vùng người dùng được xem, từ ngày đến ngày; không có thành viên và người thuê ngoài. */
 export const workDayPlans = (from: string, to: string) => api<WorkDayPlan[]>(`${BASE}?from=${from}&to=${to}`);
 export const getWorkDayPlan = (id: string) => api<WorkDayPlan>(`${BASE}/${id}`);
+/** Mã QR điểm danh vào ca hoặc ra ca của kế hoạch: người phụ trách hoặc Chủ HTX, trong ngày làm; mã đổi sau `lifetimeSeconds`. */
+export const planAttendanceCode = (id: string, action: PlanAttendanceAction) =>
+  api<PlanAttendanceCode>(`${BASE}/${id}/attendance-code?action=${action}`);
+/** Người phụ trách điểm danh hộ (vào ca hoặc ra ca) một người đã xác nhận; máy chủ trả cả kế hoạch. */
+export const recordForMember = (id: string, memberId: string, action: PlanAttendanceAction) =>
+  api<WorkDayPlan>(`${BASE}/${id}/members/${memberId}/${action === "CheckIn" ? "check-in" : "check-out"}`, { method: "POST" });
+/** Nhân viên quét mã điểm danh: máy chủ ghi giờ vào hoặc giờ ra theo mã cho hồ sơ nhân viên gắn với tài khoản. */
+export const scanAttendance = (code: string) => api<AttendanceScanned>(`${BASE}/attendance-scans`, { method: "POST", body: { code } });
 export const planResponsibles = (zoneId: string) => api<PlanResponsible[]>(`${BASE}/responsibles?zoneId=${zoneId}`);
 
 /** Tối đa 200 người mỗi lần hỏi. */

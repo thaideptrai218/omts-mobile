@@ -24,7 +24,7 @@ function staffingText(plan: WorkDayPlan) {
 }
 
 /**
- * Chi tiết kế hoạch ngày làm: thông tin chung, người tham gia, người thuê ngoài, chấm công và ghi nhận. Mọi thao tác máy chủ
+ * Chi tiết kế hoạch ngày làm: thông tin chung, người tham gia, người thuê ngoài, điểm danh và ghi nhận. Mọi thao tác máy chủ
  * trả về cả kế hoạch; màn thay bản cũ và báo `onChanged` để danh sách tải lại khi quay về.
  */
 export default function WorkDayPlanDetail({ planId, onChanged }: { planId: string; onChanged: (plan: WorkDayPlan) => void }) {
@@ -77,7 +77,7 @@ export default function WorkDayPlanDetail({ planId, onChanged }: { planId: strin
     ]} />
     <PlanMembers plan={plan} onPlan={setPlan} />
     <PlanOutsiders plan={plan} onPlan={setPlan} />
-    <PlanAttendance plan={plan} onRefresh={refresh} />
+    <PlanAttendance plan={plan} onPlan={setPlan} onRefresh={refresh} />
     <PlanRecord plan={plan} />
     <div className="button-stack">
       {plan.allowed.canComplete && <Button fullWidth size="large" disabled={busy} onClick={() => setCompleting(true)}>Hoàn thành kế hoạch</Button>}

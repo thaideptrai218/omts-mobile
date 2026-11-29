@@ -23,7 +23,7 @@ const PATH_AREAS: [string, AreaKey][] = [
   ["/manage/weighings", "sell"], ["/manage/harvest-plans", "sell"], ["/manage/invoices", "sell"], ["/account/weighings", "sell"], ["/account/invoices", "sell"],
   ["/manage/customers", "sell"], ["/manage/customer-debts", "sell"], ["/manage/customer-payments", "sell"], ["/manage/bank-account", "sell"],
   ["/manage/quality-claims", "sell"], ["/account/claims", "sell"],
-  ["/manage/work-plans", "people"], ["/manage/workforce", "people"], ["/manage/leave-requests", "people"],
+  ["/manage/work-plans", "people"], ["/account/attendance-scan", "people"], ["/manage/workforce", "people"], ["/manage/leave-requests", "people"],
   ["/manage/attendance-settings", "people"], ["/account/work", "people"],
   ["/manage/payrolls", "people"], ["/manage/payroll-payments", "people"], ["/manage/payroll-slips", "people"],
   ["/manage/payroll-employees", "people"], ["/manage/pay-rates", "people"],
