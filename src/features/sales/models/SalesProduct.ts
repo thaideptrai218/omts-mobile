@@ -6,6 +6,8 @@ export type SalesProduct = {
   inUse: boolean;
   availableForPurchase: boolean;
   rowVersion: string;
+  /** Số kg ước tính một lồng (đơn vị Lồng của sản phẩm, không có thì kg trung bình mỗi lồng của HTX); null với backend cũ. Không có giá (SALE-01). */
+  kgPerCage?: number | null;
 };
 
 export type SaveSalesProduct = {

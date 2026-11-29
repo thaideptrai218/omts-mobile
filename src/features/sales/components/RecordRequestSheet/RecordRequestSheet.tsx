@@ -4,14 +4,15 @@ import { Button, Input, Select, Sheet } from "zmp-ui";
 import DateField from "@/components/DateField/DateField";
 import FormError from "@/components/FormError/FormError";
 import { Loadable } from "@/components/Loadable/Loadable";
+import { EstimateHint } from "@/features/sales/components/PurchaseRequest/PurchaseRequest";
 import { listCustomers } from "@/features/customers/services/customerService";
-import { listSalesProducts, newPurchaseDraft, recordCustomerPurchaseRequest, validatePurchaseDraft } from "@/features/sales/services/salesService";
+import { estimateOf, listSalesProducts, newPurchaseDraft, recordCustomerPurchaseRequest, validatePurchaseDraft } from "@/features/sales/services/salesService";
 import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
 
 /**
  * Chủ HTX lập yêu cầu mua thay khách gọi điện hoặc đến tận nơi (OMTS-223): chọn hồ sơ khách hàng đang dùng, sản phẩm, số lồng, giá mỗi
- * lồng đã thỏa thuận và ngày nhận. Yêu cầu đi tiếp như yêu cầu thương lái gửi trong app: lập kế hoạch thu hoạch, đủ người rồi nhận đơn.
+ * kg đã thỏa thuận và ngày nhận. Yêu cầu đi tiếp như yêu cầu thương lái gửi trong app: lập kế hoạch thu hoạch, đủ người rồi nhận đơn.
  */
 export default function RecordRequestSheet({ visible, onClose, onSaved }: { visible: boolean; onClose: () => void; onSaved: (request: PurchaseRequest) => void }) {
   const [search, setSearch] = useState(""); const [customerId, setCustomerId] = useState("");
@@ -31,9 +32,10 @@ export default function RecordRequestSheet({ visible, onClose, onSaved }: { visi
     catch (e) { setError(errorText(e)); } finally { lock.current = false; setBusy(false); }
   };
   const set = (patch: Partial<typeof draft>) => setDraft(current => ({ ...current, ...patch }));
+  const kgPerCage = products.data?.find(p => p.id === draft.productId)?.kgPerCage;
   return <Sheet visible={visible} onClose={() => { if (!busy) onClose(); }} autoHeight mask handler title="Thêm đơn mới">
     <div className="sheet-form form">
-      <p className="form__hint">Khách gọi điện hoặc đến tận nơi: chọn hồ sơ khách hàng (thêm hồ sơ mới ở mục Khách hàng), rồi ghi số lồng và giá đã thỏa thuận.</p>
+      <p className="form__hint">Khách gọi điện hoặc đến tận nơi: chọn hồ sơ khách hàng (thêm hồ sơ mới ở mục Khách hàng), rồi ghi số lồng và giá mỗi kg đã thỏa thuận.</p>
       <Input label="Tìm khách hàng theo tên, mã, số điện thoại" value={search} disabled={busy} onChange={e => setSearch(e.target.value)} />
       <Loadable data={customers.data} error={customers.error} reload={() => void customers.reload()}>{page => page && page.items.length
         ? <Select label="Khách hàng (bắt buộc)" placeholder="Chọn khách hàng" value={customerId} disabled={busy} closeOnSelect onChange={v => setCustomerId(String(v))}>
@@ -45,7 +47,8 @@ export default function RecordRequestSheet({ visible, onClose, onSaved }: { visi
           {items.filter(p => p.availableForPurchase).map(p => <Select.Option key={p.id} value={p.id} title={p.name} />)}
         </Select>}</Loadable>
       <Input label="Số lồng (bắt buộc)" inputMode="numeric" value={draft.cages} disabled={busy} onChange={e => set({ cages: e.target.value })} />
-      <Input label="Giá mỗi lồng, đồng (bắt buộc)" inputMode="numeric" value={draft.pricePerCage} disabled={busy} onChange={e => set({ pricePerCage: e.target.value })} />
+      <Input label="Giá mỗi kg, đồng (bắt buộc)" inputMode="numeric" value={draft.pricePerKg} disabled={busy} onChange={e => set({ pricePerKg: e.target.value })} />
+      <EstimateHint estimate={estimateOf(draft.cages, kgPerCage, draft.pricePerKg)} kgPerCage={kgPerCage} />
       <DateField label="Ngày nhận hàng (bắt buộc)" value={draft.pickupDate} disabled={busy} onChange={value => set({ pickupDate: value })} />
       <Input.TextArea label="Ghi chú (không bắt buộc)" value={draft.note} maxLength={500} showCount disabled={busy} onChange={e => set({ note: e.target.value })} />
       <FormError text={error} />

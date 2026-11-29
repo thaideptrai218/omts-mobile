@@ -12,14 +12,30 @@ export type PurchaseRequestResponse = {
   respondedAt: string;
 };
 
-/** Điều kiện Chủ HTX đề xuất thay cho của thương lái (quyết định 29/11/2026); `agreedAt` khi thương lái đã đồng ý. */
+/**
+ * Điều kiện Chủ HTX đề xuất (quyết định 29/11/2026): số lồng, giá mỗi kg, ngày nhận. Đang chờ khi `statusId` là 3207; `agreedAt` khi thương lái đã đồng ý.
+ * Null khi chưa đề xuất, hoặc thương lái đã gửi lại điều kiện khác.
+ */
 export type PurchaseRequestProposal = {
   cages: number;
-  pricePerCage: number;
+  pricePerKg: number;
+  pickupDate: string;
   note: string | null;
   proposedAt: string;
   agreedAt: string | null;
 };
+
+/**
+ * Số kg và thành tiền ước tính (quyết định 29/11/2026): số lồng đã nhận, nếu chưa nhận thì số lồng đang áp dụng, nhân số kg một lồng (hệ số đơn vị Lồng của
+ * sản phẩm, không có thì số kg trung bình mỗi lồng của HTX); thành tiền theo giá mỗi kg đang áp dụng, null khi không có giá. Chỉ là ước tính: kg bán thật cân ở cảng.
+ */
+export type PurchaseRequestEstimate = { kgPerCage: number; kg: number; amount: number | null };
+
+/** Số kg và thành tiền ước tính tính trên form trước khi gửi; thành tiền null khi chưa nhập giá. */
+export type PurchaseEstimateDraft = { kg: number; amount: number | null };
+
+/** Lần gần nhất thương lái gửi lại điều kiện khác cho đề xuất của HTX; điều kiện đó đã thành điều kiện hiện tại của yêu cầu. */
+export type PurchaseRequestCounter = { note: string | null; counteredAt: string };
 
 /** Kế hoạch ngày làm thu hoạch lập cho yêu cầu: đủ người (`staffed`) thì Chủ HTX mới nhận đơn được. */
 export type PurchaseRequestWorkPlan = {
@@ -57,8 +73,8 @@ type PurchaseRequestBase = {
   code: string;
   productId: string;
   productName: string;
+  /** Số lồng, giá mỗi kg, ngày nhận hiện tại: lúc thương lái gửi, sau khi đồng ý đề xuất, hoặc sau khi thương lái gửi lại. */
   requestedCages: number;
-  /** Ngày nhận thương lái đề nghị. */
   pickupDate: string;
   note: string | null;
   sentAt: string;
@@ -71,12 +87,16 @@ type PurchaseRequestBase = {
   cancelReason: string | null;
   cancelledAt: string | null;
   rowVersion: string;
-  /** Giá mỗi lồng thương lái đề nghị; null với yêu cầu gửi trước 29/11/2026. */
-  pricePerCage: number | null;
+  /** Giá mỗi kg hàu; null với yêu cầu gửi trước 29/11/2026. */
+  pricePerKg: number | null;
   proposal: PurchaseRequestProposal | null;
-  /** Số lồng và giá đang có hiệu lực: của đề xuất đã được đồng ý, nếu không thì của thương lái. */
+  /** Điều kiện đang áp dụng: dùng để hiện và để chặn số lồng khi nhận đơn. */
   agreedCages: number;
-  agreedPricePerCage: number | null;
+  agreedPricePerKg: number | null;
+  agreedPickupDate: string;
+  /** Null khi server không tìm thấy sản phẩm hoặc HTX. */
+  estimate: PurchaseRequestEstimate | null;
+  counter: PurchaseRequestCounter | null;
   /** Chủ HTX lập thay khách gọi điện hoặc đến tận nơi (OMTS-223). */
   placedByCooperative: boolean;
 };
@@ -99,8 +119,10 @@ export type PurchaseRequest = PurchaseRequestBase & {
 /** Yêu cầu mua như chính thương lái thấy (SCR-SALE-01): không có dữ liệu của khách khác hay trường nội bộ. */
 export type TraderPurchaseRequest = PurchaseRequestBase & {
   canCancel: boolean;
-  /** HTX đề xuất điều kiện khác mà thương lái chưa trả lời. */
+  /** HTX đề xuất điều kiện khác mà thương lái chưa trả lời: hiện Đồng ý, Gửi lại điều chỉnh, Từ chối. */
   canAnswerProposal: boolean;
+  /** Ngày nhận sớm nhất được gửi lại: ngày làm của kế hoạch thu hoạch; null khi chưa có kế hoạch (sớm nhất là hôm nay). */
+  earliestPickupDate: string | null;
 };
 
 /** Mua hàng của tôi (SALE-10), phần yêu cầu mua. `messageCode` là MSG-GEN-11 khi hồ sơ chưa có yêu cầu nào. */
@@ -124,15 +146,18 @@ export type PurchaseRequestSaved = {
 export type PurchaseDraft = {
   productId: string;
   cages: string;
-  /** Giá mỗi lồng, đồng (bắt buộc từ 29/11/2026). */
-  pricePerCage: string;
+  /** Giá mỗi kg hàu, đồng (bắt buộc từ 29/11/2026). */
+  pricePerKg: string;
   pickupDate: string;
   note: string;
   clientOperationId: string;
 };
 
-/** Chủ HTX đề xuất điều kiện khác trước khi lập kế hoạch thu hoạch: số lồng (không quá số đặt mua) và giá mỗi lồng. */
-export type ProposePurchaseRequest = { cages: number; pricePerCage: number; note: string };
+/** Chủ HTX đề xuất điều kiện khác, cả khi đã có kế hoạch: số lồng (không quá số đang đặt), giá mỗi kg, ngày nhận (không trước ngày làm của kế hoạch). */
+export type ProposePurchaseRequest = { cages: number; pricePerKg: number; pickupDate: string; note: string };
+
+/** Thương lái gửi lại điều kiện khác cho đề xuất của HTX: số lồng, giá mỗi kg, ngày nhận, lời nhắn. Yêu cầu quay về chờ HTX phản hồi. */
+export type CounterPurchaseRequest = { cages: number; pricePerKg: number; pickupDate: string; note: string };
 
 /** Chủ HTX lập yêu cầu thay khách gọi điện hoặc đến tận nơi (OMTS-223). */
 export type CustomerPurchaseDraft = PurchaseDraft & { customerId: string };

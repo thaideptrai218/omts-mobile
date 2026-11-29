@@ -12,7 +12,7 @@ import { Section } from "@/components/Section/Section";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { listRafts, USAGE, zoneLookup } from "@/features/farming/services/farmService";
 import RecordRequestSheet from "@/features/sales/components/RecordRequestSheet/RecordRequestSheet";
-import { listPurchaseRequests } from "@/features/sales/services/salesService";
+import { lastHarvestDay, listPurchaseRequests } from "@/features/sales/services/salesService";
 import NativePicker from "@/features/workforce/components/NativePicker/NativePicker";
 import { createWorkDayPlan, planResponsibles } from "@/features/workforce/services/workDayPlanService";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
@@ -24,12 +24,12 @@ import { newOperationId } from "@/utils/operationId";
 const MAX_PEOPLE = 500;
 /** "2026-11-30" + "07:00" thành thời điểm theo giờ HTX; trống thì không gửi. */
 const at = (day: string, time: string) => (time ? `${day}T${time}:00+07:00` : null);
-/** Ngày nhận hàng đã thống nhất của yêu cầu: ngày làm thu hoạch không được sau ngày này. */
-const pickupOf = (request: PurchaseRequest) => request.response?.pickupDate ?? request.pickupDate;
+/** Ngày làm thu hoạch không được sau ngày này: ngày nhận đang áp dụng, và ngày của điều chỉnh đang chờ thương lái trả lời. */
+const pickupOf = (request: PurchaseRequest) => lastHarvestDay(request);
 
 /**
  * Tạo kế hoạch ngày làm (LABOR-17): Thả giống (một bè), Ươm giống (một vùng), hoặc Thu hoạch cho một yêu cầu mua (quyết định 29/11/2026,
- * chỉ Chủ HTX). Chọn Thu hoạch thì có thêm ô "Yêu cầu thu": các yêu cầu đang chờ phản hồi chưa có kế hoạch, hoặc thêm đơn mới cho khách
+ * chỉ Chủ HTX). Chọn Thu hoạch thì có thêm ô "Yêu cầu thu": các yêu cầu chờ HTX phản hồi hoặc chờ thương lái trả lời mà chưa có kế hoạch, hoặc thêm đơn mới cho khách
  * ngoài app; đủ người rồi Chủ HTX mới nhận đơn. Số người cần là bắt buộc và không tính người phụ trách; mời và xác nhận người ở màn chi tiết.
  */
 export default function WorkDayPlanForm({ day: initialDay, initialKind, initialRequestId, onSaved }: {
@@ -58,8 +58,12 @@ export default function WorkDayPlanForm({ day: initialDay, initialKind, initialR
   const zones = useLoad(async () => (await zoneLookup()).filter(z => can("WORK_ASSIGNMENTS", "Create", z.id)), []);
   const rafts = useLoad(() => (zone && onRaft ? listRafts(zone, USAGE.inUse) : Promise.resolve([])), [zone, onRaft]);
   const leads = useLoad(() => (zone ? planResponsibles(zone) : Promise.resolve([])), [zone]);
-  // Yêu cầu còn thu được: đang chờ phản hồi và chưa có kế hoạch thu hoạch. Đang chờ thương lái đồng ý đề xuất thì chưa lập được.
-  const requests = useLoad(async () => harvest ? (await listPurchaseRequests("awaitingResponse")).items.filter(r => !r.workPlan) : [], [harvest]);
+  // Yêu cầu còn thu được: chờ HTX phản hồi hoặc chờ thương lái trả lời điều chỉnh, chưa có kế hoạch thu hoạch.
+  const requests = useLoad(async () => {
+    if (!harvest) return [];
+    const [waiting, answering] = await Promise.all([listPurchaseRequests("awaitingResponse"), listPurchaseRequests("awaitingTraderAgreement")]);
+    return [...waiting.items, ...answering.items].filter(r => !r.workPlan);
+  }, [harvest]);
   const chosen = requests.data?.find(r => r.id === requestId) ?? null;
   useEffect(() => { if (!zone && zones.data?.length) setZone(zones.data[0].id); }, [zone, zones.data]);
   // Mặc định người phụ trách là chính mình (người gọi); Quản lý vùng chỉ chọn được mình.
@@ -97,7 +101,7 @@ export default function WorkDayPlanForm({ day: initialDay, initialKind, initialR
             {items.map(r => <Select.Option key={r.id} value={r.id}
               title={`${r.customer.name} · ${num(r.agreedCages, "lồng")} ${r.productName} · nhận ${date(pickupOf(r))}`} />)}
           </Select>
-          : <p className="form__hint">Không có yêu cầu mua nào đang chờ phản hồi mà chưa có kế hoạch.</p>}</Loadable>
+          : <p className="form__hint">Không có yêu cầu mua nào đang chờ mà chưa có kế hoạch.</p>}</Loadable>
         <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setRecording(true)}>Thêm đơn mới (khách ngoài app)</Button>
         {chosen && <p className="form__hint">{chosen.code}: thu {num(chosen.agreedCages, "lồng")}, giao ngày {date(pickupOf(chosen))}. Đủ người thì nhận đơn được.</p>}
       </>}

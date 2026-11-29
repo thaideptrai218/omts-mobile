@@ -1,4 +1,4 @@
-import type { AcceptPurchaseRequest, CustomerPurchaseDraft, MyPurchases, ProposePurchaseRequest, PurchaseDraft, PurchaseFilter, PurchaseRequest, PurchaseRequestRecorded, PurchaseRequestSaved, TraderPurchaseRequest } from "@/features/sales/models/PurchaseRequest";
+import type { AcceptPurchaseRequest, CounterPurchaseRequest, CustomerPurchaseDraft, MyPurchases, ProposePurchaseRequest, PurchaseEstimateDraft, PurchaseDraft, PurchaseFilter, PurchaseRequest, PurchaseRequestRecorded, PurchaseRequestSaved, TraderPurchaseRequest } from "@/features/sales/models/PurchaseRequest";
 import type { SalesProduct, SaveSalesProduct } from "@/features/sales/models/SalesProduct";
 import type { Paged } from "@/models/Pagination";
 import { newOperationId } from "@/utils/operationId";
@@ -26,7 +26,7 @@ export const listMyPurchases = (page = 1) => api<MyPurchases>(`/api/me/purchases
 export const getMyPurchaseRequest = (id: string) => api<TraderPurchaseRequest>(`${mine}/${id}`);
 /** Gửi lại cùng `clientOperationId` thì server trả yêu cầu đã lưu (`replayed`), không tạo yêu cầu thứ hai. */
 const draftBody = (draft: PurchaseDraft) => ({
-  productId: draft.productId, requestedCages: Number(draft.cages.trim()), pricePerCage: wholePrice(draft.pricePerCage), pickupDate: draft.pickupDate,
+  productId: draft.productId, requestedCages: Number(draft.cages.trim()), pricePerKg: wholePrice(draft.pricePerKg), pickupDate: draft.pickupDate,
   note: draft.note.trim(), clientOperationId: draft.clientOperationId,
 });
 export const submitPurchaseRequest = (draft: PurchaseDraft) => api<PurchaseRequestSaved>(mine, { method: "POST", body: draftBody(draft) });
@@ -36,12 +36,15 @@ export const recordCustomerPurchaseRequest = (draft: CustomerPurchaseDraft) =>
 /** Chủ HTX hủy yêu cầu do chính mình lập: lý do bắt buộc. */
 export const cancelRecordedPurchaseRequest = (row: PurchaseRequest, reason: string) =>
   api<PurchaseRequest>(`${staff}/${row.id}/cancel`, { method: "POST", body: { reason, rowVersion: row.rowVersion } });
-/** Chủ HTX đề xuất số lồng và giá khác trước khi lập kế hoạch thu hoạch; yêu cầu chờ thương lái đồng ý. */
+/** Chủ HTX đề xuất số lồng, giá mỗi kg, ngày nhận khác, cả khi đã có kế hoạch; yêu cầu chờ thương lái trả lời. */
 export const proposePurchaseRequest = (row: PurchaseRequest, body: ProposePurchaseRequest) =>
   api<PurchaseRequest>(`${staff}/${row.id}/propose`, { method: "POST", body: { ...body, rowVersion: row.rowVersion } });
 /** Thương lái đồng ý đề xuất: điều kiện mới thành điều kiện của yêu cầu. */
 export const agreeToProposal = (row: TraderPurchaseRequest) =>
   api<TraderPurchaseRequest>(`${mine}/${row.id}/agree`, { method: "POST", body: { rowVersion: row.rowVersion } });
+/** Thương lái gửi lại điều kiện khác cho đề xuất: điều kiện đó thay điều kiện cũ, yêu cầu quay về chờ HTX phản hồi. */
+export const counterProposal = (row: TraderPurchaseRequest, body: CounterPurchaseRequest) =>
+  api<TraderPurchaseRequest>(`${mine}/${row.id}/counter`, { method: "POST", body: { ...body, rowVersion: row.rowVersion } });
 /** Thương lái từ chối đề xuất: yêu cầu bị hủy. */
 export const refuseProposal = (row: TraderPurchaseRequest, reason: string) =>
   api<TraderPurchaseRequest>(`${mine}/${row.id}/refuse`, { method: "POST", body: { reason, rowVersion: row.rowVersion } });
@@ -53,13 +56,13 @@ export const acceptPurchaseRequest = (row: PurchaseRequest, body: AcceptPurchase
 /** Chủ HTX từ chối đơn: lý do (ghi chú) bắt buộc. */
 export const declinePurchaseRequest = (row: PurchaseRequest, note: string) =>
   api<PurchaseRequest>(`${staff}/${row.id}/decline`, { method: "POST", body: { note, rowVersion: row.rowVersion } });
-export const newPurchaseDraft = (): PurchaseDraft => ({ productId: "", cages: "", pricePerCage: "", pickupDate: todayIso(), note: "", clientOperationId: newOperationId() });
+export const newPurchaseDraft = (): PurchaseDraft => ({ productId: "", cages: "", pricePerKg: "", pickupDate: todayIso(), note: "", clientOperationId: newOperationId() });
 /** Số lồng là số nguyên; không dùng bộ đọc tiền hoặc làm tròn số thập phân. */
 export function wholeCages(text: string): number | null {
   const value = text.trim(); const n = Number(value);
   return /^\d+$/.test(value) && Number.isSafeInteger(n) && n > 0 && n <= 2147483647 ? n : null;
 }
-/** Giá mỗi lồng là số đồng nguyên lớn hơn 0 (chấp nhận "350.000"); null khi không hợp lệ. */
+/** Giá mỗi kg là số đồng nguyên lớn hơn 0 (chấp nhận "35.000"); null khi không hợp lệ. */
 export function wholePrice(text: string): number | null {
   const n = parseNumber(text);
   return n !== null && Number.isInteger(n) && n > 0 && n <= 999_999_999_999 ? n : null;
@@ -73,6 +76,28 @@ export function pickupDateError(value: string): string {
 export function validatePurchaseDraft(draft: PurchaseDraft, products: SalesProduct[]): string {
   if (!products.some(p => p.id === draft.productId && p.availableForPurchase)) return "Vui lòng chọn sản phẩm đang bán.";
   if (wholeCages(draft.cages) === null) return "Số lồng phải là số nguyên lớn hơn 0.";
-  if (wholePrice(draft.pricePerCage) === null) return "Nhập giá mỗi lồng bằng số đồng lớn hơn 0.";
+  if (wholePrice(draft.pricePerKg) === null) return "Nhập giá mỗi kg bằng số đồng lớn hơn 0.";
   return pickupDateError(draft.pickupDate) || (draft.note.length > 500 ? "Ghi chú tối đa 500 ký tự." : "");
 }
+/**
+ * Số kg và thành tiền ước tính trên form, trước khi gửi (quyết định 29/11/2026): số lồng nhân số kg một lồng của sản phẩm, thành tiền theo giá mỗi kg.
+ * Null khi chưa đủ số để tính. Sau khi gửi thì đọc `estimate` của yêu cầu, không tự tính lại.
+ */
+export function estimateOf(cages: string, kgPerCage: number | null | undefined, pricePerKg: string): PurchaseEstimateDraft | null {
+  const count = wholeCages(cages);
+  if (count === null || !kgPerCage) return null;
+  const kg = Math.round(count * kgPerCage * 1000) / 1000;
+  const price = wholePrice(pricePerKg);
+  return { kg, amount: price === null ? null : Math.round(kg * price) };
+}
+/**
+ * Ngày cuối cùng được lập kế hoạch thu hoạch cho yêu cầu: ngày giao đã chốt, không thì ngày đang áp dụng; khi đang chờ thương lái trả lời đề xuất
+ * thì cũng không sau ngày của đề xuất (giống `LastHarvestDay` của backend).
+ */
+export function lastHarvestDay(row: PurchaseRequest): string {
+  const day = row.response?.pickupDate ?? row.agreedPickupDate ?? row.pickupDate;
+  const proposed = row.statusId === PURCHASE_STATUS.awaitingTraderAgreement ? row.proposal?.pickupDate : undefined;
+  return proposed && proposed < day ? proposed : day;
+}
+/** Lập được kế hoạch thu hoạch cho yêu cầu: Chủ HTX còn trả lời được, hoặc đang chờ thương lái trả lời đề xuất. */
+export const allowsHarvestPlan = (statusId: number) => isAwaitingAnswer(statusId) || statusId === PURCHASE_STATUS.awaitingTraderAgreement;

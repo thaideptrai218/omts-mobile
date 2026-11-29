@@ -44,7 +44,7 @@ function Inbox() {
   useEffect(() => { if (openId) void open(openId); }, [openId]);
   const choose = (accept: boolean) => {
     if (!selected) return;
-    const pickupDay = selected.staffing?.pickupDate ?? selected.pickupDate;
+    const pickupDay = selected.staffing?.pickupDate ?? selected.agreedPickupDate ?? selected.pickupDate;
     setDecision(accept); setCages(String(selected.staffing?.cages ?? selected.agreedCages));
     setPickup(pickupDay < todayIso() ? todayIso() : pickupDay); setNote(""); setPayLater(false); setError("");
   };
@@ -53,6 +53,7 @@ function Inbox() {
     const count = wholeCages(cages);
     if (decision && (count === null || count > selected.agreedCages)) { setError(`Số lồng chấp nhận phải là số nguyên từ 1 đến ${num(selected.agreedCages, "lồng")} đã thống nhất.`); return; }
     if (decision && pickupDateError(pickup)) { setError(pickupDateError(pickup)); return; }
+    if (decision && selected.workPlan && pickup < selected.workPlan.workDate) { setError(`Ngày giao không được trước ngày thu hoạch ${date(selected.workPlan.workDate)}.`); return; }
     if (!decision && !note.trim()) { setError("Nhập lý do từ chối cho thương lái."); return; }
     lock.current = true; setBusy(true); setError("");
     try {
@@ -72,7 +73,8 @@ function Inbox() {
   const canDecide = !!owner && !!selected && (isAwaitingAnswer(selected.statusId) || waitingTrader);
   // Quyết định 29/11/2026: chỉ nhận đơn khi kế hoạch ngày làm thu hoạch của yêu cầu đã đủ người.
   const canAccept = !!selected && isAwaitingAnswer(selected.statusId) && !!selected.workPlan?.staffed;
-  const canPropose = !!owner && !!selected && selected.statusId === PURCHASE_STATUS.awaitingResponse && !selected.workPlan && !selected.staffing;
+  // Không đủ người hoặc muốn đổi bất cứ gì thì gửi điều chỉnh cho thương lái, cả khi đã có kế hoạch; yêu cầu mời ca kiểu cũ thì giữ điều kiện.
+  const canPropose = !!owner && !!selected && selected.statusId === PURCHASE_STATUS.awaitingResponse && !selected.staffing;
   const footer = canDecide ? <div className="sheet-actions">
     {!waitingTrader && <Button fullWidth size="large" disabled={busy || !canAccept} onClick={() => choose(true)}>Chấp nhận đơn</Button>}
     <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => choose(false)}>Từ chối đơn</Button>
@@ -82,9 +84,9 @@ function Inbox() {
     {selected ? <>
       <PurchaseFacts row={selected} />
       {owner && <PurchaseWorkPlan row={selected} />}
-      {canDecide && !waitingTrader && !canAccept && <div className="button-stack"><p className="form__hint">Chưa nhận đơn được: cần kế hoạch ngày làm thu hoạch đủ người.</p></div>}
+      {canDecide && !waitingTrader && !canAccept && <div className="button-stack"><p className="form__hint">Chưa nhận đơn được: cần kế hoạch ngày làm thu hoạch đủ người. Không đủ người thì gửi điều chỉnh số lồng cho thương lái.</p></div>}
       {(canPropose || (owner && selected.canCancel)) && <div className="button-stack">
-        {canPropose && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setProposing(true)}>Đề xuất điều chỉnh số lồng, giá</Button>}
+        {canPropose && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setProposing(true)}>Gửi điều chỉnh cho thương lái</Button>}
         {owner && selected.canCancel && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setCancelling(true)}>Hủy yêu cầu (khách báo hủy)</Button>}
       </div>}
       {owner && selected.statusId === PURCHASE_STATUS.accepted && selected.salesOrderId && <OrderHarvestPlans key={`plans-${selected.id}`} salesOrderId={selected.salesOrderId} salesOrderCode={selected.salesOrderCode ?? null} />}
@@ -93,7 +95,7 @@ function Inbox() {
       <p className="sales-filter-label">Lọc theo trạng thái</p>
       <Chips options={PURCHASE_FILTERS} value={filter} onChange={v => { setFilter(v); setPage(1); }} />
       <Loadable data={list.data} error={list.error} reload={() => void list.reload()}>{data => <>
-        {data.items.length ? <Rows>{data.items.map(row => <Row key={row.id} title={`${row.customer.name} · ${row.productName}`} meta={`${row.code} · ${num(row.requestedCages, "lồng")} · ${date(row.pickupDate)}`} badge={<PurchaseBadge statusId={row.statusId} fulfilled={row.fulfilled} />} onClick={() => void open(row.id)} />)}</Rows> : <Empty title="Chưa có yêu cầu mua ở trạng thái này" />}
+        {data.items.length ? <Rows>{data.items.map(row => <Row key={row.id} title={`${row.customer.name} · ${row.productName}`} meta={`${row.code} · ${num(row.agreedCages, "lồng")} · ${date(row.agreedPickupDate ?? row.pickupDate)}`} badge={<PurchaseBadge statusId={row.statusId} fulfilled={row.fulfilled} />} onClick={() => void open(row.id)} />)}</Rows> : <Empty title="Chưa có yêu cầu mua ở trạng thái này" />}
         <PurchasePager page={page} total={data.total} onChange={setPage} />
       </>}</Loadable>
       {list.data && list.error && <FormError text={list.error} />}
@@ -113,7 +115,7 @@ function Inbox() {
       </div>
     </Sheet>
     {selected && <ProposeTermsSheet row={selected} visible={proposing} onClose={() => setProposing(false)}
-      onSaved={row => { setSelected(row); setProposing(false); setNotice("Đã gửi đề xuất cho thương lái. Chờ thương lái đồng ý."); void list.reload(); }} />}
+      onSaved={row => { setSelected(row); setProposing(false); setNotice("Đã gửi điều chỉnh cho thương lái. Chờ thương lái trả lời."); void list.reload(); }} />}
     <ReasonSheet visible={cancelling} title="Hủy yêu cầu" intro="Khách gọi báo hủy: ghi lý do để lưu lại. Đơn nháp đi kèm cũng bị hủy." confirmText="Hủy yêu cầu"
       required danger busy={busy} onClose={() => setCancelling(false)} onConfirm={cancelRecorded} />
   </ManagePage>;
