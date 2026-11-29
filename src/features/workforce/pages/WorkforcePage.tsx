@@ -45,8 +45,8 @@ export default function WorkforcePage() { return <WorkforceGate mode="manager"><
 /**
  * Bảng phân công và chấm công trong ngày (SCR-LABOR-02). Quản lý vùng làm trong vùng của bè, Chủ HTX mọi vùng; server kiểm
  * tra lại vùng của từng bản ghi. Phân công từ hôm nay trở đi (LABOR-02.0), đổi hoặc gỡ trước khi vào ca (LABOR-02.2), đổi việc
- * cho đội trong hôm nay (LABOR-02.1), vào ca và ra ca chỉ trong hôm nay bằng mã QR của nhân viên hoặc ghi thủ công
- * (LABOR-04.0, 04.1), giờ bắt đầu của đội kèm lý do (LABOR-04.8), nhân viên chính thức chấm công không cần bè (LABOR-04.7).
+ * cho đội trong hôm nay (LABOR-02.1), vào ca và ra ca chỉ trong hôm nay bằng điểm danh hộ (LABOR-04.0, 04.1; nhân viên tự quét mã QR của người
+ * phụ trách ở kế hoạch ngày làm, quyết định 29/11/2026), giờ bắt đầu của đội kèm lý do (LABOR-04.8), nhân viên chính thức chấm công không cần bè (LABOR-04.7).
  */
 function BoardContent() {
   const navigate = useNavigate();
@@ -155,7 +155,7 @@ function BoardContent() {
         <Button size="large" variant="secondary" disabled={busy} onClick={() => open("change")}>Đổi việc cho đội</Button>}
       {today && startRafts.length > 0 && <Button size="large" variant="secondary" disabled={busy} onClick={() => open("start")}>Ghi giờ bắt đầu của đội</Button>}
     </div>
-    <div className="button-stack"><p className="form__hint">Giờ vào, giờ ra lấy theo giờ máy chủ lúc bấm xác nhận tại bè. Quét mã QR chấm công trên điện thoại của nhân viên, hoặc ghi thủ công.</p></div>
+    <div className="button-stack"><p className="form__hint">Giờ vào, giờ ra lấy theo giờ máy chủ lúc bấm xác nhận tại bè. Mọi người tự điểm danh bằng mã QR vào ca, ra ca ở kế hoạch ngày làm (mục Hôm nay); ở đây chỉ điểm danh hộ.</p></div>
     <Loadable data={rows.data} error={rows.error} reload={() => void rows.reload()}>{items => items.length
       ? <div className="workforce-cards">{items.map(a => <div className="card form" key={a.id}>
         <p className="block__title">{a.employeeName}{a.employeeCode ? ` · ${a.employeeCode}` : ""}</p>
@@ -241,7 +241,7 @@ function BoardContent() {
       confirmText="Đồng ý chuyển" cancelText="Không, chọn lại"
       onClose={() => { if (!busy) { setMoveAsk(null); setError(""); } }}
       onConfirm={() => assign(true)} />
-    <AttendanceMarkSheet mark={mark} busy={busy} error={error} onRecord={record} onClose={() => setMark(null)} />
+    <AttendanceMarkSheet mark={mark} busy={busy} error={error} onRecord={() => record(null)} onClose={() => setMark(null)} />
     <ConfirmSheet visible={removing !== null} title="Gỡ phân công" danger busy={busy}
       message={<><p>Gỡ công việc {removing?.job} ở bè {removing?.raftCode ?? "—"} của {removing?.employeeName} ngày {date(removing?.date)}?</p><FormError text={error} /></>}
       confirmText="Xác nhận gỡ" cancelText="Không, giữ phân công"

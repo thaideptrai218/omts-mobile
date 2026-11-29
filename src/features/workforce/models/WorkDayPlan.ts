@@ -27,6 +27,34 @@ export type PlanAllowed = {
   canStaff: boolean;
   canSetRequiredPeople: boolean;
   canPayOutsiders: boolean;
+  /** Người phụ trách hoặc Chủ HTX, trong ngày làm của kế hoạch đủ người hoặc đang làm: tạo mã QR điểm danh và điểm danh hộ. Backend cũ không gửi. */
+  canTakeAttendance?: boolean;
+};
+
+/** Mã QR điểm danh cho vào ca hoặc cho ra ca. */
+export type PlanAttendanceAction = "CheckIn" | "CheckOut";
+
+/** Cách ghi giờ: `PlanCode` là tự quét mã của người phụ trách, `Manual` là điểm danh hộ. */
+export type AttendanceMethod = "QrCode" | "Manual" | "CrewStart" | "Request" | "Correction" | "PlanCode";
+
+/** Mã QR điểm danh của kế hoạch (quyết định 29/11/2026): vẽ `code` thành QR, xin mã mới trước khi hết `lifetimeSeconds`. */
+export type PlanAttendanceCode = {
+  planId: string;
+  planCode: string;
+  action: PlanAttendanceAction;
+  code: string;
+  expiresAt: string;
+  lifetimeSeconds: number;
+};
+
+/** Giờ vừa ghi khi nhân viên quét mã điểm danh, kèm MSG-GEN-05 (hoặc MSG-LABOR-12 khi ra ca mà chưa vào ca). */
+export type AttendanceScanned = {
+  planId: string;
+  planCode: string;
+  action: PlanAttendanceAction;
+  at: string;
+  message: string;
+  messageCode: string;
 };
 
 export type PlanMember = {
@@ -45,6 +73,11 @@ export type PlanMember = {
   /** Phân công của người đã xác nhận trong ngày của kế hoạch; dùng để vào ca, ra ca. */
   assignmentId: string | null;
   rowVersion: string;
+  /** Giờ vào, giờ ra đã ghi trong ngày của kế hoạch và cách ghi. Backend cũ không gửi. */
+  checkInAt?: string | null;
+  checkOutAt?: string | null;
+  checkInMethod?: AttendanceMethod | null;
+  checkOutMethod?: AttendanceMethod | null;
 };
 
 export type PlanOutsider = {
