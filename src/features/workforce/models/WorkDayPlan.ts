@@ -8,6 +8,8 @@ export type PlanRaftRef = { id: string; code: string };
 export type PlanBatchRef = { id: string; code: string };
 export type PlanHarvestRef = { harvestPlanId: string; harvestPlanCode: string; lineId: string; lineNumber: number };
 export type PlanAccountRef = { id: string; name: string };
+/** Yêu cầu mua mà kế hoạch thu hoạch được lập cho (quyết định 29/11/2026), với số lồng đã thống nhất. */
+export type PlanPurchaseRef = { id: string; code: string; customerName: string; productName: string; cages: number; pickupDate: string };
 
 /** Đã đủ người khi `present` (người đã xác nhận cộng người thuê ngoài) đạt `required`; người phụ trách không tính. */
 export type PlanStaffing = {
@@ -123,6 +125,7 @@ export type WorkDayPlan = {
   members: PlanMember[] | null;
   outsiders: PlanOutsider[] | null;
   record: PlanRecord | null;
+  purchaseRequest: PlanPurchaseRef | null;
 };
 
 export type PlanResponsible = { accountId: string; name: string; isCaller: boolean };
@@ -131,7 +134,9 @@ export type PlanResponsible = { accountId: string; name: string; isCaller: boole
 export type PlanAvailability = { employeeId: string; onLeave: boolean; checkedIn: boolean; planId: string | null; place: string | null };
 
 export type CreateWorkDayPlan = {
-  kind: "Nursery" | "Seeding";
+  kind: PlanKind;
+  /** Bắt buộc với kế hoạch Thu hoạch: yêu cầu mua đang chờ phản hồi mà kế hoạch thu cho. */
+  purchaseRequestId: string | null;
   workDate: string;
   startsAt: string | null;
   expectedEndAt: string | null;
