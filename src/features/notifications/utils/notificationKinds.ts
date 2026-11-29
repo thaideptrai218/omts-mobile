@@ -255,6 +255,27 @@ export const KINDS: Record<string, Kind> = {
     tone: "neutral",
     to: purchaseRequestPage("/account/purchases"),
   },
+  // MSG-SALE-27 (quyết định 29/11/2026): HTX đề xuất số lồng hoặc giá khác, thương lái mở yêu cầu để đồng ý hoặc từ chối.
+  PURCHASE_REQUEST_PROPOSAL: {
+    title: "HTX đề xuất điều chỉnh",
+    body: (n) => has(n)
+      ? `${text(n, "cooperative_short_name")} đề xuất ${num(amount(n, "proposed_cages"), "lồng")} ${text(n, "product_name")}, ${money(amount(n, "proposed_price_per_cage"))} mỗi lồng (bạn đặt ${num(amount(n, "requested_cages"), "lồng")}). Bấm để đồng ý hoặc từ chối.${tail("Lời nhắn", text(n, "note"))}`
+      : "HTX đề xuất số lồng hoặc giá khác cho yêu cầu mua của bạn. Bấm để đồng ý hoặc từ chối.",
+    icon: "zi-note",
+    tone: "warning",
+    to: purchaseRequestPage("/account/purchases"),
+  },
+  // MSG-SALE-28 / MSG-SALE-29: thương lái đồng ý thì Chủ HTX lập kế hoạch thu hoạch; từ chối thì yêu cầu đã hủy.
+  PURCHASE_REQUEST_PROPOSAL_ANSWERED: {
+    title: "Thương lái trả lời đề xuất",
+    body: (n) => !has(n) ? `Thương lái đã trả lời đề xuất cho ${n.relatedRecordCode ?? "yêu cầu mua"}.`
+      : param(n, "agreed") === true
+        ? `${text(n, "customer_name")} đồng ý ${num(amount(n, "proposed_cages"), "lồng")}, ${money(amount(n, "proposed_price_per_cage"))} mỗi lồng. Hãy lập kế hoạch thu hoạch cho yêu cầu.`
+        : `${text(n, "customer_name")} từ chối đề xuất, yêu cầu mua đã hủy.${tail("Lý do", text(n, "reason"))}`,
+    icon: "zi-user-check",
+    tone: "neutral",
+    to: purchaseRequestPage("/manage/purchase-requests"),
+  },
   PURCHASE_REQUEST_RESPONDED: { title: "HTX phản hồi yêu cầu mua", body: (n) => `HTX đã phản hồi ${n.relatedRecordCode ?? ""}. Bấm để xem số lồng và ngày nhận được xác nhận.`, icon: "zi-note", tone: "neutral", to: purchaseRequestPage("/account/purchases") },
   CYCLE_SEEDING_COMPLETED: {
     title: "Đã thả giống xong",

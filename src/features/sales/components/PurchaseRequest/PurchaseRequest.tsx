@@ -4,13 +4,14 @@ import { Button } from "zmp-ui";
 import { Badge } from "@/components/Badge/Badge";
 import { Facts } from "@/components/Facts/Facts";
 import { PURCHASE_STATUS } from "@/features/sales/services/salesService";
-import { date, dateTime, num } from "@/utils/format";
+import { date, dateTime, money, num } from "@/utils/format";
 
-export const PURCHASE_FILTERS: [PurchaseFilter, string][] = [["all", "Tất cả"], ["awaitingResponse", "Chờ phản hồi"], ["awaitingStaff", "Chờ nhân lực"], ["accepted", "Đã chấp nhận"], ["declined", "Từ chối"], ["cancelled", "Đã hủy"]];
+export const PURCHASE_FILTERS: [PurchaseFilter, string][] = [["all", "Tất cả"], ["awaitingResponse", "Chờ phản hồi"], ["awaitingTraderAgreement", "Chờ thương lái đồng ý"], ["accepted", "Đã chấp nhận"], ["declined", "Từ chối"], ["cancelled", "Đã hủy"]];
 const STATUS: Record<number, [string, Tone]> = {
   [PURCHASE_STATUS.awaitingResponse]: ["Chờ HTX phản hồi", "warning"], [PURCHASE_STATUS.accepted]: ["HTX đã chấp nhận", "success"],
   [PURCHASE_STATUS.declined]: ["HTX từ chối", "danger"], [PURCHASE_STATUS.cancelled]: ["Đã hủy", "neutral"],
   [PURCHASE_STATUS.awaitingStaff]: ["Chờ xác nhận nhân lực", "warning"],
+  [PURCHASE_STATUS.awaitingTraderAgreement]: ["Chờ thương lái đồng ý", "warning"],
 };
 export function PurchaseBadge({ statusId, fulfilled = false }: { statusId: number; fulfilled?: boolean }) {
   const [text, tone] = fulfilled ? ["Đã giao đủ", "success" as const] : STATUS[statusId] ?? ["Trạng thái khác", "neutral"]; return <Badge text={text} tone={tone} />;
@@ -19,7 +20,12 @@ export function PurchaseFacts({ row }: { row: PurchaseRequest | TraderPurchaseRe
   const staffing = "staffing" in row ? row.staffing : null;
   return <Facts items={[
     ["Mã yêu cầu", row.code], ["Thương lái", "customer" in row ? row.customer.name : null], ["Trạng thái", <PurchaseBadge key="status" statusId={row.statusId} fulfilled={row.fulfilled} />],
-    ["Sản phẩm", row.productName], ["Số lồng đặt mua", num(row.requestedCages, "lồng")], ["Ngày nhận đề nghị", date(row.pickupDate)],
+    ["Sản phẩm", row.productName], ["Số lồng đặt mua", num(row.requestedCages, "lồng")],
+    ["Giá đề nghị mỗi lồng", row.pricePerCage != null ? money(row.pricePerCage) : null], ["Ngày nhận đề nghị", date(row.pickupDate)],
+    ["HTX đề xuất", row.proposal ? `${num(row.proposal.cages, "lồng")} · ${money(row.proposal.pricePerCage)} mỗi lồng${row.proposal.agreedAt ? " · thương lái đã đồng ý" : ""}` : null],
+    ["Lời nhắn đề xuất", row.proposal?.note],
+    ["Điều kiện đang áp dụng", row.proposal?.agreedAt && row.agreedPricePerCage != null ? `${num(row.agreedCages, "lồng")} · ${money(row.agreedPricePerCage)} mỗi lồng` : null],
+    ["Người lập", row.placedByCooperative ? "Chủ HTX lập thay khách" : null],
     ["Ghi chú", row.note], ["Số lồng HTX nhận đơn", row.response?.acceptedCages != null ? num(row.response.acceptedCages, "lồng") : null],
     ["Ngày nhận HTX xác nhận", row.response?.pickupDate ? date(row.response.pickupDate) : null],
     ["Ngày làm dự kiến", staffing ? date(staffing.workDate) : null],

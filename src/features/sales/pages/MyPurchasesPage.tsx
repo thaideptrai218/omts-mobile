@@ -14,8 +14,8 @@ import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
-import { date, num } from "@/utils/format";
-import { cancelPurchaseRequest, getMyPurchaseRequest, listMyPurchases, listSalesProducts, newPurchaseDraft, submitPurchaseRequest, validatePurchaseDraft } from "@/features/sales/services/salesService";
+import { date, money, num } from "@/utils/format";
+import { agreeToProposal, cancelPurchaseRequest, getMyPurchaseRequest, listMyPurchases, listSalesProducts, newPurchaseDraft, refuseProposal, submitPurchaseRequest, validatePurchaseDraft, wholePrice } from "@/features/sales/services/salesService";
 import "@/features/sales/styles/sales.scss";
 
 export default function TraderPurchasesPage() { return <SalesGate mode="trader"><PurchaseWorkspace /></SalesGate>; }
@@ -26,7 +26,7 @@ function PurchaseWorkspace() {
   const products = useLoad(() => listSalesProducts(), []);
   const [view, setView] = useState<"list" | "form" | "review" | "detail">("list");
   const [draft, setDraft] = useState(newPurchaseDraft); const [selected, setSelected] = useState<TraderPurchaseRequest | null>(null);
-  const [cancel, setCancel] = useState(false); const [busy, setBusy] = useState(false); const lock = useRef(false);
+  const [cancel, setCancel] = useState(false); const [refusing, setRefusing] = useState(false); const [busy, setBusy] = useState(false); const lock = useRef(false);
   const [error, setError] = useState(""); const [notice, setNotice] = useState("");
   const change = (patch: Partial<typeof draft>) => { setDraft(d => ({ ...d, ...patch })); setError(""); };
   const review = (event?: FormEvent) => {
@@ -53,6 +53,18 @@ function PurchaseWorkspace() {
     try { setSelected(await cancelPurchaseRequest(selected, reason)); setNotice("Đã hủy yêu cầu mua."); await list.reload(); return true; }
     catch (e) { setError(errorText(e)); return false; } finally { lock.current = false; setBusy(false); }
   };
+  /** Đồng ý đề xuất của HTX: điều kiện mới có hiệu lực, HTX lập kế hoạch thu hoạch. */
+  const agree = async () => {
+    if (!selected || lock.current) return; lock.current = true; setBusy(true); setError("");
+    try { setSelected(await agreeToProposal(selected)); setNotice("Đã đồng ý đề xuất. HTX sẽ lập kế hoạch thu hoạch rồi nhận đơn."); await list.reload(); }
+    catch (e) { setError(errorText(e)); } finally { lock.current = false; setBusy(false); }
+  };
+  /** Từ chối đề xuất: yêu cầu bị hủy; muốn mua tiếp thì gửi yêu cầu mới. */
+  const refuse = async (reason: string) => {
+    if (!selected || lock.current) return false; lock.current = true; setBusy(true); setError("");
+    try { setSelected(await refuseProposal(selected, reason)); setRefusing(false); setNotice("Đã từ chối đề xuất. Yêu cầu mua đã hủy."); await list.reload(); return true; }
+    catch (e) { setError(errorText(e)); return false; } finally { lock.current = false; setBusy(false); }
+  };
   const back = () => { setView("list"); setError(""); setNotice(""); void list.reload(); };
   /** "Quay lại" lùi về bước trước trên cùng màn: Kiểm tra về Nhập, Nhập và Chi tiết về Danh sách. */
   const goBack = () => { if (lock.current) return; if (view === "review") { setView("form"); setError(""); return; } back(); };
@@ -75,21 +87,34 @@ function PurchaseWorkspace() {
       <div className="button-stack"><Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void list.reload()}>Tải lại</Button></div>
     </>}
     {view === "form" && <Loadable data={products.data} error={products.error} reload={() => void products.reload()}>{options => options.length ? <form className="card form" onSubmit={review} noValidate>
-      <p className="form__intro">Đặt mua theo số lồng. Chủ HTX sẽ kiểm tra nhân viên đồng ý ca trước khi nhận đơn.</p>
+      <p className="form__intro">Đặt mua theo số lồng, kèm giá mỗi lồng bạn đề nghị. HTX có thể đề xuất số lồng hoặc giá khác để bạn đồng ý.</p>
       <Select label="Sản phẩm (bắt buộc)" placeholder="Chọn sản phẩm" value={draft.productId} onChange={v => change({ productId: String(v) })} closeOnSelect>{options.map(p => <Select.Option key={p.id} value={p.id} title={p.name} />)}</Select>
       <Input label="Số lồng đặt mua (bắt buộc)" placeholder="Ví dụ: 20" inputMode="numeric" value={draft.cages} onChange={e => change({ cages: e.target.value })} />
+      <Input label="Giá mỗi lồng bạn đề nghị, đồng (bắt buộc)" placeholder="Ví dụ: 1.500.000" inputMode="numeric" value={draft.pricePerCage} onChange={e => change({ pricePerCage: e.target.value })} />
       <DateField label="Ngày nhận hàng dự kiến (bắt buộc)" value={draft.pickupDate} onChange={pickupDate => change({ pickupDate })} />
       <Input.TextArea label="Ghi chú (không bắt buộc)" value={draft.note} maxLength={500} showCount onChange={e => change({ note: e.target.value })} />
       <FormError text={error} />
     </form> : <Empty title="HTX chưa có sản phẩm đang bán" text="Chủ HTX cần thêm sản phẩm ở mục Sản phẩm bán." action={<Button fullWidth size="large" variant="secondary" onClick={back}>Về danh sách</Button>} />}</Loadable>}
     {view === "review" && <>
-      <Facts items={[["Sản phẩm", products.data?.find(p => p.id === draft.productId)?.name], ["Số lồng đặt mua", num(Number(draft.cages), "lồng")], ["Ngày nhận dự kiến", date(draft.pickupDate)], ["Ghi chú", draft.note || "Không có"]]} />
+      <Facts items={[["Sản phẩm", products.data?.find(p => p.id === draft.productId)?.name], ["Số lồng đặt mua", num(Number(draft.cages), "lồng")], ["Giá mỗi lồng", money(wholePrice(draft.pricePerCage))], ["Ngày nhận dự kiến", date(draft.pickupDate)], ["Ghi chú", draft.note || "Không có"]]} />
       <div className="button-stack"><p className="form__hint">Bấm gửi để lưu yêu cầu và chuyển đến Chủ HTX chờ phản hồi.</p></div>
     </>}
-    {view === "detail" && selected && <><PurchaseFacts row={selected} /><div className="button-stack">
+    {view === "detail" && selected && <><PurchaseFacts row={selected} />
+      {selected.canAnswerProposal && selected.proposal && <div className="card form">
+        <h3 className="block__title">HTX đề xuất điều chỉnh</h3>
+        <p>{num(selected.proposal.cages, "lồng")} · {money(selected.proposal.pricePerCage)} mỗi lồng (bạn đặt {num(selected.requestedCages, "lồng")}{selected.pricePerCage != null ? `, ${money(selected.pricePerCage)} mỗi lồng` : ""}).</p>
+        {selected.proposal.note && <p>Lời nhắn: {selected.proposal.note}</p>}
+        <p className="form__hint">Đồng ý thì HTX lập kế hoạch thu hoạch theo điều kiện mới. Từ chối thì yêu cầu mua bị hủy.</p>
+        <div className="sheet-actions">
+          <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void agree()}>Đồng ý đề xuất</Button>
+          <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setRefusing(true)}>Từ chối đề xuất</Button>
+        </div>
+      </div>}
+      <div className="button-stack">
       {selected.canCancel ? <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setCancel(true)}>Hủy yêu cầu mua</Button> : null}
       <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void open(selected.id)}>Cập nhật phản hồi</Button></div>
     </>}
+    <ReasonSheet visible={refusing} title="Từ chối đề xuất" intro="Yêu cầu mua sẽ bị hủy. Ghi lý do để HTX biết (không bắt buộc)." confirmText="Từ chối và hủy yêu cầu" danger busy={busy} onClose={() => { if (!busy) setRefusing(false); }} onConfirm={refuse}><FormError text={error} /></ReasonSheet>
     <ReasonSheet visible={cancel} title="Hủy yêu cầu mua" intro="HTX sẽ nhận thông báo hủy yêu cầu này." confirmText="Xác nhận hủy" danger busy={busy} onClose={() => { if (!busy) setCancel(false); }} onConfirm={doCancel}><FormError text={error} /></ReasonSheet>
   </ManagePage>;
 }

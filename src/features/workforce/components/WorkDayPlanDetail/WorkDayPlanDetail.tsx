@@ -69,6 +69,8 @@ export default function WorkDayPlanDetail({ planId, onChanged }: { planId: strin
       ["Bè", plan.raft?.code ?? null],
       ["Lô ươm đang chăm", plan.nurseryBatch?.code ?? null],
       ["Kế hoạch thu hoạch", plan.harvestPlan ? `${plan.harvestPlan.harvestPlanCode}, dòng ${plan.harvestPlan.lineNumber}` : null],
+      ["Thu cho yêu cầu", plan.purchaseRequest ? `${plan.purchaseRequest.code} · ${plan.purchaseRequest.customerName} · ${plan.purchaseRequest.cages} lồng ${plan.purchaseRequest.productName}` : null],
+      ["Ngày giao hàng", plan.purchaseRequest ? date(plan.purchaseRequest.pickupDate) : null],
       ["Người phụ trách", plan.responsible.name],
       ["Người tạo", plan.createdBy],
       ["Số người", staffingText(plan)],

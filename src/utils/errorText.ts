@@ -5,7 +5,8 @@ import { date, money } from "@/utils/format";
 
 /** Tên trường backend gửi trong `field` của MSG01 (tiếng Anh) → tên hiện cho người dùng. */
 const SERVER_FIELD: Record<string, string> = {
-  "Work plan": "Kế hoạch ngày làm",
+  // Nhận đơn cần kế hoạch ngày làm thu hoạch đủ người; đề xuất điều chỉnh không còn được khi đã lập kế hoạch (quyết định 29/11/2026).
+  "Work plan": "Kế hoạch ngày làm thu hoạch đủ người",
   "Work plan required": "Cần tạo kế hoạch và chọn người phụ trách trước khi phân công",
   "Work plan already assigned": "Kế hoạch đã phân công hoặc mời nhân viên; không thể sửa nội dung ca",
   "Work plan already answered": "Kế hoạch đã có phản hồi",
@@ -22,7 +23,11 @@ const SERVER_FIELD: Record<string, string> = {
   "Rate per session": "Tiền công mỗi buổi (số nguyên, không âm)",
   "Payee name": "Tên người nhận tiền",
   "Requested cages": "Số lồng đặt mua",
-  "Accepted cages": "Số lồng chấp nhận",
+  "Accepted cages": "Số lồng chấp nhận (không quá số đã thống nhất)",
+  "Price per cage": "Giá mỗi lồng (số đồng lớn hơn 0)",
+  "Proposed cages": "Số lồng đề xuất (không quá số đặt mua)",
+  "Proposed price per cage": "Giá mỗi lồng đề xuất",
+  Proposal: "Đề xuất (cần khác số lồng hoặc giá hiện tại)",
   "Pickup date": "Ngày nhận hàng",
   "Pay later": "Cho trả sau",
   "Start date": "Ngày bắt đầu nuôi",
@@ -46,7 +51,7 @@ const SERVER_FIELD: Record<string, string> = {
   "Customer profile": "Hồ sơ thương lái",
   "Client operation": "Lần gửi yêu cầu",
   "Purchase request status": "Trạng thái yêu cầu mua",
-  "Purchase request": "Đơn hàng",
+  "Purchase request": "Yêu cầu mua",
   "Answered purchase request": "Yêu cầu đã được phản hồi hoặc đã hủy",
   "Work date": "Ngày làm việc",
   "Staffing capacity": "Số lồng và năng suất nhân viên",

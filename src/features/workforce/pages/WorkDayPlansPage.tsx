@@ -1,4 +1,4 @@
-import type { WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
+import type { PlanKind, WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
 import { useState } from "react";
 import { Button, useLocation, useNavigate } from "zmp-ui";
 import { Badge } from "@/components/Badge/Badge";
@@ -25,8 +25,8 @@ const byOrder = (a: WorkDayPlan, b: WorkDayPlan) =>
 
 /**
  * "Hôm nay": kế hoạch ngày làm của các vùng người dùng được xem, theo ngày (mặc định hôm nay). Bấm một kế hoạch để xem người
- * tham gia, chấm công và ghi nhận. Chủ HTX và Quản lý vùng tạo kế hoạch Ươm giống và Thả giống; kế hoạch Thu hoạch đến từ KHT
- * và chỉ xem ở đây. Ngày và kế hoạch đang xem nằm trên đường dẫn (`?date=&plan=<id>`): thông báo mở thẳng kế hoạch, và màn
+ * tham gia, chấm công và ghi nhận. Chủ HTX và Quản lý vùng tạo kế hoạch Ươm giống và Thả giống; Chủ HTX còn tạo kế hoạch Thu hoạch
+ * cho một yêu cầu mua (`?create=Harvest&request=<id>` mở thẳng form với yêu cầu đó chọn sẵn). Kế hoạch Thu hoạch của KHT chỉ xem ở đây. Ngày và kế hoạch đang xem nằm trên đường dẫn (`?date=&plan=<id>`): thông báo mở thẳng kế hoạch, và màn
  * Thả giống mở từ kế hoạch quay lại đúng chi tiết kế hoạch. Đổi ngày hay kế hoạch thay mục lịch sử hiện tại, không thêm mục mới.
  */
 function Today() {
@@ -35,7 +35,9 @@ function Today() {
   const query = new URLSearchParams(useLocation().search);
   const day = query.get("date") || todayIso();
   const selected = query.get("plan");
-  const [creating, setCreating] = useState(false);
+  const createKind = query.get("create") as PlanKind | null;
+  const createRequest = query.get("request");
+  const [creating, setCreating] = useState(!!createKind);
   const list = useLoad(() => workDayPlans(day, day), [day]);
 
   const go = (nextDay: string, plan: string | null) => navigate(workPlansPath(nextDay, plan), { replace: true, animate: false });
@@ -49,7 +51,8 @@ function Today() {
     ? <Button size="large" fullWidth onClick={() => setCreating(true)}>Tạo kế hoạch ngày làm</Button> : undefined;
 
   return <ManagePage title="Hôm nay" footer={footer} onBack={selected || creating ? goBack : undefined}>
-    {creating ? <WorkDayPlanForm day={day} onSaved={plan => { setCreating(false); go(plan.workDate, plan.id); }} />
+    {creating ? <WorkDayPlanForm day={day} initialKind={createKind ?? undefined} initialRequestId={createRequest}
+      onSaved={plan => { setCreating(false); go(plan.workDate, plan.id); }} />
       : selected ? <WorkDayPlanDetail key={selected} planId={selected} onChanged={changed} />
         : <>
           <DateField label="Ngày làm việc" value={day} onChange={value => { if (value) go(value, null); }} />
