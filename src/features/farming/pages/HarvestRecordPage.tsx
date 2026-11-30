@@ -17,7 +17,7 @@ import { date, num, todayIso } from "@/utils/format";
 import "@/features/farming/pages/HarvestPlan.scss";
 
 /**
- * Ghi nhận thu một bè theo kế hoạch: số lồng đã thu (bắt buộc), kg ước tính, người thu và ảnh tại bè (không bắt buộc). Luống và sản phẩm
+ * Ghi nhận thu một bè theo kế hoạch: số lồng nguyên đã thu (bắt buộc, để trống ban đầu), người thu và ảnh tại bè (không bắt buộc). Luống và sản phẩm
  * lấy theo dòng kế hoạch và chu kỳ nuôi của bè. Lưu xong, lô "Chờ cân" đi thẳng sang phiếu cân từng lồng.
  */
 export default function HarvestRecordPage() {
@@ -49,7 +49,9 @@ export default function HarvestRecordPage() {
 }
 
 function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: HarvestPlanLine; onSaved: (saved: PlanHarvestSaved) => void }) {
-  const [draft, setDraft] = useState<PlanHarvestDraft>({ cageCount: "", estimatedKg: "", crew: [], photos: [] });
+  const [draft, setDraft] = useState<PlanHarvestDraft>({ cageCount: "", crew: [], photos: [] });
+  // Số lồng dự kiến của kế hoạch chỉ là gợi ý (có thể lẻ), làm tròn khi hiện và không bao giờ điền sẵn vào ô.
+  const hint = line.expectedCageCount !== null ? Math.max(1, Math.round(line.expectedCageCount)) : null;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const crew = useLoad(() => crewSuggestions(line.raftId, todayIso()), [line.raftId]);
@@ -99,17 +101,15 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
           ["Bè", `${line.raftCode} · vùng ${line.zone.code}`],
           ["Luống sẽ thu", planned.join(", ")],
           ["Sản phẩm", line.expectedProduct?.name ?? null],
-          ["Dự kiến", line.expectedCageCount !== null ? num(line.expectedCageCount, "lồng") : null],
+          ["Dự kiến", hint !== null ? `khoảng ${num(hint, "lồng")}` : null],
         ]}
       />
       {early && <p className="form__hint">Hàu của bè dự kiến đủ ngày thu từ {date(early)}. Thu sớm hơn vẫn ghi được, hãy kiểm tra hàu trước.</p>}
 
       <Section step={1} title="Số lượng">
         <div className="card form">
-          <NumberInput label="Số lồng đã thu (bắt buộc)" decimal value={draft.cageCount} disabled={busy} onChange={(v) => change({ cageCount: v })}
-            helperText="0,5 là nửa lồng." />
-          <NumberInput label="Khối lượng ước tính, kg (không bắt buộc)" decimal value={draft.estimatedKg} disabled={busy} onChange={(v) => change({ estimatedKg: v })}
-            helperText="Để trống thì tính theo số lồng. Số kg thật nhập ở bước cân từng lồng." />
+          <NumberInput label="Số lồng đã thu (bắt buộc)" value={draft.cageCount} disabled={busy} onChange={(v) => change({ cageCount: v })}
+            helperText={`Đếm số lồng nguyên; lồng vơi vẫn tính là 1 lồng.${hint !== null ? ` Kế hoạch dự kiến khoảng ${num(hint)} lồng.` : ""} Số kg thật nhập ở bước cân từng lồng.`} />
         </div>
       </Section>
 
@@ -189,7 +189,7 @@ function SavedLot({ saved, plan }: { saved: PlanHarvestSaved; plan: HarvestPlan 
       <Empty
         icon="zi-check-circle"
         title={`Đã ghi lô ${saved.lot.lotCode}`}
-        text={`${num(saved.lot.cageCount, "lồng")}, ước ${num(saved.lot.estimatedKg, "kg")}. Lô đang chờ cân: cân từng lồng ở cảng rồi bấm Hoàn tất.`}
+        text={`${num(saved.lot.cageCount, "lồng")}. Lô đang chờ cân: cân từng lồng ở cảng rồi bấm Hoàn tất.`}
       />
       <Button fullWidth size="large" onClick={() => navigate(`/manage/weighings/${saved.lot.id}`, { replace: true })}>
         Cân lô này ngay

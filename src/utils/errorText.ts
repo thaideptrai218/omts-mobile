@@ -236,6 +236,9 @@ const SERVER_FIELD: Record<string, string> = {
   Action: "Thao tác",
   "Record type": "Loại bản ghi",
   "Record code": "Mã bản ghi",
+  // Cân từng lồng: lồng đã cân rồi hoặc ngoài số lồng của lô; đã cân đủ lồng.
+  Number: "Số lồng (chọn lồng chưa cân trong các lồng của lô)",
+  Cages: "Số lồng (lô đã cân đủ lồng, sửa lồng đã cân thay vì cân thêm)",
 };
 
 /** Tên trường của MSG01, kể cả trường đánh số theo dòng ("Line 3 quantity", "Allocation 2"). */

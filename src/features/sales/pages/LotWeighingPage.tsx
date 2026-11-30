@@ -1,4 +1,4 @@
-import type { LotCage, LotWeighingSheet } from "@/features/sales/models/LotWeighing";
+import type { LotCage, LotWeighingSheet, PendingCage } from "@/features/sales/models/LotWeighing";
 import { useState } from "react";
 import { Button, Sheet, useParams } from "zmp-ui";
 
@@ -12,10 +12,13 @@ import { NumberInput } from "@/components/NumberInput/NumberInput";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
-import { kgGap, WeighingCompare } from "@/features/sales/components/WeighingCompare/WeighingCompare";
+import { CageEntry } from "@/features/sales/components/CageEntry/CageEntry";
+import { WeighingCompare } from "@/features/sales/components/WeighingCompare/WeighingCompare";
+import { useCageQueue } from "@/features/sales/hooks/useCageQueue";
 import {
-  addCage, cageKg, completeWeighing, newOperationId, removeCage, updateCage, weighingSheet,
+  addCage, cageKg, completeWeighing, removeCage, updateCage, weighingSheet,
 } from "@/features/sales/services/lotWeighingService";
+import { kgGap } from "@/features/sales/utils/cageSlots";
 import { lotStatusLabel } from "@/features/sales/utils/lotStatus";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
@@ -28,37 +31,26 @@ const KG_HINT = "Nhập số kg lớn hơn 0, tối đa 3 số sau dấu phẩy 
 const kgText = (kg: number) => String(kg).replace(".", ",");
 
 /**
- * Phiếu cân của một lô (chốt 24/11/2026, OMTS-227): cân từng lồng, mỗi lồng lưu ngay lên server nên tắt app giữa chừng không mất số đã cân. Cân xong bấm
+ * Phiếu cân của một lô (chốt 24/11/2026, OMTS-227): cân từng lồng, mỗi lồng lưu ngay lên server nên tắt app giữa chừng không mất số đã cân. Phiếu có đúng
+ * Lồng 1 … `cageSlots` (số lồng đã đếm lúc thu); gõ kg rồi "Xong" để lưu và gõ lồng kế tiếp ngay, các lồng được lưu lần lượt ở nền. Cân xong bấm
  * "Hoàn tất" để lô lấy tổng kg các lồng; server quyết định kg cân của lô. Sửa hoặc xóa một lồng được cho tới khi lô đóng, rồi hoàn tất lại.
- * Lô của đơn một thương lái: thương lái cân cùng trên điện thoại của mình, hai cột đặt cạnh nhau theo thứ tự lồng. Số của HTX là số chính thức;
+ * Lô của đơn một thương lái: thương lái cân cùng trên điện thoại của mình, hai cột đặt cạnh nhau theo số lồng. Số của HTX là số chính thức;
  * lệch thì HTX sửa lồng của mình. Sau khi hoàn tất, thương lái phải đồng ý số cân thì HTX mới lập được hóa đơn cho lô.
  */
 export default function LotWeighingPage() {
   const { lotId = "" } = useParams();
   const sheet = useLoad(() => weighingSheet(lotId), [lotId]);
   const { busy, run } = useAction();
-  const [kg, setKg] = useState("");
   const [error, setError] = useState("");
-  // Mã của lần gửi lồng đang chờ: giữ nguyên khi gửi lại sau lỗi mạng để server không cân trùng; đổi khi đã lưu xong.
-  const [operationId, setOperationId] = useState(newOperationId);
+  // Mỗi lồng gõ vào có mã thao tác riêng, giữ nguyên khi gửi lại sau lỗi mạng để server không cân trùng.
+  const queue = useCageQueue(
+    (cage: PendingCage) => addCage(lotId, { kg: cage.kg, number: cage.number, clientOperationId: cage.operationId }),
+    sheet.setData,
+  );
   const [editing, setEditing] = useState<{ cage: LotCage; position: number } | null>(null);
   const [editKg, setEditKg] = useState("");
   const [removing, setRemoving] = useState(false);
   const [completing, setCompleting] = useState(false);
-
-  const saveCage = async () => {
-    const value = cageKg(kg);
-    if (value === null) {
-      setError(KG_HINT);
-      return;
-    }
-    setError("");
-    const saved = await run(() => addCage(lotId, { kg: value, clientOperationId: operationId }));
-    if (!saved) return;
-    sheet.setData(saved);
-    setKg("");
-    setOperationId(newOperationId());
-  };
 
   const saveEdit = async () => {
     if (!editing) return;
@@ -82,11 +74,11 @@ export default function LotWeighingPage() {
     setEditing(null);
   };
 
-  /** Mở sửa một lồng của HTX từ bảng đối chiếu. */
-  const pick = (current: LotWeighingSheet, cageId: string, position: number) => {
+  /** Mở sửa một lồng của HTX (từ bảng đối chiếu, danh sách hoặc "Vừa cân"). */
+  const pick = (current: LotWeighingSheet, cageId: string, number: number) => {
     const cage = current.cages.find((c) => c.id === cageId);
     if (!cage || busy) return;
-    setEditing({ cage, position });
+    setEditing({ cage, position: number });
     setEditKg(kgText(cage.kg));
     setError("");
   };
@@ -102,7 +94,7 @@ export default function LotWeighingPage() {
       <Loadable data={sheet.data} error={sheet.error} reload={() => void sheet.reload()}>
         {(data) => {
           const product = data.products[0];
-          const next = data.cages.length + 1;
+          const saving = queue.pending.length;
           const completed = data.weighedKg !== null;
           const traderGap = data.traderName ? kgGap(data.cagesKg, data.traderCagesKg) : "";
           return (
@@ -113,16 +105,13 @@ export default function LotWeighingPage() {
                 ["Thương lái", data.traderName],
                 ["Loại hàu", product?.productName],
                 ["Số lồng lúc thu", num(data.harvestedCages, "lồng")],
-                ["Ước tính lúc thu", num(data.estimatedKg, "kg")],
                 ["Trạng thái", lotStatusLabel(data.statusId, data.status).text],
                 ["Kg đã chốt", completed ? `${num(data.weighedKg, "kg")} (lúc ${dateTime(data.weighedAt)})` : null],
               ]} />
 
               <div className="card weighing-total">
                 <p className="weighing-total__value">{num(data.cagesKg, "kg")}</p>
-                <p className="weighing-total__meta">
-                  {num(data.cages.length, "lồng")} đã cân{data.cages.length !== data.harvestedCages ? `, lúc thu đếm ${num(data.harvestedCages, "lồng")}` : ""}
-                </p>
+                <p className="weighing-total__meta">Đã cân {num(data.cages.length)} / {num(data.cageSlots, "lồng")}</p>
                 {data.needsCompleting
                   ? <Badge text={completed ? "Có lồng đã sửa, chưa hoàn tất lại" : "Chưa hoàn tất"} tone="warning" />
                   : completed && <Badge text="Đã hoàn tất" tone="success" />}
@@ -132,15 +121,16 @@ export default function LotWeighingPage() {
               </div>
 
               {data.canEdit ? (
-                <Section title={`Cân lồng ${next}`}>
-                  <div className="form">
-                    <NumberInput label={`Số kg của lồng ${next}`} value={kg} onChange={setKg} decimal disabled={busy} />
-                    <FormError text={error} />
-                    <Button fullWidth size="large" loading={busy} disabled={busy || !kg.trim()} onClick={() => void saveCage()}>
-                      Lưu lồng {next}
-                    </Button>
-                  </div>
-                </Section>
+                <CageEntry
+                  cageSlots={data.cageSlots}
+                  cages={data.cages}
+                  pending={queue.pending}
+                  labelFor={(n) => `Số kg của lồng ${n}`}
+                  onAdd={queue.add}
+                  onRetry={queue.retry}
+                  onDiscard={queue.discard}
+                  onPick={busy ? undefined : (cage) => pick(data, cage.id, cage.number)}
+                />
               ) : (
                 <p className="form__intro">Lô đã đóng nên không cân thêm hay sửa lồng được nữa.</p>
               )}
@@ -151,16 +141,16 @@ export default function LotWeighingPage() {
                     Thương lái cân cùng trên điện thoại của mình. Số của HTX là số chính thức: lồng nào lệch thì cân lại và sửa lồng của HTX.
                     {data.canEdit ? " Bấm vào một dòng để sửa lồng của HTX." : ""}
                   </p>
-                  <WeighingCompare cages={data.cages} traderCages={data.traderCages} cagesKg={data.cagesKg} traderCagesKg={data.traderCagesKg}
-                    editable="cooperative" onPick={data.canEdit && !busy ? (cageId, position) => pick(data, cageId, position) : undefined} />
+                  <WeighingCompare cages={data.cages} traderCages={data.traderCages} cageSlots={data.cageSlots} cagesKg={data.cagesKg} traderCagesKg={data.traderCagesKg}
+                    editable="cooperative" onPick={data.canEdit && !busy ? (cageId, number) => pick(data, cageId, number) : undefined} />
                 </Section>
               ) : (
                 <Section title="Các lồng đã cân">
                   {data.cages.length ? (
                     <Rows>
-                      {data.cages.map((cage, index) => (
-                        <Row key={cage.id} title={`Lồng ${index + 1}`} value={num(cage.kg, "kg")} meta={`cân lúc ${dateTime(cage.weighedAt)}`}
-                          onClick={data.canEdit && !busy ? () => { setEditing({ cage, position: index + 1 }); setEditKg(kgText(cage.kg)); setError(""); } : undefined} />
+                      {[...data.cages].sort((a, b) => a.number - b.number).map((cage) => (
+                        <Row key={cage.id} title={`Lồng ${cage.number}`} value={num(cage.kg, "kg")} meta={`cân lúc ${dateTime(cage.weighedAt)}`}
+                          onClick={data.canEdit && !busy ? () => pick(data, cage.id, cage.number) : undefined} />
                       ))}
                     </Rows>
                   ) : (
@@ -171,7 +161,8 @@ export default function LotWeighingPage() {
 
               {data.canEdit && data.needsCompleting && (
                 <div className="button-stack">
-                  <Button fullWidth size="large" disabled={busy} onClick={() => setCompleting(true)}>Hoàn tất phiếu cân</Button>
+                  {saving > 0 && <p className="form__hint">Còn {num(saving, "lồng")} chưa lưu xong. Đợi lưu xong, hoặc gửi lại hay bỏ lồng bị lỗi, rồi hoàn tất.</p>}
+                  <Button fullWidth size="large" disabled={busy || saving > 0} onClick={() => setCompleting(true)}>Hoàn tất phiếu cân</Button>
                 </div>
               )}
 
@@ -193,7 +184,7 @@ export default function LotWeighingPage() {
 
       <Sheet visible={editing !== null && !removing} onClose={() => setEditing(null)} autoHeight mask handler swipeToClose={!busy} title={editing ? `Sửa lồng ${editing.position}` : ""}>
         <div className="sheet-form form">
-          <NumberInput label="Số kg" value={editKg} onChange={setEditKg} decimal disabled={busy} />
+          <NumberInput label="Số kg" value={editKg} onChange={setEditKg} decimal disabled={busy} onEnter={() => void saveEdit()} />
           <FormError text={error} />
           <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void saveEdit()}>Lưu số kg</Button>
           <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setRemoving(true)}>Xóa lồng này</Button>
@@ -203,7 +194,7 @@ export default function LotWeighingPage() {
       <ConfirmSheet
         visible={removing}
         title={editing ? `Xóa lồng ${editing.position}?` : ""}
-        message={editing ? `Lồng ${num(editing.cage.kg, "kg")} sẽ không còn trong phiếu cân. Sau khi xóa cần hoàn tất lại phiếu cân.` : ""}
+        message={editing ? `Lồng ${num(editing.cage.kg, "kg")} sẽ không còn trong phiếu cân; lồng ${editing.position} trống lại để cân lại. Sau khi xóa cần hoàn tất lại phiếu cân.` : ""}
         confirmText="Xóa lồng"
         danger
         busy={busy}

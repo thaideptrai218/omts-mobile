@@ -54,12 +54,7 @@ export const crewSuggestions = (raftId: string, date: string) =>
 /** Lỗi của form ghi nhận thu, bằng tiếng Việt; rỗng khi hợp lệ. */
 export function planHarvestError(draft: PlanHarvestDraft): string {
   const cages = parseNumber(draft.cageCount);
-  if (cages === null || cages <= 0 || cages > HARVEST_LIMITS.maxCages || Math.abs(Math.round(cages * 100) - cages * 100) > 1e-6)
-    return "Nhập số lồng đã thu lớn hơn 0, tối đa 2 chữ số thập phân (0,5 là nửa lồng).";
-  if (draft.estimatedKg.trim()) {
-    const kg = parseNumber(draft.estimatedKg);
-    if (kg === null || kg <= 0) return "Khối lượng ước tính phải lớn hơn 0, hoặc để trống.";
-  }
+  if (cages === null || cages <= 0 || cages > HARVEST_LIMITS.maxCages || !Number.isInteger(cages)) return "Nhập số lồng nguyên; lồng vơi vẫn tính là 1 lồng.";
   if (draft.photos.length > HARVEST_LIMITS.photos) return `Tối đa ${HARVEST_LIMITS.photos} ảnh.`;
   if (draft.photos.some((p) => p.size > HARVEST_LIMITS.photoBytes)) return "Mỗi ảnh tối đa 10 MB. Bỏ ảnh quá lớn rồi chụp lại.";
   return "";
@@ -67,14 +62,12 @@ export function planHarvestError(draft: PlanHarvestDraft): string {
 
 /**
  * Ghi nhận thu một bè theo dòng kế hoạch (`POST api/rafts/{raftId}/harvest-lots` có `harvestPlanLineId`): luống lấy theo dòng
- * kế hoạch, sản phẩm theo chu kỳ nuôi của bè; lô mới ở trạng thái "Chờ cân". Số gửi lên dùng dấu chấm thập phân.
+ * kế hoạch, sản phẩm theo chu kỳ nuôi của bè; lô mới ở trạng thái "Chờ cân". Chỉ gửi số lồng nguyên, không gửi kg ước tính: kg thật là số cân từng lồng.
  */
 export function recordPlanHarvest(raftId: string, lineId: string, draft: PlanHarvestDraft) {
   const form = new FormData();
   form.append("harvestPlanLineId", lineId);
   form.append("cageCount", String(parseNumber(draft.cageCount)));
-  const kg = draft.estimatedKg.trim() ? parseNumber(draft.estimatedKg) : null;
-  if (kg !== null) form.append("estimatedKg", String(kg));
   draft.crew.forEach((id) => form.append("crew", id));
   draft.photos.forEach((photo) => appendPhoto(form, "photos", photo));
   return api<PlanHarvestSaved>(`/api/rafts/${raftId}/harvest-lots`, { method: "POST", form });

@@ -137,7 +137,7 @@ function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; l
       <p className="form__hint">
         {[
           line.expectedProduct?.name,
-          line.expectedCageCount !== null ? `dự kiến ${num(line.expectedCageCount, "lồng")}` : null,
+          line.expectedCageCount !== null ? `dự kiến khoảng ${num(Math.max(1, Math.round(line.expectedCageCount)), "lồng")}` : null,
           ...laneSummary(line),
         ].filter(Boolean).join(" · ")}
       </p>
@@ -147,7 +147,7 @@ function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; l
       {line.lot && (
         <>
           <p className="form__hint">
-            Lô {line.lot.lotCode} · {num(line.lot.cageCount, "lồng")} · ước {num(line.lot.estimatedKg, "kg")} · thu lúc {dateTime(line.lot.harvestedAt)}
+            Lô {line.lot.lotCode} · {num(line.lot.cageCount, "lồng")} · thu lúc {dateTime(line.lot.harvestedAt)}
           </p>
           <Button fullWidth size="large" onClick={() => navigate(`/manage/weighings/${line.lot!.id}`)}>
             Cân lô này
