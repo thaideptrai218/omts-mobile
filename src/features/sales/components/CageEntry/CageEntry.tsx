@@ -119,9 +119,12 @@ export function CageEntry({ cageSlots, cages, pending, labelFor, onAdd, onRetry,
               : `${num(failed.kg, "kg")}. ${failed.error}`) : ""}
           </div>
           <Button fullWidth size="large" onClick={() => { if (failed) onRetry(failed.operationId); setFailed(null); }}>Gửi lại</Button>
-          <Button fullWidth size="large" variant="secondary" onClick={() => { if (failed) onDiscard(failed.operationId); setFailed(null); }}>
-            {failed?.uncertain ? "Bỏ, tôi sẽ xem lại phiếu cân" : "Bỏ thao tác này"}
-          </Button>
+          {/* Lồng thêm chưa chắc đã lưu chỉ gửi lại được: bỏ đi thì có thể mất một lồng đã lưu khỏi hàng mà không ai biết. */}
+          {!(failed?.kind === "add" && failed.uncertain) && (
+            <Button fullWidth size="large" variant="secondary" onClick={() => { if (failed) onDiscard(failed.operationId); setFailed(null); }}>
+              {failed?.uncertain ? "Bỏ, tôi sẽ xem lại phiếu cân" : "Bỏ thao tác này"}
+            </Button>
+          )}
         </div>
       </Sheet>
     </Section>

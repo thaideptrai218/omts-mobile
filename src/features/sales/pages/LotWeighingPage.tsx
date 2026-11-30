@@ -42,7 +42,7 @@ export default function LotWeighingPage() {
   const { busy, run } = useAction();
   const [error, setError] = useState("");
   // Thêm, sửa, xóa lồng đều đi qua một hàng đợi theo thứ tự làm; mỗi thao tác có mã riêng, giữ nguyên khi gửi lại để server không cân trùng.
-  const queue = useCageQueue("cooperative", lotId, sheet.setData, () => void sheet.reload());
+  const queue = useCageQueue("cooperative", lotId, { sheet: sheet.data, onSaved: sheet.setData, onStale: () => void sheet.reload() });
   const [leaving, setLeaving] = useState(false);
   const [editing, setEditing] = useState<{ cage: LotCage; position: number } | null>(null);
   const [editKg, setEditKg] = useState("");

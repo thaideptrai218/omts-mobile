@@ -1,9 +1,12 @@
 import type { CageWriteFailure, LotWeighingSheet, NewCageWrite, PendingCage } from "@/features/sales/models/LotWeighing";
 import { describe, expect, it } from "vitest";
 
-import { CageSaveQueue, peekQueue, queueFor } from "@/features/sales/utils/cageSaveQueue";
+import { CageSaveQueue, clearQueues, peekQueue, queueFor } from "@/features/sales/utils/cageSaveQueue";
 
-const sheet = (n: number) => ({ cageSlots: 10, cages: Array.from({ length: n }) }) as unknown as LotWeighingSheet;
+const sheet = (n: number) => ({ cageSlots: 10, cages: Array.from({ length: n }, (_, i) => ({ number: i + 1 })) }) as unknown as LotWeighingSheet;
+/** Phiếu cân có các lồng mang số `numbers`. */
+const sheetOf = (...numbers: number[]) => ({ cageSlots: 10, cages: numbers.map((number) => ({ number })) }) as unknown as LotWeighingSheet;
+const numbersOf = (s: LotWeighingSheet) => s.cages.map((c) => c.number);
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
   for (let i = 0; i < 8; i++) await flush();
@@ -21,10 +24,11 @@ function setup(send: (write: PendingCage) => Promise<LotWeighingSheet>) {
   const changes: (readonly PendingCage[])[] = [];
   const saved: LotWeighingSheet[] = [];
   let disposed = 0;
-  const queue = new CageSaveQueue(send, classify, () => `op-${++ids}`, () => { disposed++; });
+  const queue = new CageSaveQueue(send, classify, () => `op-${++ids}`, () => { disposed++; }, numbersOf);
   let stale = 0;
-  const detach = queue.attach({ onChange: (items) => changes.push(items), onSaved: (s) => saved.push(s), onStale: () => { stale++; } });
-  return { queue, changes, saved, detach, disposed: () => disposed, stale: () => stale };
+  const moved: [number, number][] = [];
+  const detach = queue.attach({ onChange: (items) => changes.push(items), onSaved: (s) => saved.push(s), onStale: () => { stale++; }, onMoved: (from, to) => moved.push([from, to]) });
+  return { queue, changes, saved, detach, disposed: () => disposed, stale: () => stale, moved };
 }
 
 describe("CageSaveQueue", () => {
@@ -207,6 +211,93 @@ describe("CageSaveQueue", () => {
   });
 });
 
+describe("CageSaveQueue when the chosen cage number is taken", () => {
+  it("tells the screen which cage the resent add landed in", async () => {
+    const { queue, moved } = setup(async (write) => {
+      if (write.fixedNumber) throw new Error("number");
+      return sheetOf(1, 2, 3, 6);
+    });
+    queue.observe(sheetOf(1, 2, 3, 5));
+    queue.enqueue(add(5, 10));
+    await settle();
+    expect(queue.pending).toHaveLength(0);
+    expect(moved).toEqual([[5, 6]]);
+  });
+
+  it("says nothing when the add lands in the cage that was asked for", async () => {
+    const { queue, moved } = setup(async () => sheetOf(1, 2, 5));
+    queue.observe(sheetOf(1, 2));
+    queue.enqueue(add(5, 10));
+    await settle();
+    expect(moved).toEqual([]);
+  });
+
+  it("says nothing for a normal add whose number was sent", async () => {
+    const { queue, moved } = setup(async () => sheetOf(1, 2, 3));
+    queue.observe(sheetOf(1, 2));
+    queue.enqueue(add(3, 10));
+    await settle();
+    expect(moved).toEqual([]);
+  });
+
+  it("uses the sheet of the previous reply as the reference for the next write", async () => {
+    const replies = [sheetOf(1), sheetOf(1, 4)];
+    const { queue, moved } = setup(async (write) => {
+      if (write.number === 2 && write.fixedNumber) throw new Error("number");
+      return replies.shift()!;
+    });
+    queue.observe(sheetOf());
+    queue.enqueue(add(1, 10));
+    queue.enqueue(add(2, 20));
+    await settle();
+    expect(moved).toEqual([[2, 4]]);
+  });
+});
+
+describe("CageSaveQueue when the answer to an add was lost", () => {
+  it("cannot discard an uncertain add, only resend it", async () => {
+    const { queue } = setup(async () => {
+      throw new Error("net");
+    });
+    const id = queue.enqueue(add(1, 10));
+    await settle();
+    queue.discard(id);
+    expect(queue.pending).toMatchObject([{ operationId: id, status: "failed", uncertain: true }]);
+  });
+
+  it("can discard an add once it failed for certain", async () => {
+    let attempts = 0;
+    const { queue } = setup(async () => {
+      throw new Error(++attempts === 1 ? "net" : "boom");
+    });
+    const id = queue.enqueue(add(1, 10));
+    await settle();
+    queue.retry(id);
+    await settle();
+    expect(queue.pending[0]).toMatchObject({ status: "failed", uncertain: false });
+    queue.discard(id);
+    expect(queue.pending).toHaveLength(0);
+  });
+});
+
+describe("clearQueues", () => {
+  it("empties every queue and stops sending, without telling the screen", async () => {
+    let sends = 0;
+    const saved: LotWeighingSheet[] = [];
+    const make = (dispose: () => void) => new CageSaveQueue(async () => { sends++; await flush(); return sheet(1); }, classify, () => "op", dispose);
+    const queue = queueFor("cooperative:lot-z", make);
+    queue.attach({ onChange: () => undefined, onSaved: (s) => saved.push(s), onStale: () => undefined, onMoved: () => undefined });
+    queue.enqueue(add(1, 5, "lot-z"));
+    queue.enqueue(add(2, 6, "lot-z"));
+    clearQueues();
+    await settle();
+    expect(sends).toBe(1);
+    expect(saved).toHaveLength(0);
+    expect(queue.pending).toHaveLength(0);
+    expect(peekQueue("cooperative:lot-z")).toBeUndefined();
+  });
+});
+
 describe("CageSaveQueue when a cage is already gone (404)", () => {
   const remove = (cageId: string): NewCageWrite => ({ lotId: "lot-1", kind: "remove", cageId, number: 1, kg: 10 });
   const update = (cageId: string): NewCageWrite => ({ lotId: "lot-1", kind: "update", cageId, number: 1, kg: 12 });
@@ -267,7 +358,7 @@ describe("queueFor", () => {
     expect(peekQueue("cooperative:lot-x")).toBe(first);
     expect(peekQueue("trader:lot-x")).toBeUndefined();
 
-    const detach = first.attach({ onChange: () => undefined, onSaved: () => undefined, onStale: () => undefined });
+    const detach = first.attach({ onChange: () => undefined, onSaved: () => undefined, onStale: () => undefined, onMoved: () => undefined });
     detach();
     expect(peekQueue("cooperative:lot-x")).toBeUndefined();
     expect(queueFor("cooperative:lot-x", make)).not.toBe(first);
@@ -276,7 +367,7 @@ describe("queueFor", () => {
   it("brings back the failed writes when a screen attaches again", async () => {
     const make = (dispose: () => void) => new CageSaveQueue(async () => { throw new Error("boom"); }, classify, () => "op", dispose);
     const queue = queueFor("trader:lot-y", make);
-    const detach = queue.attach({ onChange: () => undefined, onSaved: () => undefined, onStale: () => undefined });
+    const detach = queue.attach({ onChange: () => undefined, onSaved: () => undefined, onStale: () => undefined, onMoved: () => undefined });
     queue.enqueue(add(1, 5, "lot-y"));
     await settle();
     detach();
