@@ -269,18 +269,6 @@ const PLAN_REASON: Record<string, string> = {
   ASSIGNMENT_ON_PLAN: "Phân công này thuộc một kế hoạch ngày làm. Hãy đổi trong kế hoạch.",
 };
 
-/** Lý do chưa chốt được bảng lương (MSG-LABOR-28), chỉ có trong `detail` tiếng Anh. */
-function payrollNotReady(detail: string) {
-  const reasons = [
-    [/has not ended/i, "kỳ lương chưa kết thúc"],
-    [/is incomplete/i, "có ngày chấm công của nhân viên thời vụ thiếu giờ vào hoặc ra"],
-    [/no hourly rate/i, "có giờ công chưa có tiền công cho ngày đó"],
-    [/no employee has hours/i, "không nhân viên nào có giờ công"],
-  ] as const;
-  const found = reasons.filter(([pattern]) => pattern.test(detail)).map(([, text]) => text);
-  return `Chưa chốt được bảng lương${found.length ? `: ${found.join("; ")}` : ""}. Hãy xử lý rồi chốt lại.`;
-}
-
 /**
  * Chữ tiếng Việt cho từng mã lỗi backend (`UserMessages.cs`). Mã có tham số mà server chỉ đưa vào `detail`
  * (tên người sửa, danh sách bản ghi…) thì hiện câu chung không kèm tham số.
