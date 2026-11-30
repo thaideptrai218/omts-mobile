@@ -9,7 +9,10 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { NumberInput } from "@/components/NumberInput/NumberInput";
 import { Section } from "@/components/Section/Section";
-import { crewSuggestions, getHarvestPlan, HARVEST_LIMITS, planHarvestError, recordPlanHarvest } from "@/features/farming/services/harvestPlanService";
+import { HarvestLanePicker } from "@/features/farming/components/HarvestLanePicker/HarvestLanePicker";
+import {
+  crewSuggestions, getHarvestPlan, HARVEST_LIMITS, numberInput, PLAN_STATUS, planHarvestError, raftHarvestLanes, recordPlanHarvest, remainingPercent,
+} from "@/features/farming/services/harvestPlanService";
 import { useLoad } from "@/hooks/useLoad";
 import { choosePhoto } from "@/services/zaloService";
 import { errorText } from "@/utils/errorText";
@@ -17,8 +20,9 @@ import { date, num, todayIso } from "@/utils/format";
 import "@/features/farming/pages/HarvestPlan.scss";
 
 /**
- * Ghi nhận thu một bè theo kế hoạch: số lồng đã thu (bắt buộc), kg ước tính, người thu và ảnh tại bè (không bắt buộc). Luống và sản phẩm
- * lấy theo dòng kế hoạch và chu kỳ nuôi của bè. Lưu xong, lô "Chờ cân" đi thẳng sang phiếu cân từng lồng.
+ * Ghi nhận thu một bè theo kế hoạch, như bản web: chọn luống thu trong chuyến này (ít nhất một) với phần trăm thu thêm và "Thu hết" của từng luống, số lồng
+ * đã thu (bắt buộc, mặc định số lồng dự kiến của dòng), kg ước tính và ảnh tại bè (không bắt buộc). Người thu lấy theo kế hoạch ngày làm của dòng; dòng của
+ * kế hoạch cũ chưa có kế hoạch ngày làm thì chọn người như trước. Sản phẩm theo chu kỳ nuôi của bè. Lưu xong, lô "Chờ cân" đi thẳng sang phiếu cân từng lồng.
  */
 export default function HarvestRecordPage() {
   const { id = "", lineId = "" } = useParams();
@@ -37,7 +41,7 @@ export default function HarvestRecordPage() {
               <Empty
                 icon="zi-info-circle"
                 title={line.lot ? `Bè ${line.raftCode} đã có lô ${line.lot.lotCode}` : `Bè ${line.raftCode} chưa ghi nhận thu được`}
-                text={line.lot ? "Mỗi bè trong kế hoạch ghi một lô. Mở kế hoạch để cân lô đó." : "Kế hoạch cần được nhận trước, hoặc bè đã bỏ hết luống."}
+                text={line.lot ? "Mỗi bè trong kế hoạch ghi một lô. Mở kế hoạch để cân lô đó." : notReadyText(p, line)}
               />
             );
           }
@@ -48,16 +52,31 @@ export default function HarvestRecordPage() {
   );
 }
 
+/** Vì sao dòng chưa ghi nhận thu được, theo thứ tự của bản web: kế hoạch chưa chốt, kế hoạch ngày làm chưa đủ người, còn lại là quyền hoặc dòng đã xong. */
+function notReadyText(plan: HarvestPlan, line: HarvestPlanLine): string {
+  if (plan.statusId === PLAN_STATUS.draft) return `${plan.code} chưa chốt. Chủ HTX chốt kế hoạch thu hoạch (khi mọi bè đủ người) rồi mới ghi nhận được.`;
+  if (line.workPlan && !line.workPlan.full)
+    return `Kế hoạch ngày làm ${line.workPlan.code} chưa đủ người (${line.workPlan.present}/${line.workPlan.requiredPeople}). Xếp đủ người rồi ghi nhận.`;
+  return "Bạn chưa có quyền thu hoạch ở vùng này, hoặc bè đã bỏ hết luống.";
+}
+
 function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: HarvestPlanLine; onSaved: (saved: PlanHarvestSaved) => void }) {
-  const [draft, setDraft] = useState<PlanHarvestDraft>({ cageCount: "", estimatedKg: "", crew: [], photos: [] });
+  const [draft, setDraft] = useState<PlanHarvestDraft>({
+    lanes: [], finished: [], percents: {},
+    cageCount: line.expectedCageCount !== null ? numberInput(line.expectedCageCount) : "", estimatedKg: "", crew: [], photos: [],
+  });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const crew = useLoad(() => crewSuggestions(line.raftId, todayIso()), [line.raftId]);
+  const lanes = useLoad(() => raftHarvestLanes(line.raftId), [line.raftId]);
+  // Dòng có kế hoạch ngày làm thì người thu lấy theo kế hoạch đó, không cần gợi ý người.
+  const workPlan = line.workPlan ?? null;
+  const crew = useLoad(() => (workPlan ? Promise.resolve(null) : crewSuggestions(line.raftId, todayIso())), [line.raftId, workPlan]);
   const planned = line.lanes.filter((l) => l.state === "Planned").map((l) => l.laneNumber);
 
   // Người được phân công làm ở bè hôm nay được chọn sẵn; bỏ chọn ai không đi thu.
   useEffect(() => {
-    if (crew.data) setDraft((d) => (d.crew.length ? d : { ...d, crew: crew.data!.employees.map((e) => e.id) }));
+    const people = crew.data?.employees;
+    if (people) setDraft((d) => (d.crew.length ? d : { ...d, crew: people.map((e) => e.id) }));
   }, [crew.data]);
 
   const change = (patch: Partial<PlanHarvestDraft>) => {
@@ -76,12 +95,13 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
   };
 
   const save = async () => {
-    const problem = planHarvestError(draft);
+    const remaining = Object.fromEntries((lanes.data?.lanes ?? []).map((l) => [l.laneNumber, remainingPercent(l)]));
+    const problem = planHarvestError(draft, remaining);
     if (problem) return setError(problem);
     setBusy(true);
     setError("");
     try {
-      onSaved(await recordPlanHarvest(line.raftId, line.id, draft));
+      onSaved(await recordPlanHarvest(line, draft));
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -97,26 +117,41 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
         items={[
           ["Kế hoạch", plan.code],
           ["Bè", `${line.raftCode} · vùng ${line.zone.code}`],
-          ["Luống sẽ thu", planned.join(", ")],
+          ["Luống trong kế hoạch", planned.length ? planned.join(", ") : null],
           ["Sản phẩm", line.expectedProduct?.name ?? null],
           ["Dự kiến", line.expectedCageCount !== null ? num(line.expectedCageCount, "lồng") : null],
         ]}
       />
       {early && <p className="form__hint">Hàu của bè dự kiến đủ ngày thu từ {date(early)}. Thu sớm hơn vẫn ghi được, hãy kiểm tra hàu trước.</p>}
 
-      <Section step={1} title="Số lượng">
+      <Section step={1} title="Luống thu">
+        <Loadable data={lanes.data} error={lanes.error} reload={() => void lanes.reload()}>
+          {(raft) => (
+            <div className="card form">
+              <HarvestLanePicker lanes={raft.lanes} line={line} value={draft} disabled={busy} onChange={(choice) => change(choice)} />
+            </div>
+          )}
+        </Loadable>
+      </Section>
+
+      <Section step={2} title="Số lượng">
         <div className="card form">
           <NumberInput label="Số lồng đã thu (bắt buộc)" decimal value={draft.cageCount} disabled={busy} onChange={(v) => change({ cageCount: v })}
-            helperText="0,5 là nửa lồng." />
+            helperText={line.expectedCageCount !== null ? `Kế hoạch dự kiến ${num(line.expectedCageCount, "lồng")}, vượt vẫn lưu được. 0,5 là nửa lồng.` : "0,5 là nửa lồng."} />
           <NumberInput label="Khối lượng ước tính, kg (không bắt buộc)" decimal value={draft.estimatedKg} disabled={busy} onChange={(v) => change({ estimatedKg: v })}
             helperText="Để trống thì tính theo số lồng. Số kg thật nhập ở bước cân từng lồng." />
         </div>
       </Section>
 
-      <Section step={2} title="Người thu">
+      <Section step={3} title="Người thu">
+        {workPlan ? (
+          <p className="form__hint">
+            Lấy theo kế hoạch ngày làm {workPlan.code}: {workPlan.present}/{workPlan.requiredPeople} người{workPlan.responsible ? `, phụ trách ${workPlan.responsible.name}` : ""}.
+          </p>
+        ) : (
         <Loadable data={crew.data} error={crew.error} reload={() => void crew.reload()}>
           {(c) =>
-            c.employees.length === 0 ? (
+            !c || c.employees.length === 0 ? (
               <p className="form__hint">Hôm nay chưa có ai được phân công ở bè này. Bỏ trống cũng ghi được.</p>
             ) : (
               <div className="card form">
@@ -134,9 +169,10 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
             )
           }
         </Loadable>
+        )}
       </Section>
 
-      <Section step={3} title="Ảnh tại bè (không bắt buộc)">
+      <Section step={4} title="Ảnh tại bè (không bắt buộc)">
         <div className="card form">
           <p className="form__hint">Tối đa {HARVEST_LIMITS.photos} ảnh. Đã có {num(draft.photos.length, "ảnh")}.</p>
           <div className="harvest-photos">
@@ -153,6 +189,12 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
       </Section>
 
       <div className="form block">
+        {draft.lanes.length > 0 && (
+          <p className="form__hint" role="status">
+            Ghi nhận {draft.cageCount.trim() ? `${draft.cageCount.trim()} lồng` : "lô"} từ luống {draft.lanes.join(", ")}
+            {draft.finished.length ? `; thu hết luống ${draft.lanes.filter((n) => draft.finished.includes(n)).join(", ")}` : ""}.
+          </p>
+        )}
         <FormError text={error} />
         <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void save()}>
           Lưu lô thu hoạch
