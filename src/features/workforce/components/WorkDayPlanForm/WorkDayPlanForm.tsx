@@ -30,7 +30,8 @@ const pickupOf = (request: PurchaseRequest) => lastHarvestDay(request);
 /**
  * Tạo kế hoạch ngày làm (LABOR-17): Thả giống (một bè), Ươm giống (một vùng), hoặc Thu hoạch cho một yêu cầu mua (quyết định 29/11/2026,
  * chỉ Chủ HTX). Chọn Thu hoạch thì có thêm ô "Yêu cầu thu": các yêu cầu chờ HTX phản hồi hoặc chờ thương lái trả lời mà chưa có kế hoạch, hoặc thêm đơn mới cho khách
- * ngoài app; đủ người rồi Chủ HTX mới nhận đơn. Số người cần là bắt buộc và không tính người phụ trách; mời và xác nhận người ở màn chi tiết.
+ * ngoài app; đủ người rồi Chủ HTX mới nhận đơn. Mở từ một yêu cầu mua (`initialRequestId`) thì kế hoạch chỉ dành cho đúng yêu cầu đó: không đổi loại việc,
+ * không chọn yêu cầu khác, không thêm đơn mới. Số người cần là bắt buộc và không tính người phụ trách; mời và xác nhận người ở màn chi tiết.
  */
 export default function WorkDayPlanForm({ day: initialDay, initialKind, initialRequestId, onSaved }: {
   day: string; initialKind?: PlanKind; initialRequestId?: string | null; onSaved: (plan: WorkDayPlan) => void;
@@ -39,6 +40,7 @@ export default function WorkDayPlanForm({ day: initialDay, initialKind, initialR
   const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
   const kinds: [PlanKind, string][] = [["Seeding", "Thả giống"], ["Nursery", "Ươm giống"], ...(owner ? [["Harvest", "Thu hoạch"] as [PlanKind, string]] : [])];
   const [kind, setKind] = useState<PlanKind>(owner && initialKind === "Harvest" ? "Harvest" : "Seeding");
+  const fixedRequest = owner && initialKind === "Harvest" && !!initialRequestId;
   const [requestId, setRequestId] = useState(initialRequestId ?? "");
   const [recording, setRecording] = useState(false);
   const [day, setDay] = useState(initialDay < todayIso() ? todayIso() : initialDay);
@@ -74,7 +76,7 @@ export default function WorkDayPlanForm({ day: initialDay, initialKind, initialR
   const save = async () => {
     if (lock.current) return;
     const count = parseNumber(people);
-    if (harvest && !chosen) { setError("Chọn yêu cầu thu, hoặc thêm đơn mới."); return; }
+    if (harvest && !chosen) { setError(fixedRequest ? "Yêu cầu mua này không lập kế hoạch được nữa: đã có kế hoạch thu hoạch hoặc không còn chờ phản hồi." : "Chọn yêu cầu thu, hoặc thêm đơn mới."); return; }
     if (!zone || (onRaft && !raft)) { setError(onRaft ? "Chọn vùng và bè làm việc." : "Chọn vùng ươm giống."); return; }
     if (day < todayIso()) { setError("Ngày làm việc phải từ hôm nay trở đi."); return; }
     if (chosen && day > pickupOf(chosen)) { setError(`Ngày thu hoạch không được sau ngày nhận hàng ${date(pickupOf(chosen))}.`); return; }
@@ -94,8 +96,12 @@ export default function WorkDayPlanForm({ day: initialDay, initialKind, initialR
   return <div>
     <h3 className="block__title">Tạo kế hoạch ngày làm</h3>
     <Section step={1} title="Loại việc và ngày"><div className="card form">
-      <Chips options={kinds} value={kind} onChange={value => { setKind(value); setRaft(""); }} />
-      {harvest && <>
+      {fixedRequest
+        ? <Loadable data={requests.data} error={requests.error} reload={() => void requests.reload()}>{() => chosen
+          ? <p className="form__hint">Thu hoạch cho {chosen.code} của {chosen.customer.name}: thu {num(chosen.agreedCages, "lồng")} {chosen.productName}, giao ngày {date(pickupOf(chosen))}. Đủ người thì nhận đơn được.</p>
+          : <p className="form__hint">Yêu cầu mua này không lập kế hoạch được nữa: đã có kế hoạch thu hoạch hoặc không còn chờ phản hồi.</p>}</Loadable>
+        : <Chips options={kinds} value={kind} onChange={value => { setKind(value); setRaft(""); }} />}
+      {harvest && !fixedRequest && <>
         <Loadable data={requests.data} error={requests.error} reload={() => void requests.reload()}>{items => items.length
           ? <Select label="Yêu cầu thu (bắt buộc)" placeholder="Chọn yêu cầu mua" value={requestId} disabled={busy} closeOnSelect onChange={v => setRequestId(String(v))}>
             {items.map(r => <Select.Option key={r.id} value={r.id}
@@ -131,7 +137,7 @@ export default function WorkDayPlanForm({ day: initialDay, initialKind, initialR
     </div></Section>
     <FormError text={error} />
     <div className="button-stack"><Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void save()}>Tạo kế hoạch</Button></div>
-    <RecordRequestSheet visible={recording} onClose={() => setRecording(false)}
-      onSaved={request => { setRecording(false); setRequestId(request.id); void requests.reload(); }} />
+    {!fixedRequest && <RecordRequestSheet visible={recording} onClose={() => setRecording(false)}
+      onSaved={request => { setRecording(false); setRequestId(request.id); void requests.reload(); }} />}
   </div>;
 }
