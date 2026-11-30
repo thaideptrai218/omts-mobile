@@ -120,7 +120,7 @@ export type PendingCage = {
 export type NewCageWrite = Pick<PendingCage, "lotId" | "kind" | "cageId" | "number" | "kg">;
 
 /** Kết quả phân loại một lỗi khi ghi lồng. */
-export type CageWriteFailure = { text: string; uncertain: boolean; numberRejected: boolean };
+export type CageWriteFailure = { text: string; uncertain: boolean; numberRejected: boolean; notFound: boolean };
 
 /** Một lồng trên bảng đối chiếu: id để mở sửa, `number` là lồng thứ mấy, kg đã cân. */
 export type CompareCage = { id: string; number: number; kg: number };

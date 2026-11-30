@@ -13,6 +13,11 @@ describe("classifyCageError", () => {
     expect(classifyCageError(new ApiError(500, "UNEXPECTED_ERROR", "x"))).toMatchObject({ uncertain: true });
   });
 
+  it("detects a 404 as the cage being gone", () => {
+    expect(classifyCageError(new ApiError(404, "NOT_FOUND", "x"))).toMatchObject({ notFound: true, uncertain: false });
+    expect(classifyCageError(new ApiError(409, "MSG61", "x"))).toMatchObject({ notFound: false });
+  });
+
   it("treats a clear rejection as certain", () => {
     expect(classifyCageError(new ApiError(409, "MSG61", "x"))).toMatchObject({ uncertain: false, numberRejected: false });
   });

@@ -10,10 +10,10 @@ const settle = async () => {
 };
 const add = (number: number, kg: number, lotId = "lot-1"): NewCageWrite => ({ lotId, kind: "add", cageId: null, number, kg });
 
-/** Lỗi của test: "net" là không nhận được câu trả lời, "number" là server từ chối số lồng, còn lại là lỗi thường. */
+/** Lỗi của test: "net" là không nhận được câu trả lời, "number" là server từ chối số lồng, "404" là lồng không còn, còn lại là lỗi thường. */
 const classify = (error: unknown): CageWriteFailure => {
   const message = (error as Error).message;
-  return { text: `lỗi: ${message}`, uncertain: message === "net", numberRejected: message === "number" };
+  return { text: `lỗi: ${message}`, uncertain: message === "net", numberRejected: message === "number", notFound: message === "404" };
 };
 
 function setup(send: (write: PendingCage) => Promise<LotWeighingSheet>) {
@@ -22,8 +22,9 @@ function setup(send: (write: PendingCage) => Promise<LotWeighingSheet>) {
   const saved: LotWeighingSheet[] = [];
   let disposed = 0;
   const queue = new CageSaveQueue(send, classify, () => `op-${++ids}`, () => { disposed++; });
-  const detach = queue.attach({ onChange: (items) => changes.push(items), onSaved: (s) => saved.push(s) });
-  return { queue, changes, saved, detach, disposed: () => disposed };
+  let stale = 0;
+  const detach = queue.attach({ onChange: (items) => changes.push(items), onSaved: (s) => saved.push(s), onStale: () => { stale++; } });
+  return { queue, changes, saved, detach, disposed: () => disposed, stale: () => stale };
 }
 
 describe("CageSaveQueue", () => {
@@ -206,6 +207,58 @@ describe("CageSaveQueue", () => {
   });
 });
 
+describe("CageSaveQueue when a cage is already gone (404)", () => {
+  const remove = (cageId: string): NewCageWrite => ({ lotId: "lot-1", kind: "remove", cageId, number: 1, kg: 10 });
+  const update = (cageId: string): NewCageWrite => ({ lotId: "lot-1", kind: "update", cageId, number: 1, kg: 12 });
+
+  it("treats a resent remove that answers 404 as done: drops it and asks for a reload, no error row", async () => {
+    let attempts = 0;
+    const { queue, stale } = setup(async () => {
+      if (++attempts === 1) throw new Error("net");
+      throw new Error("404");
+    });
+    queue.enqueue(remove("c1"));
+    await settle();
+    expect(queue.pending).toMatchObject([{ status: "failed", uncertain: true }]);
+    queue.retry(queue.pending[0].operationId);
+    await settle();
+    expect(queue.pending).toHaveLength(0);
+    expect(stale()).toBe(1);
+  });
+
+  it("treats an update of a cage this queue removed earlier as done, and reloads", async () => {
+    const { queue, stale } = setup(async (write) => {
+      if (write.kind === "update") throw new Error("404");
+      return sheet(1);
+    });
+    queue.enqueue(remove("c1"));
+    queue.enqueue(update("c1"));
+    await settle();
+    expect(queue.pending).toHaveLength(0);
+    expect(stale()).toBe(1);
+  });
+
+  it("keeps an update that answers 404 for a cage this queue did not remove as an error row", async () => {
+    const { queue, stale } = setup(async () => {
+      throw new Error("404");
+    });
+    queue.enqueue(update("c9"));
+    await settle();
+    expect(queue.pending).toMatchObject([{ kind: "update", status: "failed", error: "Lồng này không còn trên phiếu cân", uncertain: false }]);
+    expect(stale()).toBe(0);
+  });
+
+  it("does not treat a 404 on an add as done", async () => {
+    const { queue, stale } = setup(async () => {
+      throw new Error("404");
+    });
+    queue.enqueue(add(1, 5));
+    await settle();
+    expect(queue.pending).toMatchObject([{ kind: "add", status: "failed" }]);
+    expect(stale()).toBe(0);
+  });
+});
+
 describe("queueFor", () => {
   it("returns the same queue for the same key until it is disposed, then a new one", () => {
     const make = (dispose: () => void) => new CageSaveQueue(async () => sheet(1), classify, () => "op", dispose);
@@ -214,7 +267,7 @@ describe("queueFor", () => {
     expect(peekQueue("cooperative:lot-x")).toBe(first);
     expect(peekQueue("trader:lot-x")).toBeUndefined();
 
-    const detach = first.attach({ onChange: () => undefined, onSaved: () => undefined });
+    const detach = first.attach({ onChange: () => undefined, onSaved: () => undefined, onStale: () => undefined });
     detach();
     expect(peekQueue("cooperative:lot-x")).toBeUndefined();
     expect(queueFor("cooperative:lot-x", make)).not.toBe(first);
@@ -223,7 +276,7 @@ describe("queueFor", () => {
   it("brings back the failed writes when a screen attaches again", async () => {
     const make = (dispose: () => void) => new CageSaveQueue(async () => { throw new Error("boom"); }, classify, () => "op", dispose);
     const queue = queueFor("trader:lot-y", make);
-    const detach = queue.attach({ onChange: () => undefined, onSaved: () => undefined });
+    const detach = queue.attach({ onChange: () => undefined, onSaved: () => undefined, onStale: () => undefined });
     queue.enqueue(add(1, 5, "lot-y"));
     await settle();
     detach();

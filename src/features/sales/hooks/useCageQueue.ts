@@ -23,20 +23,20 @@ const createQueue = (side: WeighingSide) => (dispose: () => void) =>
   new CageSaveQueue((write) => sendWrite(side, write), classifyCageError, newOperationId, dispose);
 
 /**
- * Hàng đợi ghi lồng của phiếu cân một lô (xem `CageSaveQueue`): thêm lồng, sửa kg, xóa lồng. `onSaved` nhận phiếu cân mới sau mỗi thao tác.
+ * Hàng đợi ghi lồng của phiếu cân một lô (xem `CageSaveQueue`): thêm lồng, sửa kg, xóa lồng. `onSaved` nhận phiếu cân mới sau mỗi thao tác; `onStale` được gọi khi cần tải lại phiếu cân.
  * Hàng đợi nằm ngoài màn hình nên rời đi rồi mở lại, các dòng đang lưu hoặc bị lỗi vẫn còn.
  */
-export function useCageQueue(side: WeighingSide, lotId: string, onSaved: (sheet: LotWeighingSheet) => void) {
+export function useCageQueue(side: WeighingSide, lotId: string, onSaved: (sheet: LotWeighingSheet) => void, onStale: () => void) {
   const key = `${side}:${lotId}`;
   const [pending, setPending] = useState<readonly PendingCage[]>(() => peekQueue(key)?.pending ?? []);
-  // Luôn dùng `onSaved` của lần render mới nhất mà không gắn lại hàng đợi.
-  const latest = useRef(onSaved);
-  latest.current = onSaved;
+  // Luôn dùng `onSaved` và `onStale` của lần render mới nhất mà không gắn lại hàng đợi.
+  const latest = useRef({ onSaved, onStale });
+  latest.current = { onSaved, onStale };
 
   useEffect(() => {
     const queue = queueFor(key, createQueue(side));
     setPending(queue.pending);
-    return queue.attach({ onChange: setPending, onSaved: (sheet) => latest.current(sheet) });
+    return queue.attach({ onChange: setPending, onSaved: (sheet) => latest.current.onSaved(sheet), onStale: () => latest.current.onStale() });
   }, [key, side]);
 
   const enqueue = useCallback((write: Omit<NewCageWrite, "lotId">) => queueFor(key, createQueue(side)).enqueue({ ...write, lotId }), [key, side, lotId]);

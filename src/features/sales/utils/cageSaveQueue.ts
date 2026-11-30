@@ -4,6 +4,8 @@ import type { CageWriteFailure, LotWeighingSheet, NewCageWrite, PendingCage } fr
 export type CageQueueListener = {
   onChange: (items: readonly PendingCage[]) => void;
   onSaved: (sheet: LotWeighingSheet) => void;
+  /** Phiếu cân trên màn hình đã cũ (một lần xóa đã xong từ trước): tải lại. */
+  onStale: () => void;
 };
 
 /**
@@ -17,6 +19,8 @@ export class CageSaveQueue {
   private items: PendingCage[] = [];
   private running = false;
   private listener: CageQueueListener | null = null;
+  /** Lồng đã xóa xong qua hàng đợi này: sửa lồng đó mà server báo không thấy là hậu quả của chính lần xóa. */
+  private readonly removed = new Set<string>();
 
   constructor(
     private readonly send: (write: PendingCage) => Promise<LotWeighingSheet>,
@@ -84,12 +88,24 @@ export class CageSaveQueue {
         try {
           const sheet = await this.send(current);
           this.items = this.items.filter((i) => i.operationId !== current.operationId);
+          if (current.kind === "remove" && current.cageId) this.removed.add(current.cageId);
           // Hai cập nhật cùng một lượt (React gộp lại) nên lồng chuyển từ "đang lưu" sang phiếu cân mà không nhấp nháy.
           this.changed();
           this.listener?.onSaved(sheet);
         } catch (error) {
           const failure = this.classify(error);
-          if (current.kind === "add" && current.fixedNumber && failure.numberRejected) {
+          const gone = current.cageId !== null && failure.notFound;
+          if (gone && (current.kind === "remove" || (current.kind === "update" && this.removed.has(current.cageId!)))) {
+            // Gửi lại lệnh xóa mà server báo lồng không còn: lần xóa trước đã thành công (câu trả lời bị mất). Sửa một lồng mà chính hàng đợi này đã xóa
+            // cũng vậy. Không phải lỗi: bỏ thao tác và tải lại phiếu cân.
+            this.removed.add(current.cageId!);
+            this.items = this.items.filter((i) => i.operationId !== current.operationId);
+            this.changed();
+            this.listener?.onStale();
+          } else if (gone && current.kind === "update") {
+            this.patch(current.operationId, { status: "failed", error: "Lồng này không còn trên phiếu cân", uncertain: false });
+            this.changed();
+          } else if (current.kind === "add" && current.fixedNumber && failure.numberRejected) {
             // Lồng đã chọn bị lấy mất (máy khác vừa cân): gửi lại một lần không kèm số, server lấy lồng trống thấp nhất.
             this.patch(current.operationId, { fixedNumber: false });
           } else {
