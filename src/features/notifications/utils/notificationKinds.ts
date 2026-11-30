@@ -35,6 +35,12 @@ const recordPage = (base: string, fallback: string | null) => (n: N) => (n.relat
 const page = (path: string) => () => path;
 /** Màn "Công việc của tôi" đang ẩn thì thông báo không mở màn nào. */
 const myWorkPage = EMPLOYEE_WORK_ENABLED ? page("/account/work") : undefined;
+/** Kế hoạch ngày làm mà thông báo nói tới, mở ở màn Hôm nay của người quản lý. */
+const workPlanPage = (n: N) =>
+  n.relatedRecordType === "WorkDayPlan" && n.relatedRecordId ? `/manage/work-plans?plan=${encodeURIComponent(n.relatedRecordId)}` : "/manage/work-plans";
+/** Lời mời làm việc của nhân viên: màn nhận việc hoặc từ chối, lời mời của kế hoạch trong thông báo đứng đầu. */
+const invitationPage = (n: N) =>
+  n.relatedRecordType === "WorkDayPlan" && n.relatedRecordId ? `/account/work-invitations?plan=${encodeURIComponent(n.relatedRecordId)}` : "/account/work-invitations";
 const purchaseRequestPage = (base: string) => (n: N) =>
   n.relatedRecordType === "PurchaseRequest" && n.relatedRecordId ? `${base}?open=${encodeURIComponent(n.relatedRecordId)}` : base;
 
@@ -147,13 +153,14 @@ function employeeRequest(n: N) {
 }
 
 export const KINDS: Record<string, Kind> = {
-  // Kế hoạch ngày làm: máy chủ viết sẵn câu tiếng Việt cho hai loại mới. Ba loại WORK_PLAN_* của luồng nhận hoặc từ chối cũ vẫn
+  // Kế hoạch ngày làm: máy chủ viết sẵn câu tiếng Việt cho hai loại mới. Người phụ trách mở kế hoạch; nhân viên được mời (cả khi lời mời
+  // không thành công) mở màn "Lời mời làm việc" để nhận việc hoặc từ chối (quyết định 30/11/2026). Ba loại WORK_PLAN_* của luồng cũ vẫn
   // có thể nằm trong hộp thư, bấm vào mở kế hoạch tương ứng.
-  WORK_DAY_PLAN_STAFFING: { title: "Kế hoạch ngày làm", body: (n) => n.body || `Kế hoạch ${n.relatedRecordCode ?? ""} có thay đổi về số người. Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: page("/manage/work-plans") },
-  WORK_DAY_PLAN_INVITED: { title: "Mời làm việc", body: (n) => n.body || `Bạn được mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"}. Hãy trả lời người phụ trách qua điện thoại hoặc Zalo.`, icon: "zi-calendar", tone: "warning", to: myWorkPage },
-  WORK_PLAN_REQUESTED: { title: "Kế hoạch ngày làm", body: () => "Có kế hoạch ngày làm giao cho bạn phụ trách. Bấm để xem kế hoạch và người tham gia.", icon: "zi-calendar", tone: "neutral", to: page("/manage/work-plans") },
-  WORK_PLAN_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Kế hoạch ngày làm có cập nhật. Bấm để xem kế hoạch.", icon: "zi-calendar", tone: "neutral", to: page("/manage/work-plans") },
-  WORK_PLAN_STAFF_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Nhân viên đã phản hồi ca thuộc kế hoạch bạn phụ trách. Bấm để xem kế hoạch.", icon: "zi-user-check", tone: "neutral", to: page("/manage/work-plans") },
+  WORK_DAY_PLAN_STAFFING: { title: "Kế hoạch ngày làm", body: (n) => n.body || `Kế hoạch ${n.relatedRecordCode ?? ""} có thay đổi về số người. Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: workPlanPage },
+  WORK_DAY_PLAN_INVITED: { title: "Mời làm việc", body: (n) => n.body || `Bạn được mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"}. Bấm để nhận việc hoặc từ chối.`, icon: "zi-calendar", tone: "warning", to: invitationPage },
+  WORK_PLAN_REQUESTED: { title: "Kế hoạch ngày làm", body: () => "Có kế hoạch ngày làm giao cho bạn phụ trách. Bấm để xem kế hoạch và người tham gia.", icon: "zi-calendar", tone: "neutral", to: workPlanPage },
+  WORK_PLAN_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Kế hoạch ngày làm có cập nhật. Bấm để xem kế hoạch.", icon: "zi-calendar", tone: "neutral", to: workPlanPage },
+  WORK_PLAN_STAFF_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Nhân viên đã phản hồi ca thuộc kế hoạch bạn phụ trách. Bấm để xem kế hoạch.", icon: "zi-user-check", tone: "neutral", to: workPlanPage },
   TRADER_ACCESS_REQUESTED: { title: "Thương lái xin tài khoản", body: () => "Có yêu cầu tài khoản thương lái mới từ Zalo. Bấm để xem và duyệt.", icon: "zi-user-check", tone: "warning", to: page("/account/trader-requests") },
   TRADER_ACCESS_APPROVED: { title: "Tài khoản đã được duyệt", body: () => "HTX đã duyệt tài khoản thương lái của bạn. Bạn đã dùng được các chức năng của thương lái.", icon: "zi-check-circle", tone: "success" },
   WATER_ALERT: {
@@ -438,9 +445,5 @@ export const kindOf = (n: N) => KINDS[n.type] ?? OTHER;
 
 /** Màn mở ra khi bấm thông báo; null khi loại này chưa có màn trên điện thoại. */
 export function notificationTarget(n: N): string | null {
-  const to = KINDS[n.type]?.to;
-  if (!to) return null;
-  return n.relatedRecordType === "WorkDayPlan" && n.relatedRecordId
-    ? `/manage/work-plans?plan=${encodeURIComponent(n.relatedRecordId)}`
-    : to(n);
+  return KINDS[n.type]?.to?.(n) ?? null;
 }
