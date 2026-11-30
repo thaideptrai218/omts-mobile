@@ -16,7 +16,7 @@ import { Rows } from "@/components/Rows/Rows";
 import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
 import { date, money, num } from "@/utils/format";
-import { agreeToProposal, cancelPurchaseRequest, estimateOf, getMyPurchaseRequest, listMyPurchases, listSalesProducts, newPurchaseDraft, refuseProposal, submitPurchaseRequest, validatePurchaseDraft, wholePrice } from "@/features/sales/services/salesService";
+import { agreeToProposal, cancelPurchaseRequest, estimateOf, getMyPurchaseRequest, listMyPurchases, listSalesProducts, newPurchaseDraft, proposalEstimate, refuseProposal, submitPurchaseRequest, validatePurchaseDraft, wholePrice } from "@/features/sales/services/salesService";
 import "@/features/sales/styles/sales.scss";
 
 export default function TraderPurchasesPage() { return <SalesGate mode="trader"><PurchaseWorkspace /></SalesGate>; }
@@ -72,6 +72,7 @@ function PurchaseWorkspace() {
     try { setSelected(await refuseProposal(selected, reason)); setRefusing(false); setNotice("Đã từ chối đề xuất. Yêu cầu mua đã hủy."); await list.reload(); return true; }
     catch (e) { setError(errorText(e)); return false; } finally { lock.current = false; setBusy(false); }
   };
+  const proposed = selected ? proposalEstimate(selected) : null;
   const back = () => { setView("list"); setError(""); setNotice(""); void list.reload(); };
   /** "Quay lại" lùi về bước trước trên cùng màn: Kiểm tra về Nhập, Nhập và Chi tiết về Danh sách. */
   const goBack = () => { if (lock.current) return; if (view === "review") { setView("form"); setError(""); return; } back(); };
@@ -87,7 +88,7 @@ function PurchaseWorkspace() {
     {notice && <p className="card form sales-notice" role="status">{notice}</p>}{view !== "form" && !cancel && <FormError text={error} />}
     {view === "list" && <>
       <Loadable data={list.data} error={list.error} reload={() => void list.reload()}>{data => <>
-        {data.requests.length ? <Rows>{data.requests.map(row => <Row key={row.id} title={`${row.productName} · ${num(row.agreedCages, "lồng")}`} meta={`Nhận ${date(row.agreedPickupDate ?? row.pickupDate)} · mã …${row.code.slice(-6)}`} badge={<PurchaseBadge statusId={row.statusId} fulfilled={row.fulfilled} />} onClick={() => void open(row.id)} />)}</Rows> : <Empty icon="zi-note" title="Chưa có yêu cầu mua" text="Chọn sản phẩm, nhập số lồng và gửi yêu cầu đến HTX." />}
+        {data.requests.length ? <Rows>{data.requests.map(row => <Row key={row.id} title={`${row.productName} · ${num(row.agreedCages, "lồng")}`} meta={`${row.estimate ? `Khoảng ${num(row.estimate.kg, "kg")}${row.estimate.amount != null ? ` · ${money(row.estimate.amount)}` : ""} · ` : ""}Nhận ${date(row.agreedPickupDate ?? row.pickupDate)} · mã …${row.code.slice(-6)}`} badge={<PurchaseBadge statusId={row.statusId} fulfilled={row.fulfilled} />} onClick={() => void open(row.id)} />)}</Rows> : <Empty icon="zi-note" title="Chưa có yêu cầu mua" text="Chọn sản phẩm, nhập số lồng và gửi yêu cầu đến HTX." />}
         <PurchasePager page={page} total={data.total} onChange={setPage} />
       </>}</Loadable>
       {list.data && list.error && <FormError text={list.error} />}
@@ -111,9 +112,11 @@ function PurchaseWorkspace() {
       {selected.canAnswerProposal && selected.proposal && <div className="card form">
         <h3 className="block__title">HTX đề xuất điều chỉnh</h3>
         <p>HTX đề xuất: {termsText(selected.proposal.cages, selected.proposal.pricePerKg, selected.proposal.pickupDate)}</p>
+        {proposed && <p className="form__hint">{estimateText(proposed.kg, proposed.kgPerCage, proposed.amount)}.</p>}
         <p>Bạn đang đặt: {termsText(selected.agreedCages, selected.agreedPricePerKg, selected.agreedPickupDate ?? selected.pickupDate)}</p>
+        {selected.estimate && <p className="form__hint">{estimateText(selected.estimate.kg, selected.estimate.kgPerCage, selected.estimate.amount)}.</p>}
         {selected.proposal.note && <p>Lời nhắn: {selected.proposal.note}</p>}
-        <p className="form__hint">Đồng ý thì điều kiện của HTX có hiệu lực. Gửi lại điều chỉnh để thương lượng tiếp. Từ chối thì yêu cầu mua bị hủy.</p>
+        <p className="form__hint">Kg và thành tiền chỉ là ước tính, kg bán thật cân ở cảng. Đồng ý thì điều kiện của HTX có hiệu lực. Gửi lại điều chỉnh để thương lượng tiếp. Từ chối thì yêu cầu mua bị hủy.</p>
         <div className="sheet-actions">
           <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void agree()}>Đồng ý đề xuất</Button>
           <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setCountering(true)}>Gửi lại điều chỉnh</Button>
