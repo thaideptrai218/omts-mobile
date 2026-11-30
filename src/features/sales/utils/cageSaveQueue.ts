@@ -1,58 +1,78 @@
-import type { LotWeighingSheet, PendingCage } from "@/features/sales/models/LotWeighing";
+import type { CageWriteFailure, LotWeighingSheet, NewCageWrite, PendingCage } from "@/features/sales/models/LotWeighing";
+
+/** Màn hình đang xem hàng đợi: nhận danh sách chưa lưu xong và phiếu cân mới sau mỗi lần server trả lời. */
+export type CageQueueListener = {
+  onChange: (items: readonly PendingCage[]) => void;
+  onSaved: (sheet: LotWeighingSheet) => void;
+};
 
 /**
- * Hàng đợi lưu lồng: người cân gõ lồng kế tiếp ngay, không đợi lồng trước lưu xong. Các lồng được gửi lần lượt từng lồng một, theo thứ tự nhập,
- * mỗi lồng giữ một mã thao tác riêng cho tới khi lưu xong (kể cả khi gửi lại sau lỗi) nên server không cân trùng.
- * Lồng lỗi không chặn các lồng sau; nó nằm lại hàng với trạng thái "failed" cho tới khi gửi lại hoặc bỏ.
+ * Hàng đợi ghi lồng của một phiếu cân: người cân gõ lồng kế tiếp ngay, không đợi lồng trước lưu xong. Thêm lồng, sửa kg và xóa lồng đều đi qua
+ * cùng hàng đợi và được gửi lần lượt từng thao tác một, theo thứ tự người dùng làm, nên câu trả lời của thao tác sau luôn là phiếu cân mới nhất
+ * (không có thao tác nào ghi đè kết quả của thao tác làm sau nó). Mỗi thao tác giữ một mã riêng cho tới khi lưu xong, kể cả khi gửi lại sau lỗi,
+ * nên server không cân trùng. Thao tác lỗi không chặn các thao tác sau; nó nằm lại hàng với trạng thái "failed" cho tới khi gửi lại hoặc bỏ.
+ * Hàng đợi sống ngoài màn hình (xem `queueFor`): rời phiếu cân thì các thao tác còn lại vẫn được gửi nốt, mở lại phiếu cân thì thấy lại dòng chưa lưu.
  */
 export class CageSaveQueue {
   private items: PendingCage[] = [];
   private running = false;
-  private muted = false;
+  private listener: CageQueueListener | null = null;
 
   constructor(
-    private readonly send: (cage: PendingCage) => Promise<LotWeighingSheet>,
-    private readonly onChange: (items: PendingCage[]) => void,
-    private readonly onSaved: (sheet: LotWeighingSheet) => void,
-    private readonly describe: (error: unknown) => string,
+    private readonly send: (write: PendingCage) => Promise<LotWeighingSheet>,
+    private readonly classify: (error: unknown) => CageWriteFailure,
     private readonly newId: () => string,
+    private readonly onDispose: () => void = () => undefined,
   ) {}
 
-  /** Các lồng chưa lưu xong, theo thứ tự nhập. */
+  /** Các thao tác chưa lưu xong, theo thứ tự làm. */
   get pending(): readonly PendingCage[] {
     return this.items;
   }
 
-  /** Thêm một lồng vào hàng và bắt đầu gửi nếu hàng đang rảnh. Trả về mã thao tác của lồng. */
-  enqueue(number: number, kg: number): string {
+  /** Gắn một màn hình vào hàng đợi; trả về hàm gỡ ra. Gỡ xong mà hàng đã trống thì hàng đợi tự hủy. */
+  attach(listener: CageQueueListener): () => void {
+    this.listener = listener;
+    return () => {
+      if (this.listener === listener) this.listener = null;
+      this.disposeIfIdle();
+    };
+  }
+
+  /** Đưa một thao tác vào hàng và bắt đầu gửi nếu hàng đang rảnh. Trả về mã thao tác. */
+  enqueue(write: NewCageWrite): string {
     const operationId = this.newId();
-    this.items = [...this.items, { operationId, number, kg, status: "saving", error: "" }];
+    this.items = [...this.items, { ...write, operationId, fixedNumber: true, status: "saving", error: "", uncertain: false }];
     this.changed();
     void this.drain();
     return operationId;
   }
 
-  /** Gửi lại một lồng lỗi, giữ nguyên mã thao tác, số lồng và kg. */
+  /** Gửi lại một thao tác lỗi, giữ nguyên mã thao tác. */
   retry(operationId: string) {
     if (!this.items.some((i) => i.operationId === operationId && i.status === "failed")) return;
-    this.items = this.items.map((i) => (i.operationId === operationId ? { ...i, status: "saving", error: "" } : i));
+    this.items = this.items.map((i) => (i.operationId === operationId ? { ...i, status: "saving", error: "", uncertain: false } : i));
     this.changed();
     void this.drain();
   }
 
-  /** Bỏ một lồng lỗi (không bỏ được lồng đang gửi). */
+  /** Bỏ một thao tác lỗi (không bỏ được thao tác đang gửi). */
   discard(operationId: string) {
     this.items = this.items.filter((i) => !(i.operationId === operationId && i.status === "failed"));
     this.changed();
-  }
-
-  /** Màn hình đã đóng (`true`): các lồng còn trong hàng vẫn được gửi, nhưng không cập nhật giao diện nữa. */
-  setMuted(muted: boolean) {
-    this.muted = muted;
+    this.disposeIfIdle();
   }
 
   private changed() {
-    if (!this.muted) this.onChange(this.items);
+    this.listener?.onChange(this.items);
+  }
+
+  private disposeIfIdle() {
+    if (!this.running && !this.listener && this.items.length === 0) this.onDispose();
+  }
+
+  private patch(operationId: string, change: Partial<PendingCage>) {
+    this.items = this.items.map((i) => (i.operationId === operationId ? { ...i, ...change } : i));
   }
 
   private async drain() {
@@ -66,14 +86,40 @@ export class CageSaveQueue {
           this.items = this.items.filter((i) => i.operationId !== current.operationId);
           // Hai cập nhật cùng một lượt (React gộp lại) nên lồng chuyển từ "đang lưu" sang phiếu cân mà không nhấp nháy.
           this.changed();
-          if (!this.muted) this.onSaved(sheet);
+          this.listener?.onSaved(sheet);
         } catch (error) {
-          this.items = this.items.map((i) => (i.operationId === current.operationId ? { ...i, status: "failed", error: this.describe(error) } : i));
+          const failure = this.classify(error);
+          if (current.kind === "add" && current.fixedNumber && failure.numberRejected) {
+            // Lồng đã chọn bị lấy mất (máy khác vừa cân): gửi lại một lần không kèm số, server lấy lồng trống thấp nhất.
+            this.patch(current.operationId, { fixedNumber: false });
+          } else {
+            this.patch(current.operationId, { status: "failed", error: failure.text, uncertain: failure.uncertain });
+          }
           this.changed();
         }
       }
     } finally {
       this.running = false;
+      this.disposeIfIdle();
     }
   }
+}
+
+const registry = new Map<string, CageSaveQueue>();
+
+/** Hàng đợi đang sống của một phiếu cân (khóa `${bên}:${lotId}`), nếu có. */
+export const peekQueue = (key: string): CageSaveQueue | undefined => registry.get(key);
+
+/**
+ * Hàng đợi của một phiếu cân, tạo nếu chưa có. Hàng đợi nằm ngoài vòng đời màn hình: rời màn hình rồi mở lại, các thao tác đang gửi hoặc bị lỗi
+ * vẫn ở đó. Hàng tự bỏ khỏi bảng khi không còn thao tác nào và không có màn hình nào gắn vào.
+ */
+export function queueFor(key: string, create: (dispose: () => void) => CageSaveQueue): CageSaveQueue {
+  const existing = registry.get(key);
+  if (existing) return existing;
+  const queue: CageSaveQueue = create(() => {
+    if (registry.get(key) === queue) registry.delete(key);
+  });
+  registry.set(key, queue);
+  return queue;
 }

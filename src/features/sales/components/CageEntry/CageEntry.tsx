@@ -18,10 +18,21 @@ const KG_HINT = "Nhập số kg lớn hơn 0, tối đa 3 số sau dấu phẩy 
 /** Một lồng đã cân để hiện ở "Vừa cân": bấm để sửa. */
 type WeighedCage = { id: string; number: number; kg: number; weighedAt: string };
 
+/** Tiêu đề dòng của một thao tác chưa lưu xong. */
+const pendingTitle = (write: PendingCage) =>
+  write.kind === "add" ? `Lồng ${write.number}` : write.kind === "update" ? `Sửa lồng ${write.number}` : `Xóa lồng ${write.number}`;
+
+/** Nhãn trạng thái của dòng chưa lưu: lỗi do không nhận được câu trả lời thì nói rõ là chưa chắc đã lưu. */
+function pendingBadge(write: PendingCage) {
+  if (write.status === "saving") return <Badge text="Đang lưu…" tone="neutral" />;
+  return write.uncertain ? <Badge text="Chưa chắc đã lưu · Gửi lại để kiểm tra" tone="warning" /> : <Badge text="Lỗi · Gửi lại" tone="danger" />;
+}
+
 /**
  * Ô cân nhanh từng lồng của một bên (HTX hoặc thương lái): gõ kg rồi bấm "Xong" (Enter) trên bàn phím để lưu, bàn phím và ô nhập giữ nguyên để
- * gõ lồng kế tiếp, không đợi lồng trước lưu xong. Lồng gõ vào được `onAdd` đưa vào hàng đợi lưu; dưới ô nhập hiện các lồng chưa lưu xong
- * ("Đang lưu…", "Lỗi · Gửi lại") và 3 lồng vừa cân (bấm để sửa). Lồng kế tiếp là lồng trống thấp nhất trong 1 … `cageSlots`; đủ lồng thì ẩn ô nhập.
+ * gõ lồng kế tiếp, không đợi lồng trước lưu xong. Lồng gõ vào được `onAdd` đưa vào hàng đợi lưu; dưới ô nhập hiện các thao tác chưa lưu xong
+ * ("Đang lưu…", "Lỗi · Gửi lại", "Chưa chắc đã lưu · Gửi lại để kiểm tra") và 3 lồng vừa cân (bấm để sửa). Lồng kế tiếp là lồng trống thấp nhất
+ * trong 1 … `cageSlots`, tính cả lồng đã nhập mà chưa lưu xong; đủ lồng thì ẩn ô nhập.
  * Bàn phím số của iOS không có phím "Xong", nên vẫn có nút "Lưu lồng" ngay dưới ô; nút này không cướp tiêu điểm của ô nhập.
  */
 export function CageEntry({ cageSlots, cages, pending, labelFor, onAdd, onRetry, onDiscard, onPick }: {
@@ -41,9 +52,9 @@ export function CageEntry({ cageSlots, cages, pending, labelFor, onAdd, onRetry,
   const [failed, setFailed] = useState<PendingCage | null>(null);
   const input = useRef<InputRef>(null);
 
-  const next = nextSlot(cageSlots, [...cages.map((c) => c.number), ...pending.map((p) => p.number)]);
+  const adding = pending.filter((p) => p.kind === "add");
+  const next = nextSlot(cageSlots, [...cages.map((c) => c.number), ...adding.map((p) => p.number)]);
   const recent = lastWeighed(cages);
-  const unsaved = [...pending].sort((a, b) => b.number - a.number);
 
   const submit = () => {
     if (next === null) return;
@@ -59,7 +70,9 @@ export function CageEntry({ cageSlots, cages, pending, labelFor, onAdd, onRetry,
     input.current?.focus();
   };
 
-  const title = cageSlots <= 0 ? "Cân lồng" : next === null ? `Đã cân đủ ${num(cageSlots, "lồng")}` : `Cân lồng ${next} / ${cageSlots}`;
+  // Đủ lồng mà còn lồng chưa lưu xong: chưa phải "đã cân đủ".
+  const title = cageSlots <= 0 ? "Cân lồng" : next !== null ? `Cân lồng ${next} / ${cageSlots}`
+    : adding.length > 0 ? `Đã nhập đủ ${num(cageSlots, "lồng")}` : `Đã cân đủ ${num(cageSlots, "lồng")}`;
 
   return (
     <Section title={title}>
@@ -67,7 +80,9 @@ export function CageEntry({ cageSlots, cages, pending, labelFor, onAdd, onRetry,
         <p className="form__intro">Lô chưa ghi số lồng nên chưa cân được.</p>
       ) : next === null ? (
         <p className="form__intro">
-          Đã cân đủ {num(cageSlots, "lồng")} của lô, không cân thêm lồng được.{onPick ? " Muốn đổi số kg, bấm vào một lồng ở dưới." : ""}
+          {adding.length > 0
+            ? `Đã nhập đủ ${num(cageSlots, "lồng")}, còn ${num(adding.length, "lồng")} chưa lưu xong. Lồng bị lỗi thì bấm vào dòng để gửi lại hoặc bỏ.`
+            : `Đã cân đủ ${num(cageSlots, "lồng")} của lô, không cân thêm lồng được.${onPick ? " Muốn đổi số kg, bấm vào một lồng ở dưới." : ""}`}
         </p>
       ) : (
         <div className="form">
@@ -80,14 +95,13 @@ export function CageEntry({ cageSlots, cages, pending, labelFor, onAdd, onRetry,
         </div>
       )}
 
-      {(unsaved.length > 0 || recent.length > 0) && (
+      {(pending.length > 0 || recent.length > 0) && (
         <>
-          <p className="form__hint">{unsaved.length > 0 ? "Lồng vừa nhập" : "Vừa cân"}{onPick && recent.length > 0 ? ": bấm vào một lồng đã lưu để sửa." : "."}</p>
+          <p className="form__hint">{pending.length > 0 ? "Chưa lưu xong" : "Vừa cân"}{onPick && recent.length > 0 ? ": bấm vào một lồng đã lưu để sửa." : "."}</p>
           <Rows>
-            {unsaved.map((cage) => (
-              <Row key={cage.operationId} title={`Lồng ${cage.number}`} value={num(cage.kg, "kg")}
-                badge={cage.status === "saving" ? <Badge text="Đang lưu…" tone="neutral" /> : <Badge text="Lỗi · Gửi lại" tone="danger" />}
-                onClick={cage.status === "failed" ? () => setFailed(cage) : undefined} />
+            {pending.map((write) => (
+              <Row key={write.operationId} title={pendingTitle(write)} value={num(write.kg, "kg")} badge={pendingBadge(write)}
+                onClick={write.status === "failed" ? () => setFailed(write) : undefined} />
             ))}
             {recent.map((cage) => (
               <Row key={cage.id} title={`Lồng ${cage.number}`} value={num(cage.kg, "kg")} onClick={onPick ? () => onPick(cage) : undefined} />
@@ -96,11 +110,18 @@ export function CageEntry({ cageSlots, cages, pending, labelFor, onAdd, onRetry,
         </>
       )}
 
-      <Sheet visible={failed !== null} onClose={() => setFailed(null)} autoHeight mask handler title={failed ? `Lồng ${failed.number} chưa lưu được` : ""}>
+      <Sheet visible={failed !== null} onClose={() => setFailed(null)} autoHeight mask handler
+        title={failed ? `${pendingTitle(failed)} ${failed.uncertain ? "chưa chắc đã lưu" : "chưa lưu được"}` : ""}>
         <div className="sheet-form form">
-          <div className="form__intro">{failed ? `${num(failed.kg, "kg")}. ${failed.error}` : ""}</div>
+          <div className="form__intro">
+            {failed ? (failed.uncertain
+              ? `${num(failed.kg, "kg")}. Chưa nhận được câu trả lời của máy chủ nên chưa biết đã lưu chưa. Gửi lại để kiểm tra: nếu đã lưu thì không bị cân trùng.`
+              : `${num(failed.kg, "kg")}. ${failed.error}`) : ""}
+          </div>
           <Button fullWidth size="large" onClick={() => { if (failed) onRetry(failed.operationId); setFailed(null); }}>Gửi lại</Button>
-          <Button fullWidth size="large" variant="secondary" onClick={() => { if (failed) onDiscard(failed.operationId); setFailed(null); }}>Bỏ lồng này</Button>
+          <Button fullWidth size="large" variant="secondary" onClick={() => { if (failed) onDiscard(failed.operationId); setFailed(null); }}>
+            {failed?.uncertain ? "Bỏ, tôi sẽ xem lại phiếu cân" : "Bỏ thao tác này"}
+          </Button>
         </div>
       </Sheet>
     </Section>

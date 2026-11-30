@@ -90,15 +90,37 @@ export type AddLotCage = {
   clientOperationId: string;
 };
 
-/** Một lồng đã nhập nhưng chưa lưu xong: đang chờ gửi hoặc đang gửi, hoặc lỗi (bấm gửi lại). Mã `operationId` giữ nguyên qua các lần gửi lại. */
+/** Phiếu cân của bên nào: nhân viên HTX (`api/harvest-lots/{id}/cages`) hay thương lái (`api/me/weighings/{id}/cages`). */
+export type WeighingSide = "cooperative" | "trader";
+
+/**
+ * Một thao tác ghi lồng chưa lưu xong: thêm lồng, sửa kg hoặc xóa một lồng. Mọi thao tác ghi của một phiếu cân đi qua cùng một hàng đợi nên server nhận
+ * theo đúng thứ tự người dùng làm. `lotId` nằm ngay trong thao tác để không bao giờ gửi nhầm sang lô khác. Mã `operationId` giữ nguyên qua các lần gửi lại.
+ */
 export type PendingCage = {
   operationId: string;
+  lotId: string;
+  kind: "add" | "update" | "remove";
+  /** Lồng cần sửa hoặc xóa; null khi thêm lồng. */
+  cageId: string | null;
+  /** Lồng thứ mấy: lồng đang cân (thêm), hoặc lồng đang sửa/xóa. */
   number: number;
+  /** kg của lồng (thêm, sửa); khi xóa là kg của lồng bị xóa, chỉ để hiện. */
   kg: number;
+  /** Chỉ khi thêm: gửi `number` đã chọn. Lồng đó bị server từ chối thì thành false: server tự lấy lồng trống thấp nhất, giữ nguyên mã thao tác. */
+  fixedNumber: boolean;
   status: "saving" | "failed";
   /** Lý do lỗi bằng tiếng Việt khi `status` là "failed". */
   error: string;
+  /** Lỗi do không nhận được câu trả lời (mất mạng, quá giờ, lỗi máy chủ): lồng có thể đã lưu rồi. Gửi lại cùng mã thì server không cân trùng. */
+  uncertain: boolean;
 };
+
+/** Thao tác người dùng vừa làm, trước khi vào hàng đợi. */
+export type NewCageWrite = Pick<PendingCage, "lotId" | "kind" | "cageId" | "number" | "kg">;
+
+/** Kết quả phân loại một lỗi khi ghi lồng. */
+export type CageWriteFailure = { text: string; uncertain: boolean; numberRejected: boolean };
 
 /** Một lồng trên bảng đối chiếu: id để mở sửa, `number` là lồng thứ mấy, kg đã cân. */
 export type CompareCage = { id: string; number: number; kg: number };

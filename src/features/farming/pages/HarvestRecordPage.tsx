@@ -10,6 +10,7 @@ import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { NumberInput } from "@/components/NumberInput/NumberInput";
 import { Section } from "@/components/Section/Section";
 import { crewSuggestions, getHarvestPlan, HARVEST_LIMITS, planHarvestError, recordPlanHarvest } from "@/features/farming/services/harvestPlanService";
+import { plannedCagesHint } from "@/features/farming/utils/plannedCages";
 import { useLoad } from "@/hooks/useLoad";
 import { choosePhoto } from "@/services/zaloService";
 import { errorText } from "@/utils/errorText";
@@ -51,7 +52,7 @@ export default function HarvestRecordPage() {
 function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: HarvestPlanLine; onSaved: (saved: PlanHarvestSaved) => void }) {
   const [draft, setDraft] = useState<PlanHarvestDraft>({ cageCount: "", crew: [], photos: [] });
   // Số lồng dự kiến của kế hoạch chỉ là gợi ý (có thể lẻ), làm tròn khi hiện và không bao giờ điền sẵn vào ô.
-  const hint = line.expectedCageCount !== null ? Math.max(1, Math.round(line.expectedCageCount)) : null;
+  const hint = plannedCagesHint(line.expectedCageCount);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const crew = useLoad(() => crewSuggestions(line.raftId, todayIso()), [line.raftId]);

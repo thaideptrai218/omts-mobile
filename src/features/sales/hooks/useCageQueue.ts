@@ -1,37 +1,50 @@
-import type { LotWeighingSheet, PendingCage } from "@/features/sales/models/LotWeighing";
+import type { LotWeighingSheet, NewCageWrite, PendingCage, WeighingSide } from "@/features/sales/models/LotWeighing";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { newOperationId } from "@/features/sales/services/lotWeighingService";
-import { CageSaveQueue } from "@/features/sales/utils/cageSaveQueue";
-import { errorText } from "@/utils/errorText";
+import {
+  addCage, addMyCage, newOperationId, removeCage, removeMyCage, updateCage, updateMyCage,
+} from "@/features/sales/services/lotWeighingService";
+import { CageSaveQueue, peekQueue, queueFor } from "@/features/sales/utils/cageSaveQueue";
+import { classifyCageError } from "@/features/sales/utils/cageWriteError";
+
+/** Gửi một thao tác ghi lồng lên đúng lô của nó, phía HTX hoặc phía thương lái. */
+function sendWrite(side: WeighingSide, write: PendingCage): Promise<LotWeighingSheet> {
+  const mine = side === "trader";
+  if (write.kind === "add") {
+    const body = { kg: write.kg, clientOperationId: write.operationId, ...(write.fixedNumber ? { number: write.number } : {}) };
+    return mine ? addMyCage(write.lotId, body) : addCage(write.lotId, body);
+  }
+  const cageId = write.cageId ?? "";
+  if (write.kind === "update") return mine ? updateMyCage(write.lotId, cageId, { kg: write.kg }) : updateCage(write.lotId, cageId, { kg: write.kg });
+  return mine ? removeMyCage(write.lotId, cageId) : removeCage(write.lotId, cageId);
+}
+
+const createQueue = (side: WeighingSide) => (dispose: () => void) =>
+  new CageSaveQueue((write) => sendWrite(side, write), classifyCageError, newOperationId, dispose);
 
 /**
- * Hàng đợi lưu lồng của một phiếu cân (xem `CageSaveQueue`). `send` gửi một lồng lên server và trả phiếu cân mới; `onSaved` nhận phiếu đó.
- * Rời màn hình khi còn lồng trong hàng thì các lồng vẫn được gửi nốt, chỉ không cập nhật giao diện.
+ * Hàng đợi ghi lồng của phiếu cân một lô (xem `CageSaveQueue`): thêm lồng, sửa kg, xóa lồng. `onSaved` nhận phiếu cân mới sau mỗi thao tác.
+ * Hàng đợi nằm ngoài màn hình nên rời đi rồi mở lại, các dòng đang lưu hoặc bị lỗi vẫn còn.
  */
-export function useCageQueue(send: (cage: PendingCage) => Promise<LotWeighingSheet>, onSaved: (sheet: LotWeighingSheet) => void) {
-  const [pending, setPending] = useState<readonly PendingCage[]>([]);
-  // Luôn dùng `send` và `onSaved` của lần render mới nhất (có lotId hiện tại) mà không tạo lại hàng đợi.
-  const latest = useRef({ send, onSaved });
-  latest.current = { send, onSaved };
-  const queue = useRef<CageSaveQueue | null>(null);
-  if (!queue.current) {
-    queue.current = new CageSaveQueue(
-      (cage) => latest.current.send(cage),
-      setPending,
-      (sheet) => latest.current.onSaved(sheet),
-      errorText,
-      newOperationId,
-    );
-  }
-  useEffect(() => {
-    const current = queue.current!;
-    current.setMuted(false);
-    return () => current.setMuted(true);
-  }, []);
+export function useCageQueue(side: WeighingSide, lotId: string, onSaved: (sheet: LotWeighingSheet) => void) {
+  const key = `${side}:${lotId}`;
+  const [pending, setPending] = useState<readonly PendingCage[]>(() => peekQueue(key)?.pending ?? []);
+  // Luôn dùng `onSaved` của lần render mới nhất mà không gắn lại hàng đợi.
+  const latest = useRef(onSaved);
+  latest.current = onSaved;
 
-  const add = useCallback((number: number, kg: number) => queue.current!.enqueue(number, kg), []);
-  const retry = useCallback((operationId: string) => queue.current!.retry(operationId), []);
-  const discard = useCallback((operationId: string) => queue.current!.discard(operationId), []);
-  return { pending, add, retry, discard };
+  useEffect(() => {
+    const queue = queueFor(key, createQueue(side));
+    setPending(queue.pending);
+    return queue.attach({ onChange: setPending, onSaved: (sheet) => latest.current(sheet) });
+  }, [key, side]);
+
+  const enqueue = useCallback((write: Omit<NewCageWrite, "lotId">) => queueFor(key, createQueue(side)).enqueue({ ...write, lotId }), [key, side, lotId]);
+  const retry = useCallback((operationId: string) => queueFor(key, createQueue(side)).retry(operationId), [key, side]);
+  const discard = useCallback((operationId: string) => queueFor(key, createQueue(side)).discard(operationId), [key, side]);
+
+  const add = useCallback((number: number, kg: number) => enqueue({ kind: "add", cageId: null, number, kg }), [enqueue]);
+  const update = useCallback((cageId: string, number: number, kg: number) => enqueue({ kind: "update", cageId, number, kg }), [enqueue]);
+  const remove = useCallback((cageId: string, number: number, kg: number) => enqueue({ kind: "remove", cageId, number, kg }), [enqueue]);
+  return { pending, add, update, remove, retry, discard };
 }

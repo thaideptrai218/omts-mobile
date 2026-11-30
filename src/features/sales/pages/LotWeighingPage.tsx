@@ -1,6 +1,6 @@
-import type { LotCage, LotWeighingSheet, PendingCage } from "@/features/sales/models/LotWeighing";
+import type { LotCage, LotWeighingSheet } from "@/features/sales/models/LotWeighing";
 import { useState } from "react";
-import { Button, Sheet, useParams } from "zmp-ui";
+import { Button, Sheet, useNavigate, useParams } from "zmp-ui";
 
 import { Badge } from "@/components/Badge/Badge";
 import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
@@ -15,9 +15,7 @@ import { Section } from "@/components/Section/Section";
 import { CageEntry } from "@/features/sales/components/CageEntry/CageEntry";
 import { WeighingCompare } from "@/features/sales/components/WeighingCompare/WeighingCompare";
 import { useCageQueue } from "@/features/sales/hooks/useCageQueue";
-import {
-  addCage, cageKg, completeWeighing, removeCage, updateCage, weighingSheet,
-} from "@/features/sales/services/lotWeighingService";
+import { cageKg, completeWeighing, weighingSheet } from "@/features/sales/services/lotWeighingService";
 import { kgGap } from "@/features/sales/utils/cageSlots";
 import { lotStatusLabel } from "@/features/sales/utils/lotStatus";
 import { useAction } from "@/hooks/useAction";
@@ -40,44 +38,42 @@ const kgText = (kg: number) => String(kg).replace(".", ",");
 export default function LotWeighingPage() {
   const { lotId = "" } = useParams();
   const sheet = useLoad(() => weighingSheet(lotId), [lotId]);
+  const navigate = useNavigate();
   const { busy, run } = useAction();
   const [error, setError] = useState("");
-  // Mỗi lồng gõ vào có mã thao tác riêng, giữ nguyên khi gửi lại sau lỗi mạng để server không cân trùng.
-  const queue = useCageQueue(
-    (cage: PendingCage) => addCage(lotId, { kg: cage.kg, number: cage.number, clientOperationId: cage.operationId }),
-    sheet.setData,
-  );
+  // Thêm, sửa, xóa lồng đều đi qua một hàng đợi theo thứ tự làm; mỗi thao tác có mã riêng, giữ nguyên khi gửi lại để server không cân trùng.
+  const queue = useCageQueue("cooperative", lotId, sheet.setData);
+  const [leaving, setLeaving] = useState(false);
   const [editing, setEditing] = useState<{ cage: LotCage; position: number } | null>(null);
   const [editKg, setEditKg] = useState("");
   const [removing, setRemoving] = useState(false);
   const [completing, setCompleting] = useState(false);
 
-  const saveEdit = async () => {
+  // Sửa và xóa vào cùng hàng đợi với việc thêm lồng: sheet đóng ngay, dòng "Đang lưu…" hiện ở danh sách chưa lưu xong.
+  const saveEdit = () => {
     if (!editing) return;
     const value = cageKg(editKg);
     if (value === null) {
       setError(KG_HINT);
       return;
     }
-    const saved = await run(() => updateCage(lotId, editing.cage.id, { kg: value }), `Đã sửa lồng ${editing.position}`);
-    if (!saved) return;
-    sheet.setData(saved);
+    queue.update(editing.cage.id, editing.position, value);
     setEditing(null);
   };
 
-  const confirmRemove = async () => {
+  const confirmRemove = () => {
     if (!editing) return;
-    const saved = await run(() => removeCage(lotId, editing.cage.id), `Đã xóa lồng ${editing.position}`);
-    if (!saved) return;
-    sheet.setData(saved);
+    queue.remove(editing.cage.id, editing.position, editing.cage.kg);
     setRemoving(false);
     setEditing(null);
   };
 
+  const back = () => (queue.pending.length > 0 ? setLeaving(true) : navigate(-1));
+
   /** Mở sửa một lồng của HTX (từ bảng đối chiếu, danh sách hoặc "Vừa cân"). */
   const pick = (current: LotWeighingSheet, cageId: string, number: number) => {
     const cage = current.cages.find((c) => c.id === cageId);
-    if (!cage || busy) return;
+    if (!cage) return;
     setEditing({ cage, position: number });
     setEditKg(kgText(cage.kg));
     setError("");
@@ -90,7 +86,7 @@ export default function LotWeighingPage() {
   };
 
   return (
-    <ManagePage title="Phiếu cân">
+    <ManagePage title="Phiếu cân" onBack={back}>
       <Loadable data={sheet.data} error={sheet.error} reload={() => void sheet.reload()}>
         {(data) => {
           const product = data.products[0];
@@ -129,7 +125,7 @@ export default function LotWeighingPage() {
                   onAdd={queue.add}
                   onRetry={queue.retry}
                   onDiscard={queue.discard}
-                  onPick={busy ? undefined : (cage) => pick(data, cage.id, cage.number)}
+                  onPick={(cage) => pick(data, cage.id, cage.number)}
                 />
               ) : (
                 <p className="form__intro">Lô đã đóng nên không cân thêm hay sửa lồng được nữa.</p>
@@ -142,7 +138,7 @@ export default function LotWeighingPage() {
                     {data.canEdit ? " Bấm vào một dòng để sửa lồng của HTX." : ""}
                   </p>
                   <WeighingCompare cages={data.cages} traderCages={data.traderCages} cageSlots={data.cageSlots} cagesKg={data.cagesKg} traderCagesKg={data.traderCagesKg}
-                    editable="cooperative" onPick={data.canEdit && !busy ? (cageId, number) => pick(data, cageId, number) : undefined} />
+                    editable="cooperative" onPick={data.canEdit ? (cageId, number) => pick(data, cageId, number) : undefined} />
                 </Section>
               ) : (
                 <Section title="Các lồng đã cân">
@@ -150,7 +146,7 @@ export default function LotWeighingPage() {
                     <Rows>
                       {[...data.cages].sort((a, b) => a.number - b.number).map((cage) => (
                         <Row key={cage.id} title={`Lồng ${cage.number}`} value={num(cage.kg, "kg")} meta={`cân lúc ${dateTime(cage.weighedAt)}`}
-                          onClick={data.canEdit && !busy ? () => pick(data, cage.id, cage.number) : undefined} />
+                          onClick={data.canEdit ? () => pick(data, cage.id, cage.number) : undefined} />
                       ))}
                     </Rows>
                   ) : (
@@ -182,12 +178,12 @@ export default function LotWeighingPage() {
         }}
       </Loadable>
 
-      <Sheet visible={editing !== null && !removing} onClose={() => setEditing(null)} autoHeight mask handler swipeToClose={!busy} title={editing ? `Sửa lồng ${editing.position}` : ""}>
+      <Sheet visible={editing !== null && !removing} onClose={() => setEditing(null)} autoHeight mask handler swipeToClose title={editing ? `Sửa lồng ${editing.position}` : ""}>
         <div className="sheet-form form">
-          <NumberInput label="Số kg" value={editKg} onChange={setEditKg} decimal disabled={busy} onEnter={() => void saveEdit()} />
+          <NumberInput label="Số kg" value={editKg} onChange={setEditKg} decimal onEnter={saveEdit} />
           <FormError text={error} />
-          <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void saveEdit()}>Lưu số kg</Button>
-          <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setRemoving(true)}>Xóa lồng này</Button>
+          <Button fullWidth size="large" onClick={saveEdit}>Lưu số kg</Button>
+          <Button fullWidth size="large" variant="secondary" onClick={() => setRemoving(true)}>Xóa lồng này</Button>
         </div>
       </Sheet>
 
@@ -197,9 +193,18 @@ export default function LotWeighingPage() {
         message={editing ? `Lồng ${num(editing.cage.kg, "kg")} sẽ không còn trong phiếu cân; lồng ${editing.position} trống lại để cân lại. Sau khi xóa cần hoàn tất lại phiếu cân.` : ""}
         confirmText="Xóa lồng"
         danger
-        busy={busy}
         onClose={() => setRemoving(false)}
-        onConfirm={() => void confirmRemove()}
+        onConfirm={confirmRemove}
+      />
+
+      <ConfirmSheet
+        visible={leaving}
+        title={`Còn ${num(queue.pending.length, "lồng")} chưa lưu. Rời trang?`}
+        message="Lồng đang lưu sẽ được gửi nốt ở nền. Lồng bị lỗi vẫn được giữ: mở lại phiếu cân này để gửi lại hoặc bỏ."
+        confirmText="Rời trang"
+        cancelText="Ở lại phiếu cân"
+        onClose={() => setLeaving(false)}
+        onConfirm={() => { setLeaving(false); navigate(-1); }}
       />
     </ManagePage>
   );

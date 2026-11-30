@@ -10,6 +10,7 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
 import { getHarvestPlan, skipPlanLanes, stepHarvestPlan, unskipPlanLanes } from "@/features/farming/services/harvestPlanService";
+import { plannedCagesHint } from "@/features/farming/utils/plannedCages";
 import { executorText, laneSummary, lineLabel, planStatusLabel, progressText } from "@/features/farming/utils/harvestPlanText";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
@@ -137,7 +138,7 @@ function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; l
       <p className="form__hint">
         {[
           line.expectedProduct?.name,
-          line.expectedCageCount !== null ? `dự kiến khoảng ${num(Math.max(1, Math.round(line.expectedCageCount)), "lồng")}` : null,
+          plannedCagesHint(line.expectedCageCount) !== null ? `dự kiến khoảng ${num(plannedCagesHint(line.expectedCageCount), "lồng")}` : null,
           ...laneSummary(line),
         ].filter(Boolean).join(" · ")}
       </p>

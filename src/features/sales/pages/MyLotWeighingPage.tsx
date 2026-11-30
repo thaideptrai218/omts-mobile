@@ -1,6 +1,6 @@
-import type { LotTraderCage, LotWeighingSheet, PendingCage } from "@/features/sales/models/LotWeighing";
+import type { LotTraderCage, LotWeighingSheet } from "@/features/sales/models/LotWeighing";
 import { useState } from "react";
-import { Button, Sheet, useParams } from "zmp-ui";
+import { Button, Sheet, useNavigate, useParams } from "zmp-ui";
 
 import { Badge } from "@/components/Badge/Badge";
 import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
@@ -13,9 +13,7 @@ import { Section } from "@/components/Section/Section";
 import { CageEntry } from "@/features/sales/components/CageEntry/CageEntry";
 import { WeighingCompare } from "@/features/sales/components/WeighingCompare/WeighingCompare";
 import { useCageQueue } from "@/features/sales/hooks/useCageQueue";
-import {
-  addMyCage, agreeWeighing, cageKg, myWeighingSheet, removeMyCage, updateMyCage,
-} from "@/features/sales/services/lotWeighingService";
+import { agreeWeighing, cageKg, myWeighingSheet } from "@/features/sales/services/lotWeighingService";
 import { kgGap } from "@/features/sales/utils/cageSlots";
 import { lotStatusLabel } from "@/features/sales/utils/lotStatus";
 import { useAction } from "@/hooks/useAction";
@@ -45,13 +43,12 @@ function agreementBadge(data: LotWeighingSheet) {
 export default function MyLotWeighingPage() {
   const { lotId = "" } = useParams();
   const sheet = useLoad(() => myWeighingSheet(lotId), [lotId]);
+  const navigate = useNavigate();
   const { busy, run } = useAction();
   const [error, setError] = useState("");
-  // Mỗi lồng gõ vào có mã thao tác riêng, giữ nguyên khi gửi lại sau lỗi mạng để server không cân trùng.
-  const queue = useCageQueue(
-    (cage: PendingCage) => addMyCage(lotId, { kg: cage.kg, number: cage.number, clientOperationId: cage.operationId }),
-    sheet.setData,
-  );
+  // Thêm, sửa, xóa lồng đều đi qua một hàng đợi theo thứ tự làm; mỗi thao tác có mã riêng, giữ nguyên khi gửi lại để server không cân trùng.
+  const queue = useCageQueue("trader", lotId, sheet.setData);
+  const [leaving, setLeaving] = useState(false);
   const [editing, setEditing] = useState<{ cage: LotTraderCage; position: number } | null>(null);
   const [editKg, setEditKg] = useState("");
   const [removing, setRemoving] = useState(false);
@@ -59,33 +56,32 @@ export default function MyLotWeighingPage() {
 
   const pick = (current: LotWeighingSheet, cageId: string, number: number) => {
     const cage = current.traderCages.find((c) => c.id === cageId);
-    if (!cage || busy) return;
+    if (!cage) return;
     setEditing({ cage, position: number });
     setEditKg(kgText(cage.kg));
     setError("");
   };
 
-  const saveEdit = async () => {
+  // Sửa và xóa vào cùng hàng đợi với việc thêm lồng: sheet đóng ngay, dòng "Đang lưu…" hiện ở danh sách chưa lưu xong.
+  const saveEdit = () => {
     if (!editing) return;
     const value = cageKg(editKg);
     if (value === null) {
       setError(KG_HINT);
       return;
     }
-    const saved = await run(() => updateMyCage(lotId, editing.cage.id, { kg: value }), `Đã sửa lồng ${editing.position}`);
-    if (!saved) return;
-    sheet.setData(saved);
+    queue.update(editing.cage.id, editing.position, value);
     setEditing(null);
   };
 
-  const confirmRemove = async () => {
+  const confirmRemove = () => {
     if (!editing) return;
-    const saved = await run(() => removeMyCage(lotId, editing.cage.id), `Đã xóa lồng ${editing.position}`);
-    if (!saved) return;
-    sheet.setData(saved);
+    queue.remove(editing.cage.id, editing.position, editing.cage.kg);
     setRemoving(false);
     setEditing(null);
   };
+
+  const back = () => (queue.pending.length > 0 ? setLeaving(true) : navigate(-1));
 
   const agree = async (current: LotWeighingSheet) => {
     const saved = await run(() => agreeWeighing(lotId, { rowVersion: current.rowVersion }), `Đã đồng ý số cân lô ${current.lotCode}`);
@@ -96,7 +92,7 @@ export default function MyLotWeighingPage() {
   };
 
   return (
-    <ManagePage title="Phiếu cân">
+    <ManagePage title="Phiếu cân" onBack={back}>
       <Loadable data={sheet.data} error={sheet.error} reload={() => void sheet.reload()}>
         {(data) => {
           const product = data.products[0];
@@ -134,7 +130,7 @@ export default function MyLotWeighingPage() {
                   onAdd={queue.add}
                   onRetry={queue.retry}
                   onDiscard={queue.discard}
-                  onPick={busy ? undefined : (cage) => pick(data, cage.id, cage.number)}
+                  onPick={(cage) => pick(data, cage.id, cage.number)}
                 />
               ) : (
                 <p className="form__intro">Lô đã đóng nên không cân thêm hay sửa lồng được nữa.</p>
@@ -143,13 +139,13 @@ export default function MyLotWeighingPage() {
               <Section title="Đối chiếu với HTX">
                 {data.canEdit && data.traderCages.length > 0 && <p className="form__hint">Bấm vào một dòng để sửa hoặc xóa lồng bạn đã cân.</p>}
                 <WeighingCompare cages={data.cages} traderCages={data.traderCages} cageSlots={data.cageSlots} cagesKg={data.cagesKg} traderCagesKg={data.traderCagesKg}
-                  editable="trader" onPick={data.canEdit && !busy ? (cageId, number) => pick(data, cageId, number) : undefined} />
+                  editable="trader" onPick={data.canEdit ? (cageId, number) => pick(data, cageId, number) : undefined} />
               </Section>
 
               {data.canAgree && (
                 <div className="button-stack">
-                  {queue.pending.length > 0 && <p className="form__hint">Còn {num(queue.pending.length, "lồng")} của bạn chưa lưu xong.</p>}
-                  <Button fullWidth size="large" disabled={busy} onClick={() => setAgreeing(true)}>Đồng ý số cân</Button>
+                  {queue.pending.length > 0 && <p className="form__hint">Còn {num(queue.pending.length, "lồng")} của bạn chưa lưu xong. Đợi lưu xong, hoặc gửi lại hay bỏ lồng bị lỗi, rồi đồng ý.</p>}
+                  <Button fullWidth size="large" disabled={busy || queue.pending.length > 0} onClick={() => setAgreeing(true)}>Đồng ý số cân</Button>
                 </div>
               )}
 
@@ -169,12 +165,12 @@ export default function MyLotWeighingPage() {
         }}
       </Loadable>
 
-      <Sheet visible={editing !== null && !removing} onClose={() => setEditing(null)} autoHeight mask handler swipeToClose={!busy} title={editing ? `Sửa lồng ${editing.position} của bạn` : ""}>
+      <Sheet visible={editing !== null && !removing} onClose={() => setEditing(null)} autoHeight mask handler swipeToClose title={editing ? `Sửa lồng ${editing.position} của bạn` : ""}>
         <div className="sheet-form form">
-          <NumberInput label="Số kg" value={editKg} onChange={setEditKg} decimal disabled={busy} onEnter={() => void saveEdit()} />
+          <NumberInput label="Số kg" value={editKg} onChange={setEditKg} decimal onEnter={saveEdit} />
           <FormError text={error} />
-          <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void saveEdit()}>Lưu số kg</Button>
-          <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setRemoving(true)}>Xóa lồng này</Button>
+          <Button fullWidth size="large" onClick={saveEdit}>Lưu số kg</Button>
+          <Button fullWidth size="large" variant="secondary" onClick={() => setRemoving(true)}>Xóa lồng này</Button>
         </div>
       </Sheet>
 
@@ -184,9 +180,18 @@ export default function MyLotWeighingPage() {
         message={editing ? `Lồng ${num(editing.cage.kg, "kg")} sẽ không còn trong số bạn cân; lồng ${editing.position} trống lại để cân lại. Số của HTX không đổi.` : ""}
         confirmText="Xóa lồng"
         danger
-        busy={busy}
         onClose={() => setRemoving(false)}
-        onConfirm={() => void confirmRemove()}
+        onConfirm={confirmRemove}
+      />
+
+      <ConfirmSheet
+        visible={leaving}
+        title={`Còn ${num(queue.pending.length, "lồng")} chưa lưu. Rời trang?`}
+        message="Lồng đang lưu sẽ được gửi nốt ở nền. Lồng bị lỗi vẫn được giữ: mở lại phiếu cân này để gửi lại hoặc bỏ."
+        confirmText="Rời trang"
+        cancelText="Ở lại phiếu cân"
+        onClose={() => setLeaving(false)}
+        onConfirm={() => { setLeaving(false); navigate(-1); }}
       />
     </ManagePage>
   );
