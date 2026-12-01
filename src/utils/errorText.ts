@@ -341,6 +341,10 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
     if (sentence && VIETNAMESE.test(detail)) return detail;
     const planReason = PLAN_REASON[reasonCode];
     if (planReason) return planReason;
+    // Lô của đơn từ yêu cầu mua chưa nhận đơn thì chưa cân được (chốt 02/12/2026); máy chủ gửi sẵn câu tiếng Việt có mã yêu cầu và mã lô.
+    if (reasonCode === "REQUEST_NOT_ACCEPTED") {
+      return VIETNAMESE.test(detail) ? detail : `Yêu cầu mua ${String(d.requestCode ?? "")} chưa được nhận đơn. Chủ HTX nhận đơn trước rồi mới cân.`;
+    }
     const jobName = (d.parameters as { job_name?: unknown } | undefined)?.job_name;
     if (typeof jobName === "string") return `Chưa có loại việc “${jobName}” đang dùng. Chủ HTX cần thêm loại việc này rồi mới xác nhận người được.`;
     if (d.reasonCode === "WEIGHING_NOT_AGREED") return `Thương lái chưa đồng ý số cân của lô ${String(d.lotCode ?? "")}, nên chưa lập hóa đơn được.`;

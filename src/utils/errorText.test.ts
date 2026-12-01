@@ -33,6 +33,13 @@ describe("errorText for work-day plan reasons", () => {
     expect(errorText(business("STILL_CHECKED_IN", "Still"))).toContain("chưa chấm công ra");
   });
 
+  it("says the purchase request must be accepted before its lot is weighed", () => {
+    const detail = "Yêu cầu mua YCM000012 chưa được nhận đơn. Chủ HTX nhận đơn trước rồi mới cân lô L-B01-0212.";
+    expect(errorText(business("REQUEST_NOT_ACCEPTED", detail, { requestCode: "YCM000012" }))).toBe(detail);
+    expect(errorText(business("REQUEST_NOT_ACCEPTED", "Not accepted", { requestCode: "YCM000012" }))).toBe(
+      "Yêu cầu mua YCM000012 chưa được nhận đơn. Chủ HTX nhận đơn trước rồi mới cân.");
+  });
+
   it("says when the check-in of the shift opens, with the server sentence", () => {
     const detail = "Ca Sáng chỉ cho chấm công vào từ 06:30 đến 07:30. Hiện chưa trong khoảng giờ này nên chưa thể chấm công vào.";
     expect(errorText(business("OUTSIDE_CHECK_IN_WINDOW", detail, { from: "06:30:00", to: "07:30:00" }))).toBe(detail);

@@ -72,6 +72,11 @@ export type LotWeighingSheet = {
   agreement: LotWeighingAgreement | null;
   needsAgreement: boolean;
   canAgree: boolean;
+  /**
+   * Yêu cầu mua của đơn chưa được Chủ HTX nhận đơn (chốt 02/12/2026): HTX chưa cân được lô này (`canEdit` false ở phía HTX), thương lái vẫn tự cân để đối chiếu.
+   * Null khi không còn gì phải chờ; server cũ không gửi trường này.
+   */
+  awaitingRequestCode?: string | null;
 };
 
 

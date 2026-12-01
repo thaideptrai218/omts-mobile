@@ -34,6 +34,7 @@ const kgText = (kg: number) => String(kg).replace(".", ",");
  * "Hoàn tất" để lô lấy tổng kg các lồng; server quyết định kg cân của lô. Sửa hoặc xóa một lồng được cho tới khi lô đóng, rồi hoàn tất lại.
  * Lô của đơn một thương lái: thương lái cân cùng trên điện thoại của mình, hai cột đặt cạnh nhau theo số lồng. Số của HTX là số chính thức;
  * lệch thì HTX sửa lồng của mình. Sau khi hoàn tất, thương lái phải đồng ý số cân thì HTX mới lập được hóa đơn cho lô.
+ * Lô của đơn từ yêu cầu mua chỉ cân được sau khi Chủ HTX nhận đơn (chốt 02/12/2026): trước đó phiếu cân báo yêu cầu nào đang chờ.
  */
 export default function LotWeighingPage() {
   const { lotId = "" } = useParams();
@@ -127,6 +128,14 @@ export default function LotWeighingPage() {
                   onDiscard={queue.discard}
                   onPick={(cage) => pick(data, cage.id, cage.number)}
                 />
+              ) : data.awaitingRequestCode ? (
+                <div className="card form" role="status">
+                  <div><Badge text="Chưa nhận đơn" tone="warning" /></div>
+                  <p className="block__title">Chưa cân được lô này</p>
+                  <p className="form__hint">
+                    Yêu cầu mua {data.awaitingRequestCode} chưa được nhận đơn. Chủ HTX mở Yêu cầu mua, bấm Nhận đơn rồi mới cân. Nhận đơn xong, mở lại phiếu cân này.
+                  </p>
+                </div>
               ) : (
                 <p className="form__intro">Lô đã đóng nên không cân thêm hay sửa lồng được nữa.</p>
               )}
