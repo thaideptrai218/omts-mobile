@@ -1,0 +1,43 @@
+// Ô chọn luống: đủ lớn để bấm bằng ngón cái, số luống đọc được ngoài nắng; luống đã chọn tô màu khu vực, luống không chọn được thì mờ.
+.lane-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 12px;
+}
+
+.lane-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 4.5rem;
+  padding: 8px;
+  border: 2px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.lane-tile__number {
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+}
+
+.lane-tile__state {
+  font-size: 1rem;
+  line-height: 1.25rem;
+}
+
+.lane-tile.is-active {
+  border-color: var(--area);
+  background: var(--area);
+  color: #fff;
+}
+
+.lane-tile:disabled {
+  border-style: dashed;
+  opacity: 0.55;
+}
+

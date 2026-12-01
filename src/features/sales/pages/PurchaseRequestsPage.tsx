@@ -16,10 +16,11 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
+import { harvestPlansOfOrder, orderPlansStaffed } from "@/features/farming/services/harvestPlanService";
 import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
 import { date, num, todayIso } from "@/utils/format";
-import { getPurchaseRequest, listPurchaseRequests, pickupDateError, acceptPurchaseRequest, cancelRecordedPurchaseRequest, declinePurchaseRequest, isAwaitingAnswer, PURCHASE_STATUS, wholeCages } from "@/features/sales/services/salesService";
+import { getPurchaseRequest, listPurchaseRequests, pickupDateError, acceptPurchaseRequest, allowsHarvestPlan, cancelRecordedPurchaseRequest, declinePurchaseRequest, isAwaitingAnswer, PURCHASE_STATUS, wholeCages } from "@/features/sales/services/salesService";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import "@/features/sales/styles/sales.scss";
 
@@ -35,6 +36,9 @@ function Inbox() {
   const [busy, setBusy] = useState(false); const lock = useRef(false);
   const [error, setError] = useState(""); const [notice, setNotice] = useState("");
   const [proposing, setProposing] = useState(false); const [cancelling, setCancelling] = useState(false);
+  // Kế hoạch thu hoạch (KHT) của đơn mà yêu cầu tạo ra: hiện ở chi tiết và quyết định nút nhận đơn khi yêu cầu không có kế hoạch ngày làm riêng.
+  const orderId = owner ? selected?.salesOrderId ?? null : null;
+  const orderPlans = useLoad(() => (orderId ? harvestPlansOfOrder(orderId) : Promise.resolve({ items: [], page: 1, pageSize: 20, total: 0 })), [orderId, selected?.rowVersion]);
   const open = async (id: string) => {
     if (lock.current) return; lock.current = true; setBusy(true); setError(""); setNotice("");
     try { setSelected(await getPurchaseRequest(id)); }
@@ -71,8 +75,10 @@ function Inbox() {
   };
   const waitingTrader = selected?.statusId === PURCHASE_STATUS.awaitingTraderAgreement;
   const canDecide = !!owner && !!selected && (isAwaitingAnswer(selected.statusId) || waitingTrader);
-  // Quyết định 29/11/2026: chỉ nhận đơn khi kế hoạch ngày làm thu hoạch của yêu cầu đã đủ người.
-  const canAccept = !!selected && isAwaitingAnswer(selected.statusId) && !!selected.workPlan?.staffed;
+  // Quyết định 29/11/2026: chỉ nhận đơn khi việc thu của yêu cầu đã đủ người: kế hoạch ngày làm riêng của yêu cầu (cách cũ của điện thoại), không có thì
+  // mọi bè của kế hoạch thu hoạch (KHT) phục vụ đơn, như bản web. Backend kiểm tra lại khi nhận.
+  const harvestStaffed = selected?.workPlan ? selected.workPlan.staffed : orderPlansStaffed(orderPlans.data?.items ?? []);
+  const canAccept = !!selected && isAwaitingAnswer(selected.statusId) && harvestStaffed;
   // Không đủ người hoặc muốn đổi bất cứ gì thì gửi điều chỉnh cho thương lái, cả khi đã có kế hoạch; yêu cầu mời ca kiểu cũ thì giữ điều kiện.
   const canPropose = !!owner && !!selected && selected.statusId === PURCHASE_STATUS.awaitingResponse && !selected.staffing;
   const footer = canDecide ? <div className="sheet-actions">
@@ -83,13 +89,16 @@ function Inbox() {
     {notice && <p className="card form sales-notice" role="status">{notice}</p>}{decision === null && <FormError text={error} />}
     {selected ? <>
       <PurchaseFacts row={selected} />
-      {owner && <PurchaseWorkPlan row={selected} />}
-      {canDecide && !waitingTrader && !canAccept && <div className="button-stack"><p className="form__hint">Chưa nhận đơn được: cần kế hoạch ngày làm thu hoạch đủ người. Không đủ người thì gửi điều chỉnh số lồng cho thương lái.</p></div>}
+      {owner && selected.workPlan && <PurchaseWorkPlan row={selected} />}
+      {owner && selected.salesOrderId && ((!selected.workPlan && allowsHarvestPlan(selected.statusId)) || selected.statusId === PURCHASE_STATUS.accepted) && (
+        <OrderHarvestPlans key={`plans-${selected.id}`} salesOrderId={selected.salesOrderId} salesOrderCode={selected.salesOrderCode ?? null}
+          plans={orderPlans.data} error={orderPlans.error} reload={() => void orderPlans.reload()} canCreate={!selected.workPlan && allowsHarvestPlan(selected.statusId)} />
+      )}
+      {canDecide && !waitingTrader && !canAccept && <div className="button-stack"><p className="form__hint">Chưa nhận đơn được: cần kế hoạch thu hoạch đủ người ở mọi bè. Không đủ người thì gửi điều chỉnh số lồng cho thương lái.</p></div>}
       {(canPropose || (owner && selected.canCancel)) && <div className="button-stack">
         {canPropose && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setProposing(true)}>Gửi điều chỉnh cho thương lái</Button>}
         {owner && selected.canCancel && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setCancelling(true)}>Hủy yêu cầu (khách báo hủy)</Button>}
       </div>}
-      {owner && selected.statusId === PURCHASE_STATUS.accepted && selected.salesOrderId && <OrderHarvestPlans key={`plans-${selected.id}`} salesOrderId={selected.salesOrderId} salesOrderCode={selected.salesOrderCode ?? null} />}
       <div className="button-stack"><Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void open(selected.id)}>Cập nhật yêu cầu</Button></div>
     </> : <>
       <p className="sales-filter-label">Lọc theo trạng thái</p>

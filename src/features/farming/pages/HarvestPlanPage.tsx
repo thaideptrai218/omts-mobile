@@ -9,15 +9,22 @@ import FormError from "@/components/FormError/FormError";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
-import { getHarvestPlan, skipPlanLanes, stepHarvestPlan, unskipPlanLanes } from "@/features/farming/services/harvestPlanService";
+import { PLAN_STATUS, getHarvestPlan, skipPlanLanes, stepHarvestPlan, unskipPlanLanes, vnDayTime } from "@/features/farming/services/harvestPlanService";
 import { plannedCagesHint } from "@/features/farming/utils/plannedCages";
 import { executorText, laneSummary, lineLabel, planStatusLabel, progressText } from "@/features/farming/utils/harvestPlanText";
+import { workPlansPath } from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { date, dateTime, num, todayIso } from "@/utils/format";
 
 /** Câu hỏi lại và chữ báo thành công của từng bước chuyển trạng thái. */
 const STEPS: Record<HarvestPlanStep, { button: string; title: string; message: string; done: string }> = {
+  confirm: {
+    button: "Chốt kế hoạch",
+    title: "Chốt kế hoạch thu hoạch?",
+    message: "Mọi bè đã đủ người. Chốt xong, Quản lý vùng của các vùng trong kế hoạch được báo để đi thu theo kế hoạch.",
+    done: "Đã chốt kế hoạch. Quản lý vùng đã được báo để đi thu.",
+  },
   receive: {
     button: "Nhận kế hoạch",
     title: "Nhận kế hoạch thu hoạch?",
@@ -34,18 +41,27 @@ const STEPS: Record<HarvestPlanStep, { button: string; title: string; message: s
     button: "Hoàn thành kế hoạch",
     title: "Hoàn thành kế hoạch thu hoạch?",
     message: "Mọi bè đã có lô hoặc đã bỏ luống. Các lô vẫn cân và bán như thường.",
-    done: "Kế hoạch đã hoàn thành.",
+    done: "Kế hoạch đã hoàn thành. Bấm Cân ngay để cân các lô.",
   },
 };
 
-const ACTION_OF: Record<HarvestPlanStep, "Receive" | "HandOver" | "Finish"> = { receive: "Receive", "hand-over": "HandOver", finish: "Finish" };
+const ACTION_OF: Record<HarvestPlanStep, "Confirm" | "Receive" | "HandOver" | "Finish"> = { confirm: "Confirm", receive: "Receive", "hand-over": "HandOver", finish: "Finish" };
+
+/** Nút "Cân ngay" của kế hoạch đã hoàn thành: một lô thì mở phiếu cân của lô đó, nhiều lô thì mở danh sách lô chờ cân. Null khi chưa hoàn thành hoặc không có lô. */
+function weighPath(p: HarvestPlan): string | null {
+  const lots = p.lines.flatMap((line) => (line.lot ? [line.lot] : []));
+  if (p.statusId !== PLAN_STATUS.completed || lots.length === 0) return null;
+  return lots.length === 1 ? `/manage/weighings/${lots[0].id}` : "/manage/weighings";
+}
 
 /**
  * Một kế hoạch thu hoạch: tiến độ, các đơn được phục vụ và từng bè. Bè chờ thu có nút "Ghi nhận thu hoạch"; bè đã thu hiện lô và nút
- * "Cân lô này" sang phiếu cân của lô. Nút chuyển trạng thái (nhận, bàn giao, hoàn thành) chỉ hiện khi backend cho phép.
+ * "Cân lô này" sang phiếu cân của lô. Mỗi bè có kế hoạch ngày làm riêng để mời người; mọi bè đủ người thì Chủ HTX bấm "Chốt kế hoạch" (chỉ hiện khi
+ * backend cho phép). Kế hoạch tự hoàn thành khi mọi bè xong, lúc đó có nút "Cân ngay" ở cuối trang.
  */
 export default function HarvestPlanPage() {
   const { id = "" } = useParams();
+  const navigate = useNavigate();
   const plan = useLoad(() => getHarvestPlan(id), [id]);
   const { busy, run } = useAction();
   const [asking, setAsking] = useState<HarvestPlanStep | null>(null);
@@ -59,18 +75,24 @@ export default function HarvestPlanPage() {
   };
 
   const steps = (p: HarvestPlan) => (Object.keys(STEPS) as HarvestPlanStep[]).filter((s) => p.allowedActions.includes(ACTION_OF[s]));
+  const weigh = plan.data ? weighPath(plan.data) : null;
 
   return (
     <ManagePage
       title={plan.data ? `Kế hoạch ${plan.data.code}` : "Kế hoạch thu hoạch"}
       footer={
-        plan.data && steps(plan.data).length > 0 ? (
+        plan.data && (steps(plan.data).length > 0 || weigh) ? (
           <div className="sheet-actions">
             {steps(plan.data).map((s) => (
               <Button key={s} fullWidth size="large" disabled={busy} onClick={() => setAsking(s)}>
                 {STEPS[s].button}
               </Button>
             ))}
+            {weigh && (
+              <Button fullWidth size="large" disabled={busy} onClick={() => navigate(weigh)}>
+                Cân ngay
+              </Button>
+            )}
           </div>
         ) : undefined
       }
@@ -89,9 +111,13 @@ export default function HarvestPlanPage() {
                   ["Vùng nuôi", p.zones.map((z) => `${z.code} · ${z.name}`).join(", ")],
                   ["Đơn hàng", p.orders.map((o) => (o.customer ? `${o.code} · ${o.customer.name}` : o.code)).join(", ") || null],
                   ["Tiến độ", progressText(p.progress)],
+                  ["Nhân công", p.staffing ? staffingText(p.staffing.confirmed + p.staffing.external, p.staffing.requiredPeople, p.staffing.ready, p.staffing.missing) : null],
                   ["Ghi chú", p.note],
                 ]}
               />
+              {p.statusId === PLAN_STATUS.draft && !p.allowedActions.includes("Confirm") && (
+                <p className="form__hint">Phiếu tạm: mời đủ người cho từng bè (nút ở mỗi bè bên dưới) rồi bấm "Chốt kế hoạch". Chốt xong mới đi thu được.</p>
+              )}
               {waitingReceive && <p className="form__hint">Bấm "Nhận kế hoạch" ở cuối trang rồi mới ghi nhận thu được từng bè.</p>}
               <Section title="Các bè cần thu">
                 <div className="form">
@@ -118,7 +144,12 @@ export default function HarvestPlanPage() {
   );
 }
 
-/** Một bè của kế hoạch: luống, sản phẩm, số lồng dự kiến, lô đã thu và các nút của bè. */
+/** "3/5 người · thiếu 2" hoặc "5/5 người · đủ người". */
+function staffingText(present: number, required: number | null, ready: boolean, missing: number): string {
+  return `${present}/${required ?? "?"} người · ${ready ? "đủ người" : `thiếu ${missing}`}`;
+}
+
+/** Một bè của kế hoạch: luống, sản phẩm, số lồng dự kiến, người thu (kế hoạch ngày làm của bè), lô đã thu và các nút của bè. */
 function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; line: HarvestPlanLine; busy: boolean; onSkip: () => void; onUnskip: () => void }) {
   const navigate = useNavigate();
   const label = lineLabel(line);
@@ -143,6 +174,17 @@ function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; l
         ].filter(Boolean).join(" · ")}
       </p>
       {line.note && <p className="form__hint">Ghi chú: {line.note}</p>}
+      {line.workPlan && (
+        <>
+          <p className="form__hint">
+            Người thu: kế hoạch ngày làm {line.workPlan.code}, {staffingText(line.workPlan.present, line.workPlan.requiredPeople, line.workPlan.full, line.workPlan.missing)}
+            {line.workPlan.responsible ? ` · phụ trách ${line.workPlan.responsible.name}` : ""}.
+          </p>
+          <Button fullWidth size="large" variant="secondary" onClick={() => navigate(workPlansPath(vnDayTime(plan.plannedAt).day, line.workPlan!.id))}>
+            {line.workPlan.full ? "Xem người thu" : "Mời người thu bè này"}
+          </Button>
+        </>
+      )}
       {skipped.length > 0 && skipped[0].skipReason && <p className="form__hint">Lý do không thu: {skipped[0].skipReason}</p>}
       {early && <p className="form__hint">Hàu của bè dự kiến đủ ngày thu từ {date(early)}. Thu sớm hơn vẫn được, hãy kiểm tra hàu trước.</p>}
       {line.lot && (
@@ -155,7 +197,7 @@ function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; l
           </Button>
         </>
       )}
-      {canHarvest && hasPlanned && (
+      {canHarvest && (hasPlanned || line.lanes.length === 0) && (
         <Button fullWidth size="large" disabled={busy} onClick={() => navigate(`/manage/harvest-plans/${plan.id}/lines/${line.id}`)}>
           Ghi nhận thu hoạch
         </Button>

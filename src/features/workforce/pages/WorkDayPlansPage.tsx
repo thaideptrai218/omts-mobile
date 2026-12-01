@@ -26,7 +26,7 @@ const byOrder = (a: WorkDayPlan, b: WorkDayPlan) =>
 /**
  * "Hôm nay": kế hoạch ngày làm của các vùng người dùng được xem, theo ngày (mặc định hôm nay). Bấm một kế hoạch để xem người
  * tham gia, chấm công và ghi nhận. Chủ HTX và Quản lý vùng tạo kế hoạch Ươm giống và Thả giống; Chủ HTX còn tạo kế hoạch Thu hoạch
- * cho một yêu cầu mua (`?create=Harvest&request=<id>` mở thẳng form với yêu cầu đó chọn sẵn). Kế hoạch Thu hoạch của KHT chỉ xem ở đây. Ngày và kế hoạch đang xem nằm trên đường dẫn (`?date=&plan=<id>`): thông báo mở thẳng kế hoạch, và màn
+ * cho một yêu cầu mua (`?create=Harvest&request=<id>` mở thẳng form chỉ cho yêu cầu đó, không chọn yêu cầu khác hay thêm đơn mới). Kế hoạch Thu hoạch của KHT chỉ xem ở đây. Ngày và kế hoạch đang xem nằm trên đường dẫn (`?date=&plan=<id>`): thông báo mở thẳng kế hoạch, và màn
  * Thả giống mở từ kế hoạch quay lại đúng chi tiết kế hoạch. Đổi ngày hay kế hoạch thay mục lịch sử hiện tại, không thêm mục mới.
  */
 function Today() {

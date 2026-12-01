@@ -1,4 +1,4 @@
-import type { AcceptPurchaseRequest, CounterPurchaseRequest, CustomerPurchaseDraft, MyPurchases, ProposePurchaseRequest, PurchaseEstimateDraft, PurchaseDraft, PurchaseFilter, PurchaseRequest, PurchaseRequestRecorded, PurchaseRequestSaved, TraderPurchaseRequest } from "@/features/sales/models/PurchaseRequest";
+import type { AcceptPurchaseRequest, CounterPurchaseRequest, CustomerPurchaseDraft, MyPurchases, ProposePurchaseRequest, PurchaseEstimateDraft, PurchaseDraft, PurchaseFilter, PurchaseRequest, PurchaseRequestEstimate, PurchaseRequestRecorded, PurchaseRequestSaved, TraderPurchaseRequest } from "@/features/sales/models/PurchaseRequest";
 import type { SalesProduct, SaveSalesProduct } from "@/features/sales/models/SalesProduct";
 import type { Paged } from "@/models/Pagination";
 import { newOperationId } from "@/utils/operationId";
@@ -85,10 +85,19 @@ export function validatePurchaseDraft(draft: PurchaseDraft, products: SalesProdu
  */
 export function estimateOf(cages: string, kgPerCage: number | null | undefined, pricePerKg: string): PurchaseEstimateDraft | null {
   const count = wholeCages(cages);
-  if (count === null || !kgPerCage) return null;
-  const kg = Math.round(count * kgPerCage * 1000) / 1000;
-  const price = wholePrice(pricePerKg);
-  return { kg, amount: price === null ? null : Math.round(kg * price) };
+  return count === null || !kgPerCage ? null : estimateFor(count, kgPerCage, wholePrice(pricePerKg));
+}
+/** Cùng cách tính với `estimate` của server: kg làm tròn 3 chữ số thập phân, thành tiền làm tròn tới đồng. */
+function estimateFor(cages: number, kgPerCage: number, pricePerKg: number | null): PurchaseRequestEstimate {
+  const kg = Math.round(cages * kgPerCage * 1000) / 1000;
+  return { kgPerCage, kg, amount: pricePerKg === null ? null : Math.round(kg * pricePerKg) };
+}
+/**
+ * Số kg và thành tiền nếu thương lái đồng ý đề xuất của HTX: số lồng đề xuất nhân số kg một lồng server đã trả trong `estimate`, theo giá đề xuất.
+ * Null khi không có đề xuất đang chờ trả lời (đề xuất đã đồng ý thì đã thành điều kiện hiện tại, `estimate` đã tính theo nó) hoặc server không có `estimate`.
+ */
+export function proposalEstimate(row: PurchaseRequest | TraderPurchaseRequest): PurchaseRequestEstimate | null {
+  return row.proposal && !row.proposal.agreedAt && row.estimate ? estimateFor(row.proposal.cages, row.estimate.kgPerCage, row.proposal.pricePerKg) : null;
 }
 /**
  * Ngày cuối cùng được lập kế hoạch thu hoạch cho yêu cầu: ngày giao đã chốt, không thì ngày đang áp dụng; khi đang chờ thương lái trả lời đề xuất
