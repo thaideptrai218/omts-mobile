@@ -1,5 +1,6 @@
 import type {
   AcceptQualityClaim,
+  InvoiceClaimBlock,
   QualityClaimDraft,
   QualityClaimSaved,
   QualityClaimsPage,
@@ -9,6 +10,7 @@ import type {
 } from "@/features/claims/models/QualityClaim";
 
 import { api } from "@/services/httpClient";
+import { claimBlocks } from "@/features/claims/utils/claimText";
 import { appendPhoto, shrinkImage } from "@/utils/imageFile";
 
 /** Giới hạn của backend: mô tả (QualityClaim.MaxDescriptionLength), lời nhắn phản hồi, số ảnh và cỡ mỗi ảnh (CLAIM-01 bước 4). */
@@ -20,6 +22,24 @@ const PAGE_SIZE = 20;
 
 /** Khiếu nại của tôi, mới nhất trước. */
 export const myClaims = (page: number) => api<QualityClaimsPage>(`/api/me/quality-claims?page=${page}&pageSize=${PAGE_SIZE}`);
+
+/**
+ * Hóa đơn của tôi không gửi khiếu nại được nữa (đã trả hàng theo khiếu nại, hoặc đang có khiếu nại chưa xong), theo id hóa đơn.
+ * Đọc hết các khiếu nại của mình, mỗi lần 100 (tối đa 10 lần), vì API hóa đơn của thương lái không cho biết hai điều này.
+ */
+export async function myClaimBlocks(): Promise<Map<string, InvoiceClaimBlock>> {
+  const claims: QualityClaimsPage["items"] = [];
+  let page = 1;
+  let total = 0;
+  do {
+    const found = await api<QualityClaimsPage>(`/api/me/quality-claims?page=${page}&pageSize=100`);
+    claims.push(...found.items);
+    total = found.total;
+    if (found.items.length === 0) break;
+    page += 1;
+  } while (claims.length < total && page <= 10);
+  return claimBlocks(claims);
+}
 
 /** Một khiếu nại của tôi, kèm ảnh và phản hồi của HTX. */
 export const myClaim = (id: string) => api<TraderQualityClaimView>(`/api/me/quality-claims/${id}`);

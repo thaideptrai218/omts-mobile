@@ -155,3 +155,13 @@ export type RejectQualityClaim = {
   note: string;
   rowVersion: string;
 };
+
+/**
+ * Vì sao một hóa đơn của thương lái không gửi khiếu nại được nữa, suy từ các khiếu nại đã gửi (CLAIM-01, BR-CLAIM-01):
+ * `returned` là đã trả hàng theo khiếu nại (đã xử lý bằng phương án trả lại toàn bộ hàng), `waiting` là khiếu nại đang chờ HTX
+ * phản hồi hoặc chờ mình trả lời đề xuất. `claimId` là khiếu nại đó, để mở xem.
+ */
+export type InvoiceClaimBlock = {
+  reason: "returned" | "waiting";
+  claimId: string;
+};

@@ -1,8 +1,13 @@
-import type { QualityClaimOffer, QualityClaimSending, QualityClaimStatusFilter } from "@/features/claims/models/QualityClaim";
+import type {
+  InvoiceClaimBlock, QualityClaimOffer, QualityClaimRow, QualityClaimSending, QualityClaimStatusFilter,
+} from "@/features/claims/models/QualityClaim";
 import type { Label } from "@/models/UI";
 
-/** Mã trạng thái của khiếu nại trong danh mục Status (STD-QUALITY-CLAIM). Phản hồi rồi thì không đổi được (BR-CLAIM-02). */
-export const CLAIM_STATUS = { awaiting: 3701, rejected: 3702, accepted: 3703 } as const;
+/**
+ * Mã trạng thái của khiếu nại trong danh mục Status (STD-QUALITY-CLAIM). Phản hồi rồi thì không đổi được (BR-CLAIM-02).
+ * `offerMade`: HTX đã đề xuất, chờ thương lái trả lời; `resolved`: phiếu trả hàng hoặc giảm giá theo đề xuất đã lập.
+ */
+export const CLAIM_STATUS = { awaiting: 3701, rejected: 3702, accepted: 3703, offerMade: 3704, resolved: 3706 } as const;
 
 /** Hóa đơn bán đã hủy (STD-SALES-INVOICE). */
 export const INVOICE_CANCELLED = 3502;
@@ -55,3 +60,24 @@ export function sendingStatus(s: QualityClaimSending): Label {
     default: return { text: "Chưa rõ", tone: "neutral" };
   }
 }
+
+/**
+ * Hóa đơn không gửi khiếu nại được nữa, theo các khiếu nại của mình, cùng luật server dùng khi chặn (MSG-GEN-09):
+ * khiếu nại đã xử lý bằng trả lại toàn bộ hàng là hóa đơn đã trả hàng; khiếu nại chờ HTX phản hồi hoặc chờ mình trả lời đề xuất
+ * thì chưa gửi khiếu nại mới được. Phiếu trả hàng HTX lập không qua khiếu nại thì app không biết, server vẫn chặn lúc gửi.
+ */
+export function claimBlocks(claims: QualityClaimRow[]): Map<string, InvoiceClaimBlock> {
+  const blocks = new Map<string, InvoiceClaimBlock>();
+  claims.forEach((c) => {
+    if (c.statusId === CLAIM_STATUS.resolved && c.offer === "ReturnAllGoods") blocks.set(c.invoice.id, { reason: "returned", claimId: c.id });
+    else if ((c.statusId === CLAIM_STATUS.awaiting || c.statusId === CLAIM_STATUS.offerMade) && blocks.get(c.invoice.id)?.reason !== "returned")
+      blocks.set(c.invoice.id, { reason: "waiting", claimId: c.id });
+  });
+  return blocks;
+}
+
+/** Câu giải thích khi hóa đơn không gửi khiếu nại được. */
+export const CLAIM_BLOCK_TEXT: Record<InvoiceClaimBlock["reason"], string> = {
+  returned: "Hóa đơn này đã trả hàng nên không gửi khiếu nại được nữa.",
+  waiting: "Hóa đơn này đang có một khiếu nại chưa xong. Mở khiếu nại đó để xem; trả lời xong mới gửi khiếu nại mới được.",
+};

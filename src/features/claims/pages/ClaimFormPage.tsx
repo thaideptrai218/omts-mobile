@@ -1,5 +1,7 @@
-import type { QualityClaimDraft } from "@/features/claims/models/QualityClaim";
-import { useCallback, useEffect, useState } from "react";
+import type { InvoiceClaimBlock, QualityClaimDraft } from "@/features/claims/models/QualityClaim";
+import type { MyInvoiceRow } from "@/features/sales/models/SalesInvoice";
+import type { Paged } from "@/models/Pagination";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Input, useLocation, useNavigate, useSnackbar } from "zmp-ui";
 
 import { Badge } from "@/components/Badge/Badge";
@@ -15,13 +17,15 @@ import { choosePhoto } from "@/services/zaloService";
 import { errorText } from "@/utils/errorText";
 import { date, money, num } from "@/utils/format";
 import { ClaimsGate } from "@/features/claims/components/ClaimsGate/ClaimsGate";
-import { CLAIM_LIMITS, claimDraftError, preparePhoto, submitClaim } from "@/features/claims/services/claimService";
+import { CLAIM_LIMITS, claimDraftError, myClaimBlocks, preparePhoto, submitClaim } from "@/features/claims/services/claimService";
+import { CLAIM_BLOCK_TEXT } from "@/features/claims/utils/claimText";
 import { myInvoice, myInvoices } from "@/features/sales/services/invoiceService";
 import "@/features/claims/styles/claims.scss";
 
 /**
  * CLAIM-01: thương lái gửi khiếu nại chất lượng về một hóa đơn của mình (`/account/claims/new?invoice=<id>`), mô tả và 1 đến 10
  * ảnh (BR-CLAIM-01). Không có `invoice` thì chọn hóa đơn trước. Chủ HTX nhận thông báo MSG-CLAIM-01.
+ * Hóa đơn đã hủy, đã trả hàng hoặc đang có khiếu nại chưa xong thì không mở form (server cũng chặn, MSG-GEN-09).
  */
 export default function ClaimFormPage() {
   return (
@@ -39,24 +43,50 @@ function ClaimForm() {
   return <ClaimEditor key={invoiceId} invoiceId={invoiceId} onBack={fromQuery ? undefined : () => setInvoiceId(null)} />;
 }
 
-/** Chọn hóa đơn cần khiếu nại; hóa đơn đã hủy không chọn được. */
+/** Trang danh sách hóa đơn để chọn, cùng các hóa đơn đã ẩn tới trang này. */
+type PickerCursor = { blocks: Map<string, InvoiceClaimBlock>; nextPage: number; hidden: number };
+
+/**
+ * Chọn hóa đơn cần khiếu nại. Hóa đơn đã hủy hoặc đã trả hàng không hiện; hóa đơn đang có khiếu nại chưa xong thì hiện nhãn, bấm vào
+ * mở khiếu nại đó. Trang server có hóa đơn bị ẩn thì tổng số trừ đi số đã ẩn, nên "Tải thêm" vẫn đúng; trang ẩn hết thì đọc tiếp trang sau.
+ */
 function InvoicePicker({ onPick }: { onPick: (id: string) => void }) {
-  const fetchPage = useCallback((page: number) => myInvoices(page).then((r) => r.page), []);
+  const navigate = useNavigate();
+  const [blocks, setBlocks] = useState<Map<string, InvoiceClaimBlock>>(new Map());
+  const cursor = useRef<PickerCursor>({ blocks: new Map(), nextPage: 1, hidden: 0 });
+
+  const fetchPage = useCallback(async (page: number): Promise<Paged<MyInvoiceRow>> => {
+    // Trang 1 (mở màn hoặc tải lại) đọc lại khiếu nại, lỗi thì bỏ qua vì server vẫn chặn lúc gửi; mỗi lần tải dùng con trỏ của chính nó.
+    const at = page === 1 ? (cursor.current = { blocks: await myClaimBlocks().catch(() => new Map<string, InvoiceClaimBlock>()), nextPage: 1, hidden: 0 }) : cursor.current;
+    if (page === 1) setBlocks(at.blocks);
+    let found: Paged<MyInvoiceRow>;
+    let shown: MyInvoiceRow[];
+    do {
+      found = (await myInvoices(at.nextPage)).page;
+      at.nextPage += 1;
+      shown = found.items.filter((r) => r.isPaid !== null && at.blocks.get(r.id)?.reason !== "returned");
+      at.hidden += found.items.length - shown.length;
+    } while (shown.length === 0 && found.items.length > 0 && (at.nextPage - 1) * found.pageSize < found.total);
+    return { ...found, items: shown, total: Math.max(0, found.total - at.hidden) };
+  }, []);
   const list = usePaged(fetchPage);
 
   return (
     <ManagePage title="Gửi khiếu nại">
-      <p className="form__intro claim-intro">Chọn hóa đơn có hàng bị lỗi. Mỗi lần gửi khiếu nại cho một hóa đơn.</p>
-      <PagedList list={list} unit="hóa đơn" emptyIcon="zi-file" emptyTitle="Chưa có hóa đơn" emptyText="Khiếu nại gửi theo hóa đơn HTX đã lập cho bạn.">
+      <p className="form__intro claim-intro">
+        Chọn hóa đơn có hàng bị lỗi. Mỗi lần gửi khiếu nại cho một hóa đơn. Hóa đơn đã hủy hoặc đã trả hàng không hiện ở đây.
+      </p>
+      <PagedList list={list} unit="hóa đơn" emptyIcon="zi-file" emptyTitle="Không có hóa đơn để khiếu nại"
+        emptyText="Khiếu nại gửi theo hóa đơn HTX đã lập cho bạn, trừ hóa đơn đã hủy hoặc đã trả hàng.">
         {(row) => {
-          const cancelled = row.isPaid === null;
+          const waiting = blocks.get(row.id);
           return (
             <Row
               key={row.id}
               title={`${row.code} · ${money(row.total)}`}
               meta={`${date(row.invoiceDate)} · ${num(row.totalKg, "kg")}`}
-              badge={cancelled ? <Badge text="Đã hủy, không khiếu nại được" tone="neutral" /> : undefined}
-              onClick={cancelled ? undefined : () => onPick(row.id)}
+              badge={waiting ? <Badge text="Đang khiếu nại" tone="warning" /> : undefined}
+              onClick={() => (waiting ? navigate(`/account/claims/${waiting.claimId}`) : onPick(row.id))}
             />
           );
         }}
@@ -69,6 +99,8 @@ function ClaimEditor({ invoiceId, onBack }: { invoiceId: string; onBack?: () => 
   const navigate = useNavigate();
   const { openSnackbar } = useSnackbar();
   const invoice = useLoad(() => myInvoice(invoiceId), [invoiceId]);
+  // Không đọc được khiếu nại thì vẫn cho gửi: server là chốt chặn cuối (MSG-GEN-09).
+  const blocks = useLoad(() => myClaimBlocks().catch(() => new Map<string, InvoiceClaimBlock>()), []);
   const [draft, setDraft] = useState<QualityClaimDraft>({ description: "", photos: [] });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -109,13 +141,18 @@ function ClaimEditor({ invoiceId, onBack }: { invoiceId: string; onBack?: () => 
 
   const loaded = invoice.data;
   const cancelled = loaded?.isPaid === null;
+  const blocked = blocks.data?.get(invoiceId) ?? null;
 
   return (
     <ManagePage
       title="Gửi khiếu nại"
       onBack={onBack}
       footer={
-        loaded && !cancelled ? (
+        blocked ? (
+          <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/account/claims/${blocked.claimId}`)}>
+            Xem khiếu nại của hóa đơn này
+          </Button>
+        ) : loaded && blocks.data && !cancelled ? (
           <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void send()}>
             Gửi khiếu nại
           </Button>
@@ -133,8 +170,8 @@ function ClaimEditor({ invoiceId, onBack }: { invoiceId: string; onBack?: () => 
                 ["Tổng tiền", money(inv.total)],
               ]}
             />
-            {cancelled ? (
-              <p className="card form__intro">Hóa đơn này đã hủy nên không gửi khiếu nại được.</p>
+            {cancelled || blocked ? (
+              <p className="card form__intro">{blocked ? CLAIM_BLOCK_TEXT[blocked.reason] : "Hóa đơn này đã hủy nên không gửi khiếu nại được."}</p>
             ) : (
               <div className="card form">
                 <Input.TextArea

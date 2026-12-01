@@ -1,3 +1,4 @@
+import type { InvoiceClaimBlock } from "@/features/claims/models/QualityClaim";
 import type { MyInvoice } from "@/features/sales/models/SalesInvoice";
 import { useEffect, useState } from "react";
 import { Button, useLocation, useNavigate } from "zmp-ui";
@@ -12,6 +13,8 @@ import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
+import { myClaimBlocks } from "@/features/claims/services/claimService";
+import { CLAIM_BLOCK_TEXT } from "@/features/claims/utils/claimText";
 import { PurchasePager } from "@/features/sales/components/PurchaseRequest/PurchaseRequest";
 import { myInvoice, myInvoices } from "@/features/sales/services/invoiceService";
 import { useLoad } from "@/hooks/useLoad";
@@ -33,6 +36,8 @@ export default function MyInvoicesPage() {
   const [page, setPage] = useState(1);
   const list = useLoad(() => myInvoices(page), [page]);
   const [opened, setOpened] = useState<MyInvoice | null>(null);
+  // Khiếu nại chặn hóa đơn đang mở (đã trả hàng theo khiếu nại, hoặc khiếu nại chưa xong); null là gửi được.
+  const [claimBlock, setClaimBlock] = useState<InvoiceClaimBlock | null>(null);
   // Hóa đơn đang mở: hàng đó hiện "Đang mở…", các hàng vẫn là nút bấm nhưng bấm thêm thì bỏ qua cho tới khi mở xong.
   const [openingId, setOpeningId] = useState<string | null>(null);
   const busy = openingId !== null;
@@ -42,7 +47,10 @@ export default function MyInvoicesPage() {
     setOpeningId(id);
     setError("");
     try {
-      setOpened(await myInvoice(id));
+      // Không đọc được khiếu nại thì vẫn hiện nút gửi: server là chốt chặn cuối (MSG-GEN-09).
+      const [invoice, blocks] = await Promise.all([myInvoice(id), myClaimBlocks().catch(() => new Map<string, InvoiceClaimBlock>())]);
+      setClaimBlock(blocks.get(id) ?? null);
+      setOpened(invoice);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -90,14 +98,20 @@ export default function MyInvoicesPage() {
             ))}
           </div>
         </Section>
-        {/* CLAIM-01: hóa đơn đã hủy không khiếu nại được; trường hợp đã trả hàng hay đang có khiếu nại chờ thì server báo. */}
+        {/* CLAIM-01: hóa đơn đã hủy không khiếu nại được; đã trả hàng theo khiếu nại hoặc đang có khiếu nại chưa xong thì mở khiếu nại đó. */}
         {opened.isPaid !== null && (
           <Section title="Hàng có vấn đề?">
-            <p className="form__hint">Gửi khiếu nại kèm ảnh, HTX sẽ kiểm tra và trả lời bạn.</p>
+            <p className="form__hint">{claimBlock ? CLAIM_BLOCK_TEXT[claimBlock.reason] : "Gửi khiếu nại kèm ảnh, HTX sẽ kiểm tra và trả lời bạn."}</p>
             <Actions>
-              <Button variant="secondary" size="large" onClick={() => navigate(`/account/claims/new?invoice=${encodeURIComponent(opened.id)}`)}>
-                Gửi khiếu nại về hóa đơn này
-              </Button>
+              {claimBlock ? (
+                <Button variant="secondary" size="large" onClick={() => navigate(`/account/claims/${claimBlock.claimId}`)}>
+                  Xem khiếu nại của hóa đơn này
+                </Button>
+              ) : (
+                <Button variant="secondary" size="large" onClick={() => navigate(`/account/claims/new?invoice=${encodeURIComponent(opened.id)}`)}>
+                  Gửi khiếu nại về hóa đơn này
+                </Button>
+              )}
             </Actions>
           </Section>
         )}
