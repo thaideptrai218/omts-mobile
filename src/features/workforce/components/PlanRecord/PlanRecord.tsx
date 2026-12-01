@@ -3,7 +3,9 @@ import { Button, useNavigate, useSnackbar } from "zmp-ui";
 import { Facts } from "@/components/Facts/Facts";
 import { Section } from "@/components/Section/Section";
 import { CYCLE_STATUS, raftCycles } from "@/features/farming/services/cultivationService";
+import { RECORD_LOCK_TEXT, recordNeedsLock } from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
+import { todayIso } from "@/utils/format";
 import "@/features/workforce/styles/workforce.scss";
 
 /**
@@ -15,7 +17,9 @@ export function PlanRecord({ plan }: { plan: WorkDayPlan }) {
   const navigate = useNavigate();
   const { openSnackbar } = useSnackbar();
   const { busy, run } = useAction();
-  const running = plan.status === "Ready" || plan.status === "InProgress";
+  // Kế hoạch chưa chốt lịch (máy chủ có chốt lịch): chưa ghi được, phải chốt trước. Đã chốt thì ghi được như đã đủ người.
+  const needsLock = recordNeedsLock(plan, todayIso());
+  const running = plan.status === "Ready" || plan.status === "Locked" || plan.status === "InProgress";
   const { record } = plan;
 
   const recordSeeding = async () => {
@@ -38,7 +42,12 @@ export function PlanRecord({ plan }: { plan: WorkDayPlan }) {
         <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/cycles/${record.cycleId}/seeding`)}>Xem màn Thả giống</Button>
       </div>}
     </>
-      : plan.kind === "Seeding" ? (running
+      : plan.kind === "Seeding" ? (needsLock
+        ? <div className="button-stack">
+          <p className="form__hint">Kế hoạch chưa chốt lịch. Bấm “Chốt lịch” ở cuối trang trước, rồi ghi nhận thả giống.</p>
+          <Button fullWidth size="large" disabled>{RECORD_LOCK_TEXT}</Button>
+        </div>
+        : running
         ? <div className="button-stack">
           <p className="form__hint">Đội làm việc lấy từ kế hoạch này. Bạn chỉ nhập ngày, lô giống, các luống, lượng giống và ảnh.</p>
           <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void recordSeeding()}>Ghi nhận thả giống</Button>

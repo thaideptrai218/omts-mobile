@@ -1,6 +1,7 @@
 import type { HarvestPlan, HarvestPlanLine, PlanHarvestDraft, PlanHarvestSaved } from "@/features/farming/models/HarvestPlan";
+import type { PlanLockRequest } from "@/features/workforce/utils/workPlanText";
 import { useEffect, useState } from "react";
-import { Button, useNavigate, useParams } from "zmp-ui";
+import { Button, useNavigate, useParams, useSnackbar } from "zmp-ui";
 
 import { Empty } from "@/components/Empty/Empty";
 import { Facts } from "@/components/Facts/Facts";
@@ -14,6 +15,9 @@ import {
   crewSuggestions, getHarvestPlan, HARVEST_LIMITS, PLAN_STATUS, planHarvestError, raftHarvestLanes, recordPlanHarvest,
 } from "@/features/farming/services/harvestPlanService";
 import { plannedCagesHint } from "@/features/farming/utils/plannedCages";
+import { LockPlanSheet } from "@/features/workforce/components/LockPlanSheet/LockPlanSheet";
+import { getWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
+import { planLockRequestOf, RECORD_LOCK_TEXT, recordNeedsLock } from "@/features/workforce/utils/workPlanText";
 import { useLoad } from "@/hooks/useLoad";
 import { choosePhoto } from "@/services/zaloService";
 import { errorText } from "@/utils/errorText";
@@ -73,6 +77,12 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
   const workPlan = line.workPlan ?? null;
   const crew = useLoad(() => (workPlan ? Promise.resolve(null) : crewSuggestions(line.raftId, todayIso())), [line.raftId, workPlan]);
   const planned = line.lanes.filter((l) => l.state === "Planned").map((l) => l.laneNumber);
+  // Kế hoạch ngày làm đầy đủ (có `allowed`, ngày làm) để biết đã chốt lịch chưa. Không tải được thì không khóa nút: máy chủ vẫn từ chối nếu chưa chốt.
+  const workDayPlan = useLoad(() => (workPlan ? getWorkDayPlan(workPlan.id).catch(() => null) : Promise.resolve(null)), [workPlan?.id]);
+  const needsLock = !!workDayPlan.data && recordNeedsLock(workDayPlan.data, todayIso());
+  // Máy chủ từ chối PLAN_NOT_LOCKED, hoặc người dùng chọn chốt ngay; phiếu đang nhập được giữ nguyên.
+  const [lockAsk, setLockAsk] = useState<PlanLockRequest | null>(null);
+  const { openSnackbar } = useSnackbar();
 
   // Người được phân công làm ở bè hôm nay được chọn sẵn; bỏ chọn ai không đi thu.
   useEffect(() => {
@@ -103,10 +113,18 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
     try {
       onSaved(await recordPlanHarvest(line, draft));
     } catch (err) {
-      setError(errorText(err));
+      const request = planLockRequestOf(err);
+      if (request) setLockAsk(request);
+      else setError(errorText(err));
     } finally {
       setBusy(false);
     }
+  };
+
+  const locked = async (planCode: string) => {
+    setLockAsk(null);
+    openSnackbar({ text: `Đã chốt lịch ${planCode}. Bấm lưu để ghi lô thu hoạch.`, type: "success", duration: 5000 });
+    await workDayPlan.reload();
   };
 
   const early = line.expectedHarvestDate && line.expectedHarvestDate > todayIso() ? line.expectedHarvestDate : null;
@@ -194,10 +212,20 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
           </p>
         )}
         <FormError text={error} />
-        <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void save()}>
-          Lưu lô thu hoạch
+        {needsLock && workDayPlan.data && (
+          <p className="form__hint" role="alert">Kế hoạch ngày làm {workDayPlan.data.code} chưa chốt lịch. Hãy chốt lịch trước rồi lưu lô thu hoạch.</p>
+        )}
+        <Button fullWidth size="large" loading={busy} disabled={busy || needsLock} onClick={() => void save()}>
+          {needsLock ? RECORD_LOCK_TEXT : "Lưu lô thu hoạch"}
         </Button>
+        {needsLock && workDayPlan.data?.allowed.canLock && (
+          <Button fullWidth size="large" variant="secondary" disabled={busy}
+            onClick={() => setLockAsk({ planId: workDayPlan.data!.id, planCode: workDayPlan.data!.code, sentence: `Kế hoạch ${workDayPlan.data!.code} chưa chốt lịch. Hãy chốt lịch trước rồi lưu lô thu hoạch.` })}>
+            Chốt lịch ngay
+          </Button>
+        )}
       </div>
+      <LockPlanSheet request={lockAsk} onClose={() => setLockAsk(null)} onLocked={(code) => void locked(code)} />
     </>
   );
 }

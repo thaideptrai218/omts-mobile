@@ -82,3 +82,32 @@ export function minutesUntilStart(plan: Pick<WorkDayPlan, "startsAt">, now: numb
   const left = Math.floor((new Date(plan.startsAt).getTime() - now) / 60000);
   return left > 0 ? left : null;
 }
+
+/** Chữ trên nút ghi nhận khi kế hoạch chưa chốt lịch. */
+export const RECORD_LOCK_TEXT = "Chốt lịch trước";
+
+/**
+ * Ghi nhận từ kế hoạch (thả giống, thu hoạch, ươm giống) bị máy chủ từ chối khi kế hoạch còn Chưa đủ người hoặc Đủ người và ngày làm là hôm nay
+ * hoặc sau đó (PLAN_NOT_LOCKED). Chỉ áp dụng khi máy chủ có chốt lịch (có `canLock` hoặc `canUnlock`): backend cũ không gửi, ghi nhận như trước.
+ * `today` là ngày yyyy-MM-dd theo giờ Việt Nam; `workDate` có thể kèm giờ.
+ */
+export function recordNeedsLock(plan: Pick<WorkDayPlan, "status" | "workDate" | "allowed">, today: string): boolean {
+  if (plan.status !== "Staffing" && plan.status !== "Ready") return false;
+  if (plan.allowed.canLock === undefined && plan.allowed.canUnlock === undefined) return false;
+  return plan.workDate.slice(0, 10) >= today;
+}
+
+/** Kế hoạch cần chốt lịch mà máy chủ nêu trong lỗi PLAN_NOT_LOCKED, kèm câu tiếng Việt của máy chủ. */
+export type PlanLockRequest = { planId: string; planCode: string; sentence: string };
+
+const PLAN_NOT_LOCKED_SENTENCE = "Kế hoạch chưa chốt lịch nên chưa ghi nhận được. Hãy chốt lịch trước.";
+const VIETNAMESE_SENTENCE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
+/** Đọc lỗi 409 PLAN_NOT_LOCKED của lúc ghi nhận; null với mọi lỗi khác hoặc khi lỗi không nêu kế hoạch. */
+export function planLockRequestOf(error: unknown): PlanLockRequest | null {
+  if (!isApiError(error) || error.status !== 409 || error.details.reasonCode !== "PLAN_NOT_LOCKED") return null;
+  const { planId, planCode, detail } = error.details;
+  if (typeof planId !== "string" || !planId) return null;
+  const sentence = typeof detail === "string" && VIETNAMESE_SENTENCE.test(detail) ? detail : PLAN_NOT_LOCKED_SENTENCE;
+  return { planId, planCode: typeof planCode === "string" ? planCode : "", sentence };
+}
