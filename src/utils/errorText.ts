@@ -288,7 +288,7 @@ const PLAN_REASON: Record<string, string> = {
 export const VIETNAMESE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
 /** Lý do mà máy chủ viết sẵn câu tiếng Việt xưng "Bạn" kèm mã kế hoạch, giờ: hiện nguyên văn khi có. */
-const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN"]);
+const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN", "PLAN_NOT_LOCKED"]);
 
 /**
  * Chữ tiếng Việt cho từng mã lỗi backend (`UserMessages.cs`). Mã có tham số mà server chỉ đưa vào `detail`

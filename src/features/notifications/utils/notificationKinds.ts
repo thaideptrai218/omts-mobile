@@ -163,6 +163,8 @@ export const KINDS: Record<string, Kind> = {
   // thẻ nói đúng lý do và kế hoạch hiện ra nếu còn trong danh sách.
   WORK_DAY_PLAN_UNSUCCESSFUL: { title: "Lời mời không thành công", body: (n) => n.body || `Lời mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"} không thành công. Bấm để xem lý do.`, icon: "zi-calendar", tone: "neutral", to: invitationPage },
   WORK_DAY_PLAN_CHANGED: { title: "Lịch làm việc thay đổi", body: (n) => n.body || `Kế hoạch ${n.relatedRecordCode ?? "ngày làm"} của bạn có thay đổi (đổi giờ, nơi làm, đã chốt, mở lại hoặc đã hủy). Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: invitationPage },
+  // Lệnh làm việc: gửi quản lý vùng khi kế hoạch được chốt; mở chi tiết kế hoạch ở màn Hôm nay. Tiêu đề ("Lệnh làm việc KNL000001") và nội dung do máy chủ viết.
+  WORK_DAY_PLAN_ORDER: { title: "Lệnh làm việc", body: (n) => n.body || `Kế hoạch ${n.relatedRecordCode ?? "ngày làm"} đã chốt lịch. Bấm để xem lệnh làm việc.`, icon: "zi-calendar", tone: "warning", to: workPlanPage },
   WORK_PLAN_REQUESTED: { title: "Kế hoạch ngày làm", body: () => "Có kế hoạch ngày làm giao cho bạn phụ trách. Bấm để xem kế hoạch và người tham gia.", icon: "zi-calendar", tone: "neutral", to: workPlanPage },
   WORK_PLAN_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Kế hoạch ngày làm có cập nhật. Bấm để xem kế hoạch.", icon: "zi-calendar", tone: "neutral", to: workPlanPage },
   WORK_PLAN_STAFF_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Nhân viên đã phản hồi ca thuộc kế hoạch bạn phụ trách. Bấm để xem kế hoạch.", icon: "zi-user-check", tone: "neutral", to: workPlanPage },
@@ -451,7 +453,7 @@ export const OTHER: Kind = { title: "Thông báo mới", body: () => "Bạn có 
 export const kindOf = (n: N) => KINDS[n.type] ?? OTHER;
 
 /** Loại thông báo mà máy chủ viết sẵn tiêu đề tiếng Việt riêng cho từng tình huống ("Lịch đã chốt", "Lịch được mở lại"...). */
-const SERVER_TITLED = new Set(["WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_UNSUCCESSFUL", "WORK_DAY_PLAN_CHANGED"]);
+const SERVER_TITLED = new Set(["WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_UNSUCCESSFUL", "WORK_DAY_PLAN_CHANGED", "WORK_DAY_PLAN_ORDER"]);
 
 /** Tiêu đề hiện ra: tiêu đề tiếng Việt của máy chủ với các loại trên khi có, còn lại tiêu đề của loại. */
 export const titleOf = (n: N) => (SERVER_TITLED.has(n.type) && VIETNAMESE.test(n.title) ? n.title : kindOf(n).title);

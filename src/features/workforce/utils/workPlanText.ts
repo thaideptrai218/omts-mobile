@@ -85,3 +85,13 @@ export function minutesUntilStart(plan: Pick<WorkDayPlan, "startsAt">, now: numb
   const ms = new Date(plan.startsAt).getTime() - now;
   return ms > 0 ? Math.floor(ms / 60000) : null;
 }
+
+/**
+ * Kế hoạch cần chốt khi máy chủ từ chối một thao tác chấm công vì lịch chưa chốt (409 PLAN_NOT_LOCKED kèm `planId`, `planCode`).
+ * Null với mọi lỗi khác; `planId` null khi máy chủ không nói rõ kế hoạch nào (ví dụ giao KHT có nhiều kế hoạch).
+ */
+export function notLockedPlan(error: unknown): { planId: string | null; planCode: string | null } | null {
+  if (!isApiError(error) || error.status !== 409 || error.details.reasonCode !== "PLAN_NOT_LOCKED") return null;
+  const text = (value: unknown) => (typeof value === "string" && value ? value : null);
+  return { planId: text(error.details.planId) ?? text(error.details.workDayPlanId), planCode: text(error.details.planCode) ?? text(error.details.workDayPlanCode) };
+}

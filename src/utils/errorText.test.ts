@@ -42,6 +42,11 @@ describe("errorText for work-day plan reasons", () => {
     expect(errorText(business("PLAN_LOCKED", "x"))).toContain("mở lại lịch");
   });
 
+  it("shows the server sentence for PLAN_NOT_LOCKED when it is Vietnamese", () => {
+    const detail = "Kế hoạch KNL000001 chưa chốt lịch. Hãy chốt lịch trước khi chấm công.";
+    expect(errorText(business("PLAN_NOT_LOCKED", detail, { planId: "p1", planCode: "KNL000001" }))).toBe(detail);
+  });
+
   it("names the Accept field of an invalid answer", () => {
     expect(errorText(new ApiError(400, "MSG01", "x", { field: "Accept" }))).toContain("Câu trả lời");
   });

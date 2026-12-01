@@ -1,5 +1,5 @@
 import type {
-  AttendanceScanned, CreateWorkDayPlan, DeadlineMinutes, OutsiderBody, PlanAttendanceAction, PlanAttendanceCode, PlanAvailability, PlanResponsible, WorkDayPlan,
+  AttendanceScanned, CreateWorkDayPlan, DeadlineMinutes, OutsiderBody, PlanAttendanceAction, PlanAttendanceCode, LockablePlan, PlanAvailability, PlanResponsible, WorkDayPlan,
 } from "@/features/workforce/models/WorkDayPlan";
 import { api } from "@/services/httpClient";
 
@@ -33,7 +33,7 @@ export const completeWorkDayPlan = (plan: WorkDayPlan) =>
  * Chốt lịch: người phụ trách hoặc Chủ HTX. Kế hoạch còn thiếu người mà chưa `confirmShort` thì máy chủ trả 409 CONFIRM_SHORT kèm
  * số người thiếu (xem `shortfallOf`); hỏi lại người dùng rồi gọi lại với `confirmShort` true. Lời mời đang chờ thành "Không thành công".
  */
-export const lockWorkDayPlan = (plan: WorkDayPlan, confirmShort: boolean) =>
+export const lockWorkDayPlan = (plan: LockablePlan, confirmShort: boolean) =>
   api<WorkDayPlan>(`${BASE}/${plan.id}/lock`, { method: "POST", body: { confirmShort, rowVersion: plan.rowVersion } });
 /** Mở lại lịch đã chốt để mời hoặc xác nhận thêm người; về "Đủ người" nếu đủ, ngược lại "Chưa đủ người". */
 export const unlockWorkDayPlan = (plan: WorkDayPlan) =>

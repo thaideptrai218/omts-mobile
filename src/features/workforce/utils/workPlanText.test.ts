@@ -1,7 +1,7 @@
 import type { PlanStatus, WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
 import { describe, expect, it } from "vitest";
 
-import { attendanceOpen, minutesUntilStart, planStatus, shortfallOf, staffingNotice, supportsLocking } from "@/features/workforce/utils/workPlanText";
+import { attendanceOpen, minutesUntilStart, notLockedPlan, planStatus, shortfallOf, staffingNotice, supportsLocking } from "@/features/workforce/utils/workPlanText";
 import { ApiError } from "@/services/errors";
 
 describe("planStatus", () => {
@@ -19,6 +19,21 @@ describe("attendanceOpen", () => {
     expect(attendanceOpen({ status: "Ready" })).toBe(false);
     expect(attendanceOpen({ status: "Locked" })).toBe(true);
     expect(attendanceOpen({ status: "InProgress" })).toBe(true);
+  });
+});
+
+describe("notLockedPlan", () => {
+  it("reads the plan to lock from PLAN_NOT_LOCKED", () => {
+    const error = new ApiError(409, "MSG61", "Hãy chốt lịch trước.", { reasonCode: "PLAN_NOT_LOCKED", planId: "p1", planCode: "KNL000001" });
+    expect(notLockedPlan(error)).toEqual({ planId: "p1", planCode: "KNL000001" });
+    const attendance = new ApiError(409, "MSG61", "x", { reasonCode: "PLAN_NOT_LOCKED", workDayPlanId: "p2", workDayPlanCode: "KNL000002" });
+    expect(notLockedPlan(attendance)).toEqual({ planId: "p2", planCode: "KNL000002" });
+  });
+
+  it("reports an unknown plan when the server names none, and ignores other errors", () => {
+    expect(notLockedPlan(new ApiError(409, "MSG61", "x", { reasonCode: "PLAN_NOT_LOCKED", plans: [] }))).toEqual({ planId: null, planCode: null });
+    expect(notLockedPlan(new ApiError(409, "MSG61", "x", { reasonCode: "PLAN_LOCKED" }))).toBeNull();
+    expect(notLockedPlan(new Error("boom"))).toBeNull();
   });
 });
 

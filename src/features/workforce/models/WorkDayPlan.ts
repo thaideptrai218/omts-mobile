@@ -159,3 +159,6 @@ export type CreateWorkDayPlan = {
 
 export type OutsiderBody = { people: number; ratePerSession: number; payeeName: string | null; note: string | null };
 export type DeadlineMinutes = 15 | 30 | 60;
+
+/** Kế hoạch cần chốt lịch: `rowVersion` có thì máy chủ từ chối khi kế hoạch đã đổi (MSG06), không có thì chốt theo bản mới nhất. */
+export type LockablePlan = Pick<WorkDayPlan, "id"> & Partial<Pick<WorkDayPlan, "rowVersion">>;

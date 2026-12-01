@@ -11,7 +11,7 @@ import { PlanAttendanceCode } from "@/features/workforce/components/PlanAttendan
 import { recordForMember } from "@/features/workforce/services/workDayPlanService";
 import { crewStart } from "@/features/workforce/services/workforceService";
 import { attendanceStatus, clock } from "@/features/workforce/utils/workText";
-import { attendanceOpen, isConfirmed, isOpenPlan, planPlace, supportsLocking } from "@/features/workforce/utils/workPlanText";
+import { attendanceOpen, isConfirmed, isOpenPlan, notLockedPlan, planPlace, supportsLocking } from "@/features/workforce/utils/workPlanText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { errorText } from "@/utils/errorText";
 import { todayIso } from "@/utils/format";
@@ -28,7 +28,13 @@ const status = (m: PlanMember): Label => attendanceStatus({ checkedInAt: m.check
  * mã QR ra ca, người đã xác nhận trong kế hoạch tự quét; ai không quét được thì người phụ trách điểm danh hộ. Chỉ khi kế hoạch đã chốt (hoặc
  * đang làm) mới mở (`allowed.canTakeAttendance`); chưa chốt thì nút bị khóa kèm lời nhắc chốt lịch. "Bắt đầu cả tổ" (LABOR-04.8) giữ cho người có quyền chấm công khi không có mặt ở bè lúc tổ bắt đầu.
  */
-export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan; onPlan: (plan: WorkDayPlan) => void; onRefresh: () => Promise<void> }) {
+export function PlanAttendance({ plan, onPlan, onRefresh, onNeedLock }: {
+  plan: WorkDayPlan;
+  onPlan: (plan: WorkDayPlan) => void;
+  onRefresh: () => Promise<void>;
+  /** Một thao tác bị từ chối vì lịch chưa chốt (dữ liệu trên màn đã cũ): màn chứa mở hộp "Chốt lịch ngay" kèm câu của máy chủ. */
+  onNeedLock: (reason: string) => void;
+}) {
   const can = useBusinessPermission();
   const { openSnackbar } = useSnackbar();
   const crew = (plan.members ?? []).filter(m => isConfirmed(m.state) && m.assignmentId);
@@ -41,6 +47,16 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
   const [starting, setStarting] = useState(false);
   const [startTime, setStartTime] = useState("");
   const [reason, setReason] = useState("");
+
+  // Lịch chưa chốt mà máy chủ từ chối (409 PLAN_NOT_LOCKED): người có quyền chốt được mời "Chốt lịch ngay", rồi làm lại thao tác.
+  const needLock = (e: unknown) => {
+    if (!notLockedPlan(e) || !plan.allowed.canLock) return false;
+    setStarting(false);
+    setMark(null);
+    setCode(null);
+    onNeedLock(errorText(e));
+    return true;
+  };
 
   // Người đã xác nhận mà chưa có giờ nào: "Bắt đầu cả tổ" ghi giờ vào cho tất cả những người này cùng lúc.
   const notStarted = crew.filter(m => !m.checkInAt && !m.checkOutAt);
@@ -55,7 +71,7 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
       setReason("");
       openSnackbar({ text: `Đã ghi giờ vào lúc ${startTime} cho ${result.length} người.`, type: "success", duration: 4000 });
       await onRefresh();
-    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+    } catch (e) { if (!needLock(e)) setError(errorText(e)); } finally { setBusy(false); }
   };
 
   const record = async () => {
@@ -69,10 +85,13 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
       const done = updated.members?.find(m => m.id === mark.memberId);
       const at = mark.out ? done?.checkOutAt : done?.checkInAt;
       openSnackbar({ text: `Đã điểm danh hộ ${mark.name}: ${mark.out ? "ra ca" : "vào ca"}${at ? ` lúc ${clock(at)}` : ""}.`, type: "success", duration: 4000 });
-    } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+    } catch (e) { if (!needLock(e)) setError(errorText(e)); } finally { setBusy(false); }
   };
 
   if (!crew.length) return null;
+  // Backend có bước chốt lịch: chưa chốt thì mã QR, điểm danh hộ và "Bắt đầu cả tổ" đều bị khóa.
+  const gated = supportsLocking(plan) && !attendanceOpen(plan) && isOpenPlan(plan);
+  const startable = crewStarting && !!plan.raft && notStarted.length > 0;
   const checkedIn = crew.filter(m => m.checkInAt).length;
   const checkedOut = crew.filter(m => m.checkOutAt).length;
   return <Section title="Điểm danh">
@@ -85,11 +104,13 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
       <Button size="large" disabled={busy} onClick={() => setCode("CheckIn")}>Tạo mã vào ca</Button>
       <Button size="large" variant="secondary" disabled={busy} onClick={() => setCode("CheckOut")}>Tạo mã ra ca</Button>
     </div>}
-    {!taking && !attendanceOpen(plan) && isOpenPlan(plan) && plan.allowed.canLock && <div className="button-stack">
+    {gated && (plan.allowed.canLock || startable) && <div className="button-stack">
       <Button fullWidth size="large" disabled>Chốt lịch trước</Button>
-      <p className="form__hint">Mã QR điểm danh và điểm danh hộ chỉ mở sau khi bạn chốt lịch ở cuối trang.</p>
+      <p className="form__hint">{plan.allowed.canLock
+        ? "Mã QR điểm danh, điểm danh hộ và “Bắt đầu cả tổ” chỉ mở sau khi bạn chốt lịch ở cuối trang."
+        : "Mã QR điểm danh, điểm danh hộ và “Bắt đầu cả tổ” chỉ mở sau khi người phụ trách kế hoạch chốt lịch."}</p>
     </div>}
-    {crewStarting && plan.raft && notStarted.length > 0 && <div className="button-stack">
+    {!gated && startable && <div className="button-stack">
       <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => { setError(""); setStartTime(""); setReason(""); setStarting(true); }}>Bắt đầu cả tổ ({notStarted.length} người)</Button>
     </div>}
     <div className="workforce-cards">{crew.map(m => <div className="card form" key={m.id}>
@@ -101,7 +122,7 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
         <Button size="large" variant="secondary" disabled={busy} onClick={() => { setError(""); setMark({ memberId: m.id, name: m.name, detail: planPlace(plan), out: true, checkedIn: !!m.checkInAt }); }}>Ra ca hộ</Button>
       </div>}
     </div>)}</div>
-    <PlanAttendanceCode plan={plan} action={code} onClose={() => setCode(null)} onRefresh={onRefresh} />
+    <PlanAttendanceCode plan={plan} action={code} onClose={() => setCode(null)} onRefresh={onRefresh} onNotLocked={needLock} />
     <Sheet visible={starting} onClose={() => { if (!busy) setStarting(false); }} autoHeight mask handler title="Bắt đầu cả tổ">
       <div className="sheet-form form workforce-sheet">
         <p className="form__hint">Ghi giờ vào cho {notStarted.length} người chưa vào ca của {plan.raft ? `bè ${plan.raft.code}` : "kế hoạch"}: {notStarted.map(m => m.name).join(", ")}. Dùng khi bạn không có mặt ở bè lúc đội bắt đầu; giờ vào ghi theo giờ bạn nhập, kèm lý do.</p>

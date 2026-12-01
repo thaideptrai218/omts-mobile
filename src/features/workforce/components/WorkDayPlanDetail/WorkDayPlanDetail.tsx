@@ -6,12 +6,13 @@ import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
 import { Facts } from "@/components/Facts/Facts";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ReasonSheet } from "@/components/ReasonSheet/ReasonSheet";
+import { LockPlanSheet, type LockTarget } from "@/features/workforce/components/LockPlanSheet/LockPlanSheet";
 import { PlanAttendance } from "@/features/workforce/components/PlanAttendance/PlanAttendance";
 import { PlanMembers } from "@/features/workforce/components/PlanMembers/PlanMembers";
 import { PlanOutsiders } from "@/features/workforce/components/PlanOutsiders/PlanOutsiders";
 import { PlanRecord } from "@/features/workforce/components/PlanRecord/PlanRecord";
-import { cancelWorkDayPlan, completeWorkDayPlan, getWorkDayPlan, lockWorkDayPlan, unlockWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
-import { dayTime, isOpenPlan, KIND_TEXT, planHours, planStatus, shortfallOf, staffingNotice, supportsLocking } from "@/features/workforce/utils/workPlanText";
+import { cancelWorkDayPlan, completeWorkDayPlan, getWorkDayPlan, unlockWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
+import { dayTime, isOpenPlan, KIND_TEXT, planHours, planStatus, staffingNotice, supportsLocking } from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { date } from "@/utils/format";
@@ -33,8 +34,8 @@ export default function WorkDayPlanDetail({ planId, onChanged }: { planId: strin
   const [completing, setCompleting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const { openSnackbar } = useSnackbar();
-  // Số người còn thiếu khi hỏi chốt lịch (0 khi đủ người); null là hộp hỏi đang đóng.
-  const [lockAsk, setLockAsk] = useState<number | null>(null);
+  // Kế hoạch đang hỏi chốt lịch; null là hộp hỏi đang đóng.
+  const [locking, setLocking] = useState<LockTarget | null>(null);
   const [unlocking, setUnlocking] = useState(false);
 
   const setPlan = (plan: WorkDayPlan) => loaded.setData(plan);
@@ -51,29 +52,8 @@ export default function WorkDayPlanDetail({ planId, onChanged }: { planId: strin
     setCompleting(false);
     if (updated) setPlan(updated);
   };
-  // Chốt lịch: thiếu người thì máy chủ trả CONFIRM_SHORT kèm số người thiếu; hỏi lại rồi gửi với `confirmShort`.
-  const lock = async (confirmShort: boolean) => {
-    const plan = loaded.data;
-    if (!plan) return;
-    const updated = await run(async () => {
-      try {
-        return await lockWorkDayPlan(plan, confirmShort);
-      } catch (e) {
-        const missing = shortfallOf(e);
-        if (confirmShort || missing === null) throw e;
-        setLockAsk(missing);
-        return null;
-      }
-    });
-    if (!updated) {
-      // Lỗi khác (kế hoạch đã đổi, đã bắt đầu làm...): đóng hộp hỏi nếu không phải câu hỏi thiếu người.
-      if (updated === undefined) setLockAsk(null);
-      return;
-    }
-    setLockAsk(null);
-    setPlan(updated);
-    openSnackbar({ text: `Đã chốt lịch ${updated.code}. Cả đội được báo; mã QR điểm danh đã mở.`, type: "success", duration: 5000 });
-  };
+  const askLock = (plan: WorkDayPlan, reason?: string) =>
+    setLocking({ planId: plan.id, planCode: plan.code, rowVersion: plan.rowVersion, missing: plan.staffing.missing, reason });
   const unlock = async () => {
     const plan = loaded.data;
     if (!plan) return;
@@ -118,18 +98,16 @@ export default function WorkDayPlanDetail({ planId, onChanged }: { planId: strin
     ]} />
     <PlanMembers plan={plan} onPlan={setPlan} />
     <PlanOutsiders plan={plan} onPlan={setPlan} />
-    <PlanAttendance plan={plan} onPlan={setPlan} onRefresh={refresh} />
+    <PlanAttendance plan={plan} onPlan={setPlan} onRefresh={refresh} onNeedLock={reason => askLock(plan, reason)} />
     <PlanRecord plan={plan} />
     <div className="button-stack">
-      {plan.allowed.canLock && <Button fullWidth size="large" disabled={busy} onClick={() => setLockAsk(plan.staffing.missing > 0 ? plan.staffing.missing : 0)}>Chốt lịch</Button>}
+      {plan.allowed.canLock && <Button fullWidth size="large" disabled={busy} onClick={() => askLock(plan)}>Chốt lịch</Button>}
       {plan.allowed.canUnlock && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setUnlocking(true)}>Mở lại lịch</Button>}
       {plan.allowed.canComplete && <Button fullWidth size="large" disabled={busy} onClick={() => setCompleting(true)}>Hoàn thành kế hoạch</Button>}
       <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void loaded.reload()}>Cập nhật kế hoạch</Button>
       {plan.allowed.canCancel && <Button fullWidth size="large" variant="tertiary" type="danger" disabled={busy} onClick={() => setCancelling(true)}>Hủy kế hoạch</Button>}
     </div>
-    <ConfirmSheet visible={lockAsk !== null} busy={busy} title={lockAsk ? "Vẫn chốt lịch?" : "Chốt lịch?"} confirmText={lockAsk ? "Vẫn chốt lịch" : "Chốt lịch"}
-      message={<p>{lockAsk ? `Còn thiếu ${lockAsk} người, vẫn chốt? ` : ""}Chốt lịch ${plan.code}: lời mời chưa trả lời sẽ không thành công, không mời thêm người được và cả đội nhận thông báo “Lịch đã chốt”. Muốn thêm người, bạn mở lại lịch.</p>}
-      onClose={() => { if (!busy) setLockAsk(null); }} onConfirm={() => void lock(!!lockAsk)} />
+    <LockPlanSheet target={locking} onClose={() => setLocking(null)} onLocked={updated => { setLocking(null); setPlan(updated); }} />
     <ConfirmSheet visible={unlocking} busy={busy} title="Mở lại lịch?" confirmText="Mở lại lịch"
       message={<p>Lịch {plan.code} mở lại để mời hoặc xác nhận thêm người; cả đội nhận thông báo. Mã QR điểm danh khóa lại tới khi bạn chốt lịch lần nữa.</p>}
       onClose={() => { if (!busy) setUnlocking(false); }} onConfirm={() => void unlock()} />

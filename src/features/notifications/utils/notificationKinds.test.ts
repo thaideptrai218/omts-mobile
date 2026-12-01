@@ -45,4 +45,12 @@ describe("work-day plan notifications for an employee", () => {
     expect(titleOf(notice("WORK_DAY_PLAN_INVITED", { title: "Lời mời làm việc" }))).toBe("Lời mời làm việc");
     expect(titleOf(notice("WORK_DAY_PLAN_STAFFING", { title: "Thiếu người" }))).toBe("Kế hoạch ngày làm");
   });
+
+  it("opens the manager plan screen for a work order and shows the server title and body", () => {
+    const n = notice("WORK_DAY_PLAN_ORDER", { title: "Lệnh làm việc KNL000001", body: "Kế hoạch đã chốt, bè B01, 06:00." });
+    expect(titleOf(n)).toBe("Lệnh làm việc KNL000001");
+    expect(kindOf(n).body(n)).toBe("Kế hoạch đã chốt, bè B01, 06:00.");
+    expect(notificationTarget(n)).toBe("/manage/work-plans?plan=plan-1");
+    expect(titleOf(notice("WORK_DAY_PLAN_ORDER", { title: "Work order" }))).toBe("Lệnh làm việc");
+  });
 });

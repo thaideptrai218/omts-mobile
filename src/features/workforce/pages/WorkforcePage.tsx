@@ -12,6 +12,7 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
 import { AttendanceMarkSheet, type AttendanceMark } from "@/features/workforce/components/AttendanceMarkSheet/AttendanceMarkSheet";
+import { LockPlanSheet, type LockTarget } from "@/features/workforce/components/LockPlanSheet/LockPlanSheet";
 import { usePlanOfEmployee } from "@/features/workforce/hooks/usePlanOfEmployee";
 import NativePicker from "@/features/workforce/components/NativePicker/NativePicker";
 import WorkforceGate from "@/features/workforce/components/WorkforceGate/WorkforceGate";
@@ -22,7 +23,7 @@ import { date, todayIso } from "@/utils/format";
 import {
   assignWork, changeCrew, checkIn, checkOut, crewStart, editWork, removeWork, staffCheckIn, staffCheckOut, staffList, workList, workLookups,
 } from "@/features/workforce/services/workforceService";
-import { workPlansPath } from "@/features/workforce/utils/workPlanText";
+import { notLockedPlan, workPlansPath } from "@/features/workforce/utils/workPlanText";
 import { attendanceStatus, clock, recordedText } from "@/features/workforce/utils/workText";
 import { isApiError } from "@/services/errors";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
@@ -67,6 +68,8 @@ function BoardContent() {
   const [removing, setRemoving] = useState<WorkRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Lịch chưa chốt nên chấm công bị từ chối: mời "Chốt lịch ngay" rồi làm lại thao tác.
+  const [locking, setLocking] = useState<LockTarget | null>(null);
   const { openSnackbar } = useSnackbar();
   const today = day === todayIso();
   const seesStaff = can("ATTENDANCE", "View");
@@ -87,6 +90,14 @@ function BoardContent() {
     if (row) setZone(row.zoneId);
   };
   const close = () => { setMode(null); setEditing(null); setMoveAsk(null); setMark(null); setRemoving(null); setSelected([]); };
+  /** Máy chủ từ chối vì kế hoạch chưa chốt lịch (409 PLAN_NOT_LOCKED) và nói rõ kế hoạch nào: mở hộp chốt lịch kèm câu của máy chủ. */
+  const askLock = (e: unknown) => {
+    const notLocked = notLockedPlan(e);
+    if (!notLocked?.planId) return false;
+    close();
+    setLocking({ planId: notLocked.planId, planCode: notLocked.planCode, missing: 0, reason: errorText(e) });
+    return true;
+  };
   /** Gửi một thao tác; `handled` trả true khi lỗi đã được xử lý riêng (ví dụ hỏi MSG-LABOR-06). */
   const run = async <T,>(fn: () => Promise<T>, done: (result: T) => { text: string; warning?: boolean }, handled?: (e: unknown) => boolean) => {
     if (busy) return;
@@ -97,7 +108,7 @@ function BoardContent() {
       const message = done(result);
       openSnackbar({ text: message.text, type: message.warning ? "warning" : "success", duration: message.warning ? 8000 : 3000 });
       await Promise.all([rows.reload(), staff.reload(), lookup.reload(), plans.reload()]);
-    } catch (e) { if (!handled?.(e)) setError(errorText(e)); } finally { setBusy(false); }
+    } catch (e) { if (!handled?.(e) && !askLock(e)) setError(errorText(e)); } finally { setBusy(false); }
   };
   // Người đã ở bè khác trong ngày mà chưa vào ca: server trả 409 MSG-LABOR-06, hỏi rồi gửi lại với moveExisting (LABOR-02.4).
   const assign = (moveExisting: boolean) => void run(
@@ -247,5 +258,7 @@ function BoardContent() {
       confirmText="Xác nhận gỡ" cancelText="Không, giữ phân công"
       onClose={() => { if (!busy) setRemoving(null); }}
       onConfirm={() => { const row = removing; if (row) void run(() => removeWork(row.id), () => ({ text: `Đã gỡ phân công của ${row.employeeName}.` })); }} />
+    <LockPlanSheet target={locking} onClose={() => setLocking(null)}
+      onLocked={() => { setLocking(null); void Promise.all([rows.reload(), staff.reload(), lookup.reload(), plans.reload()]); }} />
   </ManagePage>;
 }
