@@ -29,6 +29,16 @@ export const cancelWorkDayPlan = (plan: WorkDayPlan, reason: string) =>
 export const completeWorkDayPlan = (plan: WorkDayPlan) =>
   api<WorkDayPlan>(`${BASE}/${plan.id}/complete`, { method: "POST", body: { rowVersion: plan.rowVersion } });
 
+/**
+ * Chốt lịch: người phụ trách hoặc Chủ HTX. Kế hoạch còn thiếu người mà chưa `confirmShort` thì máy chủ trả 409 CONFIRM_SHORT kèm
+ * số người thiếu (xem `shortfallOf`); hỏi lại người dùng rồi gọi lại với `confirmShort` true. Lời mời đang chờ thành "Không thành công".
+ */
+export const lockWorkDayPlan = (plan: WorkDayPlan, confirmShort: boolean) =>
+  api<WorkDayPlan>(`${BASE}/${plan.id}/lock`, { method: "POST", body: { confirmShort, rowVersion: plan.rowVersion } });
+/** Mở lại lịch đã chốt để mời hoặc xác nhận thêm người; về "Đủ người" nếu đủ, ngược lại "Chưa đủ người". */
+export const unlockWorkDayPlan = (plan: WorkDayPlan) =>
+  api<WorkDayPlan>(`${BASE}/${plan.id}/unlock`, { method: "POST", body: { rowVersion: plan.rowVersion } });
+
 export const invitePlanMembers = (id: string, employeeIds: string[], deadlineMinutes: DeadlineMinutes) =>
   api<WorkDayPlan>(`${BASE}/${id}/invite`, { method: "POST", body: { employeeIds, deadlineMinutes } });
 /** `moveExisting` gửi lại sau khi người dùng đồng ý chuyển người đang ở bè hoặc kế hoạch khác trong ngày (MSG-LABOR-06). */

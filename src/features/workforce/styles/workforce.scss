@@ -72,3 +72,29 @@ body[zaui-theme="dark"] .native-picker__input {
   line-height: 1.5rem;
   color: var(--ink-2);
 }
+
+/* Thẻ lời mời làm việc: không để chữ dài tràn ở màn 320px hay cỡ chữ rất lớn; lời mời của thông báo vừa bấm có viền nổi. */
+.invitation-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 16px;
+}
+
+.invitation-card--focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand);
+}
+
+.invitation-card .badge {
+  max-width: 100%;
+}
+
+.invitation-card__countdown {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+  color: var(--warn);
+}

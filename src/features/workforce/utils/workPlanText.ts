@@ -1,6 +1,7 @@
 import type { MemberState, PlanKind, PlanStatus, WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
 import type { Label } from "@/models/UI";
 import { clock } from "@/features/workforce/utils/workText";
+import { isApiError } from "@/services/errors";
 import { date } from "@/utils/format";
 
 export const KIND_TEXT: Record<PlanKind, string> = { Harvest: "Thu hoạch", Nursery: "Ươm giống", Seeding: "Thả giống" };
@@ -8,6 +9,7 @@ export const KIND_TEXT: Record<PlanKind, string> = { Harvest: "Thu hoạch", Nur
 const STATUS: Record<PlanStatus, Label> = {
   Staffing: { text: "Chưa đủ người", tone: "warning" },
   Ready: { text: "Đủ người", tone: "success" },
+  Locked: { text: "Đã chốt", tone: "success" },
   InProgress: { text: "Đang làm", tone: "success" },
   Completed: { text: "Hoàn thành", tone: "neutral" },
   Cancelled: { text: "Đã hủy", tone: "danger" },
@@ -50,3 +52,33 @@ export const peopleText = (plan: Pick<WorkDayPlan, "staffing">) => `${plan.staff
 
 /** Màn Hôm nay với ngày và kế hoạch đang xem nằm trên đường dẫn, để quay lại từ màn khác về đúng chỗ. */
 export const workPlansPath = (day: string, plan?: string | null) => `/manage/work-plans?date=${day}${plan ? `&plan=${plan}` : ""}`;
+
+/**
+ * Số người còn thiếu khi máy chủ từ chối chốt lịch vì thiếu người (409 CONFIRM_SHORT), để hỏi "Còn thiếu n người, vẫn chốt?".
+ * Null với mọi lỗi khác.
+ */
+export function shortfallOf(error: unknown): number | null {
+  if (!isApiError(error) || error.status !== 409 || error.details.reasonCode !== "CONFIRM_SHORT") return null;
+  const missing = error.details.missing;
+  return typeof missing === "number" && missing > 0 ? missing : null;
+}
+
+/** Cảnh báo thiếu người của máy chủ; backend cũ chưa gửi thì tự dựng từ số người đã đếm. Null khi đủ người hoặc kế hoạch đã đóng. */
+export function staffingWarning(plan: Pick<WorkDayPlan, "status" | "staffing">): string | null {
+  if (plan.status === "Completed" || plan.status === "Cancelled") return null;
+  if (plan.staffing.warning !== undefined) return plan.staffing.warning;
+  return plan.staffing.missing > 0 ? `Thiếu ${plan.staffing.missing} người` : null;
+}
+
+/** Mã QR điểm danh và điểm danh hộ chỉ mở sau khi chốt lịch. */
+export const attendanceOpen = (plan: Pick<WorkDayPlan, "status">) => plan.status === "Locked" || plan.status === "InProgress";
+
+/**
+ * Số phút còn lại tới giờ bắt đầu của kế hoạch, làm tròn xuống; null khi chưa có giờ bắt đầu hoặc đã qua giờ đó. Máy chủ cắt hạn trả lời
+ * của lời mời về giờ bắt đầu, nên app dùng số này để báo hạn thực.
+ */
+export function minutesUntilStart(plan: Pick<WorkDayPlan, "startsAt">, now: number): number | null {
+  if (!plan.startsAt) return null;
+  const left = Math.floor((new Date(plan.startsAt).getTime() - now) / 60000);
+  return left > 0 ? left : null;
+}

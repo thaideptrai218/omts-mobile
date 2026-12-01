@@ -19,6 +19,7 @@ const SERVER_FIELD: Record<string, string> = {
   "Nursery batch": "Lô ươm",
   "Deadline minutes": "Hạn trả lời (15, 30 hoặc 60 phút)",
   Answer: "Câu trả lời (nhận việc hoặc từ chối)",
+  Accept: "Câu trả lời (nhận việc hoặc từ chối)",
   "Work day plan": "Kế hoạch ngày làm",
   People: "Số người (từ 1 đến 500)",
   "Rate per session": "Tiền công mỗi buổi (số nguyên, không âm)",
@@ -274,9 +275,22 @@ const PLAN_REASON: Record<string, string> = {
   OUTSIDER_VOUCHER: "Phiếu chi của khoản người thuê ngoài không hủy được.",
   ASSIGNMENT_ON_PLAN: "Phân công này thuộc một kế hoạch ngày làm. Hãy đổi trong kế hoạch.",
   // Nhân viên trả lời lời mời làm việc.
-  NOT_PENDING: "Lời mời này đã được trả lời, đã hết hạn hoặc ngày làm đã qua nên không trả lời lại được.",
-  BUSY_ELSEWHERE: "Ngày này bạn đã có việc ở nơi khác. Hãy gọi người phụ trách kế hoạch nếu muốn chuyển sang kế hoạch này.",
+  NOT_PENDING: "Bạn đã nhận việc này, hoặc ngày làm đã qua, nên không từ chối hay trả lời lại được. Nếu bạn không đi được, hãy báo người phụ trách kế hoạch.",
+  BUSY_ELSEWHERE: "Bạn đã có việc khác trùng giờ với kế hoạch này. Hãy gọi người phụ trách kế hoạch nếu muốn chuyển sang kế hoạch này.",
+  CANNOT_ACCEPT: "Chưa nhận việc được vì kế hoạch này chưa nhận thêm bạn lúc này (ví dụ bạn đã chấm công việc khác hoặc kỳ lương đã chốt). Hãy báo người phụ trách kế hoạch.",
+  // Chốt lịch và điểm danh theo nhiều kế hoạch trong ngày.
+  PLAN_LOCKED: "Lịch đã chốt nên không mời hay xác nhận thêm người được. Hãy mở lại lịch trước.",
+  PLAN_NOT_LOCKED: "Hãy chốt lịch trước: mã QR điểm danh và giao kế hoạch thu hoạch chỉ mở sau khi lịch đã chốt.",
+  CONFIRM_SHORT: "Kế hoạch còn thiếu người. Hãy xác nhận nếu vẫn muốn chốt lịch.",
+  STILL_CHECKED_IN: "Bạn chưa chấm công ra ở kế hoạch trước. Quét mã ra ca của kế hoạch đó trước, hoặc báo người phụ trách.",
+  WRONG_PLAN: "Mã này là của kế hoạch khác, không phải kế hoạch bạn đang làm. Hãy quét đúng mã của kế hoạch bạn đang làm, hoặc báo người phụ trách.",
 };
+
+/** Có dấu tiếng Việt: máy chủ viết sẵn câu cho người dùng thì hiện nguyên văn, bản cũ còn gửi tiếng Anh thì dùng câu của app. */
+const VIETNAMESE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
+/** Lý do mà máy chủ viết sẵn câu tiếng Việt xưng "Bạn" kèm mã kế hoạch, giờ: hiện nguyên văn khi có. */
+const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN"]);
 
 /**
  * Chữ tiếng Việt cho từng mã lỗi backend (`UserMessages.cs`). Mã có tham số mà server chỉ đưa vào `detail`
@@ -320,7 +334,10 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   // Mã cũ của MSG-GEN-09. Khiếu nại và vật tư sửa bè nói rõ lý do; các trường hợp khác giữ câu chung.
   MSG61: (d) => {
     const detail = String(d.detail ?? "");
-    const planReason = PLAN_REASON[String(d.reasonCode ?? "")];
+    const reasonCode = String(d.reasonCode ?? "");
+    const sentence = SERVER_SENTENCE_REASONS.has(reasonCode) || (reasonCode === "BUSY_ELSEWHERE" && d.otherPlanCode);
+    if (sentence && VIETNAMESE.test(detail)) return detail;
+    const planReason = PLAN_REASON[reasonCode];
     if (planReason) return planReason;
     const jobName = (d.parameters as { job_name?: unknown } | undefined)?.job_name;
     if (typeof jobName === "string") return `Chưa có loại việc “${jobName}” đang dùng. Chủ HTX cần thêm loại việc này rồi mới xác nhận người được.`;

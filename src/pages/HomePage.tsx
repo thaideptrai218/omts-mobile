@@ -7,6 +7,7 @@ import { seaGreeting } from "@/constants/seaGreetings";
 import HomeMenu from "@/features/dashboard/components/HomeMenu/HomeMenu";
 import OwnerDashboard from "@/features/dashboard/components/OwnerDashboard/OwnerDashboard";
 import PageHeader from "@/components/PageHeader/PageHeader";
+import { InvitationTile } from "@/features/workforce/components/InvitationTile/InvitationTile";
 import TestRoleSwitcher from "@/features/development/components/TestRoleSwitcher/TestRoleSwitcher";
 import TraceLookup from "@/features/traceability/components/TraceLookup/TraceLookup";
 import { COOPERATIVE } from "@/constants/cooperative";
@@ -105,6 +106,7 @@ function HomePage() {
           </>
         ) : (
           <>
+            <InvitationTile />
             {EMPLOYEE_WORK_ENABLED && role.key !== "accountant" && (
               <AreaCard area="people" title="Công việc của tôi" hint="Phân công, chấm công" onClick={() => navigate("/account/work")} />
             )}

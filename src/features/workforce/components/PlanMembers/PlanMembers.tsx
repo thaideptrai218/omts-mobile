@@ -42,6 +42,8 @@ export function PlanMembers({ plan, onPlan }: { plan: WorkDayPlan; onPlan: (plan
   const [requiredError, setRequiredError] = useState("");
   const members = plan.members ?? [];
   const staff = plan.allowed.canStaff && isOpenPlan(plan);
+  // Lịch đã chốt: không mời, không xác nhận thêm (409 PLAN_LOCKED); chỉ gỡ người được. Muốn thêm người thì mở lại lịch.
+  const locked = plan.status === "Locked";
   const done = (text: string) => openSnackbar({ text, type: "success", duration: 4000 });
 
   const confirm = async (member: PlanMember, reason: string, moveExisting: boolean) => !!(await run(async () => {
@@ -81,12 +83,13 @@ export function PlanMembers({ plan, onPlan }: { plan: WorkDayPlan; onPlan: (plan
         {m.phoneNumber && <p>Điện thoại: {m.phoneNumber}</p>}
         <p className="form__hint">{memberLine(m).filter(Boolean).join(" · ")}</p>
         {staff && <div className="action-row">
-          {canConfirmOnBehalf(m.state) && <Button size="large" disabled={busy} onClick={() => setConfirming(m)}>Xác nhận thay</Button>}
+          {canConfirmOnBehalf(m.state) && !locked && <Button size="large" disabled={busy} onClick={() => setConfirming(m)}>Xác nhận thay</Button>}
           <Button size="large" variant="secondary" disabled={busy} onClick={() => setRemoving(m)}>{isConfirmed(m.state) ? "Gỡ khỏi kế hoạch" : "Bỏ lời mời"}</Button>
         </div>}
       </div>)}</div>
       : <p className="form__hint">Chưa mời ai vào kế hoạch này.</p>}
-    {staff && <div className="button-stack"><Button fullWidth size="large" disabled={busy} onClick={() => setInviting(true)}>Mời thêm người</Button></div>}
+    {staff && !locked && <div className="button-stack"><Button fullWidth size="large" disabled={busy} onClick={() => setInviting(true)}>Mời thêm người</Button></div>}
+    {staff && locked && <p className="form__hint">Lịch đã chốt nên không mời hay xác nhận thêm người được. Bấm “Mở lại lịch” ở cuối trang nếu cần thêm người.</p>}
     {!plan.allowed.canStaff && isOpenPlan(plan) && <p className="form__hint">Bạn chỉ xem được người tham gia kế hoạch này.</p>}
 
     <PlanInviteSheet plan={plan} visible={inviting} onClose={() => setInviting(false)} onInvited={onPlan} />
