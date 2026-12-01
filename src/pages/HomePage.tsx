@@ -108,7 +108,7 @@ function HomePage() {
         ) : (
           <>
             <InvitationTile />
-            <AttendanceTile />
+            {permissions.subjectType === "Staff" && <AttendanceTile />}
             {EMPLOYEE_WORK_ENABLED && role.key !== "accountant" && (
               <AreaCard area="people" title="Công việc của tôi" hint="Phân công, chấm công" onClick={() => navigate("/account/work")} />
             )}

@@ -286,7 +286,7 @@ const PLAN_REASON: Record<string, string> = {
   WRONG_PLAN: "Mã này là của kế hoạch khác, không phải kế hoạch bạn đang làm. Hãy quét đúng mã của kế hoạch bạn đang làm, hoặc báo người phụ trách.",
   // Điểm danh có kiểm tra vị trí: lần quét bị từ chối và phiên điểm danh của người phụ trách.
   LOCATION_REQUIRED: "Chưa lấy được vị trí. Hãy bật định vị trên điện thoại, cho phép OMTS dùng vị trí rồi thử lại. Nếu vẫn không được, bạn gửi yêu cầu chấm công.",
-  TOO_FAR: "Bạn đang quá xa điểm điểm danh. Hãy đến gần nơi người phụ trách đang đứng rồi quét lại, hoặc gửi yêu cầu chấm công.",
+  TOO_FAR: "Bạn đang quá xa nơi điểm danh. Hãy đến gần nơi người phụ trách đang đứng rồi quét lại, hoặc gửi yêu cầu chấm công.",
   DEVICE_USED: "Điện thoại này đã chấm công cho người khác trong lần mở mã này. Mỗi người quét bằng điện thoại của mình, hoặc gửi yêu cầu chấm công.",
   SESSION_CLOSED: "Mã điểm danh này đã đóng hoặc đã hết giờ. Nhờ người phụ trách mở mã mới rồi quét lại, hoặc gửi yêu cầu chấm công.",
   CODE_EXPIRED: "Mã QR đã hết hạn (mã tự đổi sau vài chục giây). Hãy quét lại mã đang hiện trên màn hình của người phụ trách.",

@@ -17,14 +17,15 @@ type Today = { jobs: TodayJob[]; attendance: AttendanceDay | null };
 
 /**
  * Trang chủ của nhân viên: ô "Chấm công · Quét mã" mở máy quét QR để điểm danh, và thẻ "Việc hôm nay" (kế hoạch, giờ, đã vào ca hay ra ca chưa). Tải lại mỗi
- * khi trở về trang chủ, vì nhân viên vừa quét xong. Tài khoản không có hồ sơ nhân viên (403) thì không hiện gì; lỗi mạng thì vẫn hiện ô quét, thiếu thẻ việc.
+ * khi trở về trang chủ, vì nhân viên vừa quét xong. Chỉ hiện cho tài khoản nhân viên (trang chủ kiểm tra như "Công việc của tôi") và sau khi máy chủ đã trả lời; hồ sơ nhân viên không có (403) thì không hiện gì; lỗi mạng thì vẫn hiện ô quét, thiếu thẻ việc.
  * Trạng thái vào, ra là của cả ngày (một nhân viên có thể có nhiều kế hoạch trong ngày).
  */
 export function AttendanceTile() {
   const scan = useScan();
   const { pathname } = useLocation();
   const [today, setToday] = useState<Today | null>(null);
-  const [hidden, setHidden] = useState(false);
+  // Ẩn tới khi có trả lời đầu tiên của máy chủ, để tài khoản không có hồ sơ nhân viên không thấy ô nháy lên rồi biến mất.
+  const [hidden, setHidden] = useState(true);
 
   const atHome = pathname === "/";
   useEffect(() => {

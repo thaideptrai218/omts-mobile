@@ -20,7 +20,7 @@ import { attendanceStatus, clock } from "@/features/workforce/utils/workText";
 import { askResponsibleText, attendanceOpen, canLockPlan, isConfirmed, isOpenPlan, type PlanLockRequest, planLockRequestOf } from "@/features/workforce/utils/workPlanText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { isApiError } from "@/services/errors";
-import { NotInZalo, openZaloPermissionSetting, zaloAccessToken, zaloLocationTokenOrNull } from "@/services/zaloService";
+import { insideZalo, openZaloPermissionSetting, zaloAccessTokenOrNull, zaloLocationTokenOrNull } from "@/services/zaloService";
 import { errorText } from "@/utils/errorText";
 import { date, todayIso } from "@/utils/format";
 import "@/features/workforce/styles/workforce.scss";
@@ -36,7 +36,7 @@ type Shown = { action: PlanAttendanceAction; live: AttendanceSessionLive };
 
 /**
  * Điểm danh của kế hoạch: người phụ trách hoặc Chủ HTX mở phiên "Mở mã vào ca" / "Mở mã ra ca" trong ngày làm, khi kế hoạch đã chốt hoặc đang làm
- * (`allowed.canTakeAttendance`). Mở phiên lấy vị trí của người mở (Zalo) làm điểm điểm danh, rồi hiện mã QR toàn màn cho người trong kế hoạch quét; ai không
+ * (`allowed.canTakeAttendance`). Mở phiên lấy vị trí của người mở (Zalo) làm nơi điểm danh, rồi hiện mã QR toàn màn cho người trong kế hoạch quét; ai không
  * quét được thì ghi tay. Đã có phiên mở thì vào thẳng phiên đó, không hỏi vị trí lại. Chưa chốt thì nút bị khóa kèm lời nhắc chốt lịch. "Bắt đầu cả tổ" (LABOR-04.8)
  * giữ cho người có quyền chấm công khi không có mặt ở bè lúc tổ bắt đầu.
  */
@@ -100,8 +100,10 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
     setError("");
     setLocationHelp(false);
     try {
-      const [access, location] = await Promise.all([zaloAccessToken(), zaloLocationTokenOrNull()]);
-      const opened = await openAttendanceSession(plan.id, { action, zaloAccessToken: access, locationToken: location ?? undefined });
+      // Không lấy được token trong Zalo (từ chối quyền, Zalo lỗi tạm) thì vẫn gửi không kèm token: máy chủ trả LOCATION_REQUIRED (hoặc mở phiên nếu HTX không bắt buộc vị trí).
+      const [access, location] = await Promise.all([zaloAccessTokenOrNull(), zaloLocationTokenOrNull()]);
+      if (!access && !insideZalo()) { setError("Chỉ mở mã được khi mở OMTS trong Zalo."); return; }
+      const opened = await openAttendanceSession(plan.id, { action, zaloAccessToken: access ?? undefined, locationToken: location ?? undefined });
       setAsking(null);
       setShown({ action, live: { ...opened, scanned: [], refused: [] } });
       void onRefresh();
@@ -112,7 +114,7 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
         try { setShown({ action, live: await currentAttendanceSession(plan.id, action) }); setAsking(null); return; } catch { /* hiện lỗi bên dưới */ }
       }
       setLocationHelp(isApiError(e) && (e.details.reasonCode === "LOCATION_REQUIRED" || e.details.field === "Location token"));
-      setError(e instanceof NotInZalo ? "Chỉ mở mã được khi mở OMTS trong Zalo." : errorText(e));
+      setError(errorText(e));
     } finally { setBusy(false); }
   };
 
@@ -148,7 +150,7 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
     </div>)}</div>
     <ConfirmSheet visible={asking !== null} busy={busy} title={asking === "CheckOut" ? "Mở mã ra ca?" : "Mở mã vào ca?"} confirmText="Mở mã"
       message={<>
-        <p>Zalo sẽ hỏi quyền dùng vị trí của bạn. Vị trí của bạn lúc này là điểm điểm danh: mọi người phải đứng gần đây khi quét mã mới được ghi giờ. Hãy mở mã khi bạn đang ở chỗ làm.</p>
+        <p>Zalo sẽ hỏi quyền dùng vị trí của bạn. Vị trí của bạn lúc này là nơi điểm danh: mọi người phải đứng gần đây khi quét mã mới được ghi giờ. Hãy mở mã khi bạn đang ở chỗ làm.</p>
         <FormError text={error} />
         {locationHelp && <Button fullWidth size="large" variant="secondary" onClick={() => void openZaloPermissionSetting()}>Mở cài đặt quyền vị trí</Button>}
       </>}

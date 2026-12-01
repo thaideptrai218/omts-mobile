@@ -69,7 +69,7 @@ export type AttendanceScanned = {
   messageCode: string;
   /** Cảnh báo kèm theo, ví dụ "Thiếu 1 người". */
   warning?: string | null;
-  /** Cách điểm điểm danh bao xa lúc quét, mét; null khi không có vị trí. */
+  /** Cách nơi điểm danh bao xa lúc quét, mét; null khi không có vị trí. */
   distanceMeters?: number | null;
 };
 

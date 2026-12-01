@@ -1,7 +1,8 @@
 import { useCallback } from "react";
-import { useNavigate, useSnackbar } from "zmp-ui";
+import { useLocation, useNavigate, useSnackbar } from "zmp-ui";
 
-import { routeForScan } from "@/utils/scanTargets";
+import { ATTENDANCE_SCAN_PATH, routeForScan, withScanId } from "@/utils/scanTargets";
+import { newOperationId } from "@/utils/operationId";
 import { scanQr, ScanUnavailable } from "@/services/zaloService";
 
 /**
@@ -11,11 +12,13 @@ import { scanQr, ScanUnavailable } from "@/services/zaloService";
 export function useScan() {
   const navigate = useNavigate();
   const { openSnackbar } = useSnackbar();
+  const { pathname } = useLocation();
 
   return useCallback(async () => {
     try {
       const to = routeForScan(await scanQr());
-      if (to) navigate(to);
+      // Đang ở màn kết quả điểm danh thì thay chính nó: Back không quay về một mã cũ đã hết hạn.
+      if (to) navigate(withScanId(to, newOperationId()), { replace: pathname === ATTENDANCE_SCAN_PATH });
       else openSnackbar({ text: "Mã QR này không phải mã của OMTS. Hãy quét mã in trên bao bì hàu.", type: "warning", duration: 5000 });
     } catch (err) {
       if (err instanceof ScanUnavailable && !err.insideZalo) {
@@ -23,5 +26,5 @@ export function useScan() {
         openSnackbar({ text: "Chỉ quét được khi mở trong Zalo. Bạn có thể nhập mã lô.", type: "info", duration: 5000 });
       }
     }
-  }, [navigate, openSnackbar]);
+  }, [navigate, openSnackbar, pathname]);
 }

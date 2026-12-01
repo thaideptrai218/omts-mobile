@@ -147,6 +147,24 @@ export async function zaloAccessToken(): Promise<string> {
   return token;
 }
 
+/**
+ * Access token của Zalo, hoặc null khi không lấy được (người dùng từ chối quyền, Zalo lỗi tạm thời). Khác `zaloAccessToken` ở chỗ không ném lỗi, để điểm danh vẫn
+ * gửi được lần quét không kèm token: máy chủ ghi lại lần quét và trả LOCATION_REQUIRED cùng yêu cầu điền sẵn. Dùng `insideZalo` để biết có thật sự ngoài Zalo không.
+ */
+export async function zaloAccessTokenOrNull(): Promise<string | null> {
+  try {
+    return await zaloAccessToken();
+  } catch {
+    return null;
+  }
+}
+
+/** Đang chạy trong webview của Zalo (hoặc có bản giả khi dev). Cùng cách nhận biết với SDK của Zalo: chữ "zalo" trong user agent. */
+export function insideZalo(): boolean {
+  if (fake()) return true;
+  return typeof navigator !== "undefined" && /zalo/i.test(navigator.userAgent);
+}
+
 export class PhonePermissionDeclined extends Error {
   constructor() {
     super("PHONE_DECLINED");

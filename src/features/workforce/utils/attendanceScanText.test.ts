@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeScanRefusal, needsManualReason, reasonFinished, refusedReasonText, requestErrorText, scanSuccessLine } from "@/features/workforce/utils/attendanceScanText";
+import { describeScanRefusal, fallbackRequestDraft, needsManualReason, reasonFinished, refusedReasonText, requestErrorText, scanSuccessLine } from "@/features/workforce/utils/attendanceScanText";
 import { ApiError } from "@/services/errors";
 import { routeForScan } from "@/utils/scanTargets";
 
@@ -10,8 +10,8 @@ const DRAFT = { type: "MissedCheckIn" as const, day: "2026-12-02", requestedTime
 
 describe("describeScanRefusal", () => {
   it("shows the server sentence with the distance for TOO_FAR and keeps the request draft", () => {
-    const r = describeScanRefusal(refused("TOO_FAR", "Bạn đang cách điểm điểm danh 820 m.", { distanceMeters: 820, allowedMeters: 150, scanAttemptId: "sa1", requestDraft: DRAFT }));
-    expect(r.text).toBe("Bạn đang cách điểm điểm danh 820 m.");
+    const r = describeScanRefusal(refused("TOO_FAR", "Bạn đang cách nơi điểm danh 820 m.", { distanceMeters: 820, allowedMeters: 150, scanAttemptId: "sa1", requestDraft: DRAFT }));
+    expect(r.text).toBe("Bạn đang cách nơi điểm danh 820 m.");
     expect(r.distanceMeters).toBe(820);
     expect(r.scanAttemptId).toBe("sa1");
     expect(r.requestDraft?.reasonPlaceholder).toBe("Tôi có mặt. Lý do: ");
@@ -75,7 +75,7 @@ describe("describeScanRefusal", () => {
 
 describe("session texts for the person in charge", () => {
   it("shows the server reason and falls back to an app sentence per code", () => {
-    expect(refusedReasonText({ reasonCode: "TOO_FAR", reason: "Quá xa điểm điểm danh" })).toBe("Quá xa điểm điểm danh");
+    expect(refusedReasonText({ reasonCode: "TOO_FAR", reason: "Quá xa nơi điểm danh" })).toBe("Quá xa nơi điểm danh");
     expect(refusedReasonText({ reasonCode: "DEVICE_USED", reason: "Device used" })).toContain("Điện thoại");
     expect(refusedReasonText({ reasonCode: "NEW_CODE", reason: "" })).toBe("Bị từ chối");
   });
@@ -88,7 +88,7 @@ describe("session texts for the person in charge", () => {
 
 describe("scan success and request reason", () => {
   it("writes the success line with and without a distance", () => {
-    expect(scanSuccessLine("KNL000123", "06:15", true, 35)).toBe("Vào ca lúc 06:15 ở kế hoạch KNL000123, cách điểm điểm danh 35 m.");
+    expect(scanSuccessLine("KNL000123", "06:15", true, 35)).toBe("Vào ca lúc 06:15 ở kế hoạch KNL000123, cách nơi điểm danh 35 m.");
     expect(scanSuccessLine("KNL000123", "11:00", false, null)).toBe("Ra ca lúc 11:00 ở kế hoạch KNL000123.");
   });
   it("needs the employee to write past the suggested start", () => {
@@ -111,13 +111,32 @@ describe("routeForScan for session codes", () => {
 });
 
 describe("service failures of a scan", () => {
-  it("shows Vietnamese text when Zalo does not answer, whatever the English detail says", () => {
-    const r = describeScanRefusal(new ApiError(503, "MSG04", "Zalo did not answer"));
-    expect(r.text).toBe("Zalo chưa trả lời nên chưa ghi giờ được. Hãy quét lại sau ít phút.");
-    expect(r.requestDraft).toBeNull();
+  const CODE = "OMTS-PLAN.0123456789abcdef0123456789abcdef.0123456789abcdef0123456789abcdef.OUT.1790000000." + "A".repeat(64);
+  const NOW = new Date("2026-12-02T06:15:30+07:00");
+
+  it("shows Vietnamese text when Zalo does not answer, whatever the English detail says, and offers a request without evidence", () => {
+    const r = describeScanRefusal(new ApiError(503, "MSG04", "Zalo did not answer"), CODE, NOW);
+    expect(r.text).toContain("Zalo chưa trả lời");
+    expect(r.requestDraft).toMatchObject({ type: "MissedCheckOut", day: "2026-12-02", requestedTime: "06:15", planCode: "" });
+    expect(r.requestDraft?.scanAttemptId).toBeUndefined();
+    expect(r.hint).toBeNull();
   });
-  it("tells the employee they scanned too fast on 429", () => {
-    expect(describeScanRefusal(new ApiError(429, "TOO_MANY_REQUESTS", "x")).text).toBe("Bạn quét quá nhanh, thử lại sau ít phút.");
+  it("offers no request when the scanned text is not an attendance code", () => {
+    expect(describeScanRefusal(new ApiError(503, "MSG04", "x"), "not-a-code", NOW).requestDraft).toBeNull();
+    expect(fallbackRequestDraft("OMTS-PLAN.a.b.IN.1.c", NOW)?.type).toBe("MissedCheckIn");
+  });
+  it("tells the employee they scanned too fast on 429, with no scan-again hint", () => {
+    const r = describeScanRefusal(new ApiError(429, "TOO_MANY_REQUESTS", "x"));
+    expect(r.text).toBe("Bạn quét quá nhanh, thử lại sau ít phút.");
+    expect(r.hint).toBeNull();
+  });
+  it("gives a hint that fits each case", () => {
+    expect(describeScanRefusal(new ApiError(409, "MSG03", "x")).hint).toBeNull();
+    expect(describeScanRefusal(new ApiError(400, "MSG-LABOR-13", "x", { reasonCode: "CODE_EXPIRED", requestDraft: DRAFT, scanAttemptId: "sa1" })).hint).toContain("Quét lại mã đang hiện");
+    expect(describeScanRefusal(refused("SESSION_CLOSED", "x")).hint).toContain("mở mã mới");
+    expect(describeScanRefusal(refused("STILL_CHECKED_IN", "x")).hint).toContain("điểm danh hộ");
+    // The request button is the next step when the server kept the scan: no extra hint.
+    expect(describeScanRefusal(refused("TOO_FAR", "Bạn đang cách nơi điểm danh 820 m.", { scanAttemptId: "sa1", requestDraft: DRAFT })).hint).toBeNull();
   });
   it("keeps the request draft when the location is missing and the server sends a null distance", () => {
     const r = describeScanRefusal(refused("LOCATION_REQUIRED", "x", { scanAttemptId: "sa1", requestDraft: { ...DRAFT, distanceMeters: null } }));

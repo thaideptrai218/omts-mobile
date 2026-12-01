@@ -32,26 +32,54 @@ export function shouldReplaceCode(shown: Pick<ShownCode, "until"> | null, now: n
 
 export type SessionState = "open" | "ended" | "closed";
 
-/** Phiên đã đóng, đã hết giờ mà chưa đóng (gia hạn hoặc đóng được), hoặc đang mở. Máy chủ quyết định qua `isOpen`; đồng hồ máy chỉ để đếm ngược. */
-export function sessionState(session: Pick<AttendanceSession, "isOpen" | "closedAt" | "expiresAt">, now: number): SessionState {
-  if (session.closedAt) return "closed";
-  return session.isOpen && Date.parse(session.expiresAt) > now ? "open" : "ended";
+/**
+ * Phiên đang mở, đã hết giờ mà chưa đóng (gia hạn hoặc đóng được), hoặc đã đóng (kể cả đóng ở nơi khác: máy chủ không còn phiên nữa, `gone`).
+ * Chỉ máy chủ quyết định: mở khi `isOpen` và còn mã (`hasCode`); đồng hồ máy không tham gia, vì máy có thể lệch giờ.
+ */
+export function sessionState(session: Pick<AttendanceSession, "isOpen" | "closedAt">, hasCode: boolean, gone = false): SessionState {
+  if (gone || session.closedAt) return "closed";
+  return session.isOpen && hasCode ? "open" : "ended";
 }
 
-/** Mili giây còn lại của phiên; 0 khi đã hết giờ hoặc đã đóng. */
-export function sessionRemainingMs(session: Pick<AttendanceSession, "closedAt" | "expiresAt">, now: number): number {
+/**
+ * Chênh lệch giữa đồng hồ máy chủ và đồng hồ máy, mili giây (máy chủ trừ máy), tính từ mã vừa nhận: mã được cấp lúc `expiresAt - lifetime`, và ta nhận nó lúc `receivedAt`.
+ * Chỉ để đếm ngược "Phiên còn mm:ss" cho đúng giờ máy chủ; 0 khi chưa có mã.
+ */
+export function serverOffsetMs(code: { expiresAt: string; lifetimeSeconds: number } | null, receivedAt: number): number {
+  if (!code) return 0;
+  const issued = Date.parse(code.expiresAt) - code.lifetimeSeconds * 1000;
+  return Number.isNaN(issued) ? 0 : issued - receivedAt;
+}
+
+/** Mili giây còn lại của phiên theo giờ máy chủ (`offsetMs` từ `serverOffsetMs`); 0 khi đã hết giờ hoặc đã đóng. */
+export function sessionRemainingMs(session: Pick<AttendanceSession, "closedAt" | "expiresAt">, now: number, offsetMs = 0): number {
   if (session.closedAt) return 0;
-  return Math.max(0, Date.parse(session.expiresAt) - now);
+  return Math.max(0, Date.parse(session.expiresAt) - (now + offsetMs));
 }
 
-/** Còn gia hạn được: phiên chưa đóng và giờ hết hạn hiện tại chưa chạm mức 4 giờ kể từ lúc mở (máy chủ vẫn là nơi quyết định cuối cùng: SESSION_TOO_LONG). */
-export function canExtendSession(session: Pick<AttendanceSession, "closedAt" | "openedAt" | "expiresAt">): boolean {
+/**
+ * Còn gia hạn được: phiên chưa đóng và máy chủ cho (`canExtend`). Backend cũ không gửi `canExtend` thì tự tính: giờ hết hạn hiện tại chưa chạm mức
+ * 4 giờ kể từ lúc mở (máy chủ vẫn là nơi quyết định cuối cùng: SESSION_TOO_LONG).
+ */
+export function canExtendSession(session: Pick<AttendanceSession, "closedAt" | "openedAt" | "expiresAt" | "canExtend">): boolean {
   if (session.closedAt) return false;
+  if (typeof session.canExtend === "boolean") return session.canExtend;
   return Date.parse(session.expiresAt) < Date.parse(session.openedAt) + MAX_SESSION_MS;
+}
+
+/**
+ * Một lần hỏi phiên chỉ được áp dụng khi nó là lần hỏi mới nhất và không có gia hạn hay đóng nào chạy xen vào: lần hỏi bắt đầu trước khi gia hạn xong có thể
+ * trả giờ hết hạn cũ, ghi đè giờ mới.
+ */
+export function shouldApplyPoll(p: { pollId: number; latestPollId: number; epochAtStart: number; epochNow: number }): boolean {
+  return p.pollId === p.latestPollId && p.epochAtStart === p.epochNow;
 }
 
 /** "Đã quét 3/5". */
 export const scannedText = (session: Pick<AttendanceSession, "scannedCount" | "memberCount">) => `Đã quét ${session.scannedCount}/${session.memberCount}`;
+
+/** "cách 35 m", hoặc "không có vị trí" khi lần quét không lấy được vị trí (không viết "cách không có vị trí"). */
+export const distanceLabel = (meters: number | null | undefined) => (meters === null || meters === undefined ? "không có vị trí" : `cách ${distanceText(meters)}`);
 
 /** "35 m", "1,2 km", hoặc "không có vị trí" khi lần quét không lấy được vị trí. */
 export function distanceText(meters: number | null | undefined): string {

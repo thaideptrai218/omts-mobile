@@ -23,10 +23,19 @@ export function originTokenFrom(text: string): string | null {
  */
 const PLAN_ATTENDANCE_CODE = /^OMTS-PLAN\.[0-9a-f]{32}(\.[0-9a-f]{32})?\.(IN|OUT)\.\d+\.[0-9A-F]{64}$/;
 
+/** Màn kết quả điểm danh. */
+export const ATTENDANCE_SCAN_PATH = "/account/attendance-scan";
+
+/**
+ * Gắn mã định danh của lần quét vào đường dẫn điểm danh. Mỗi lần người dùng quét là một lần mới kể cả khi quét lại đúng mã cũ; màn kết quả dùng mã này
+ * (không dùng nội dung mã QR) để biết lần quét đã gửi hay chưa. Đường dẫn khác giữ nguyên.
+ */
+export const withScanId = (route: string, scanId: string) => (route.startsWith(`${ATTENDANCE_SCAN_PATH}?`) ? `${route}&scan=${encodeURIComponent(scanId)}` : route);
+
 /** Đường dẫn trong app cho nội dung vừa quét, hoặc null khi mã không thuộc OMTS. */
 export function routeForScan(content: string): string | null {
   const value = content.trim();
-  if (PLAN_ATTENDANCE_CODE.test(value)) return `/account/attendance-scan?code=${encodeURIComponent(value)}`;
+  if (PLAN_ATTENDANCE_CODE.test(value)) return `${ATTENDANCE_SCAN_PATH}?code=${encodeURIComponent(value)}`;
   const token = originTokenFrom(content);
   if (token) return `/trace?origin=${encodeURIComponent(token)}`;
   return null;

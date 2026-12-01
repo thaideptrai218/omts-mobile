@@ -3,8 +3,8 @@ import type { PlanMember, WorkDayPlan } from "@/features/workforce/models/WorkDa
 import { describe, expect, it } from "vitest";
 
 import {
-  canExtendSession, canOpenSession, CODE_EARLY_MS, countdownText, distanceText, MAX_SESSION_MS, pendingMembers, ringFraction, scannedText, sessionRemainingMs,
-  sessionState, shouldReplaceCode, wasRefused,
+  canExtendSession, canOpenSession, CODE_EARLY_MS, countdownText, distanceLabel, distanceText, MAX_SESSION_MS, pendingMembers, ringFraction, scannedText, serverOffsetMs,
+  sessionRemainingMs, sessionState, shouldApplyPoll, shouldReplaceCode, wasRefused,
 } from "@/features/workforce/utils/attendanceSession";
 
 const T0 = Date.parse("2026-12-02T06:00:00+07:00");
@@ -41,16 +41,30 @@ describe("ringFraction and shouldReplaceCode", () => {
 });
 
 describe("session state and countdown", () => {
-  it("is open until the end time, ended after it, closed once closed", () => {
-    expect(sessionState(session(), T0)).toBe("open");
-    expect(sessionState(session(), T0 + 16 * 60000)).toBe("ended");
-    expect(sessionState(session({ isOpen: false }), T0)).toBe("ended");
-    expect(sessionState(session({ closedAt: new Date(T0).toISOString(), isOpen: false }), T0)).toBe("closed");
+  it("is open when the server says so and still sends a code, ended without a code, closed once closed", () => {
+    expect(sessionState(session(), true)).toBe("open");
+    expect(sessionState(session(), false)).toBe("ended");
+    expect(sessionState(session({ isOpen: false }), true)).toBe("ended");
+    expect(sessionState(session({ closedAt: new Date(T0).toISOString(), isOpen: false }), false)).toBe("closed");
+  });
+  it("does not let the device clock decide: past the end time by the phone clock it stays open until the server says otherwise", () => {
+    expect(sessionState(session({ expiresAt: new Date(T0 - 60_000).toISOString() }), true)).toBe("open");
+  });
+  it("is closed when the server no longer has the session (404 on the poll), even though the last answer said open", () => {
+    expect(sessionState(session(), true, true)).toBe("closed");
   });
   it("counts the remaining time, zero when ended or closed", () => {
     expect(sessionRemainingMs(session(), T0 + 60_000)).toBe(14 * 60000);
     expect(sessionRemainingMs(session(), T0 + 20 * 60000)).toBe(0);
     expect(sessionRemainingMs(session({ closedAt: new Date(T0).toISOString() }), T0)).toBe(0);
+  });
+  it("corrects the countdown for a phone clock that is off from the server clock", () => {
+    // Code issued at server time T0, received when the phone clock read T0 - 120 s (phone 2 minutes slow).
+    const code = { expiresAt: new Date(T0 + 30_000).toISOString(), lifetimeSeconds: 30 };
+    const offset = serverOffsetMs(code, T0 - 120_000);
+    expect(offset).toBe(120_000);
+    expect(sessionRemainingMs(session(), T0 - 120_000 + 60_000, offset)).toBe(14 * 60000);
+    expect(serverOffsetMs(null, T0)).toBe(0);
   });
   it("offers Gia han until the session reaches four hours from opening", () => {
     expect(canExtendSession(session())).toBe(true);
@@ -58,8 +72,23 @@ describe("session state and countdown", () => {
     expect(canExtendSession(session({ expiresAt: new Date(T0 + MAX_SESSION_MS).toISOString() }))).toBe(false);
     expect(canExtendSession(session({ closedAt: new Date(T0).toISOString() }))).toBe(false);
   });
+  it("trusts canExtend of the server when it is sent", () => {
+    expect(canExtendSession(session({ canExtend: false }))).toBe(false);
+    expect(canExtendSession(session({ canExtend: true, expiresAt: new Date(T0 + MAX_SESSION_MS).toISOString() }))).toBe(true);
+    expect(canExtendSession(session({ canExtend: true, closedAt: new Date(T0).toISOString() }))).toBe(false);
+  });
   it("writes the scanned counter", () => {
     expect(scannedText(session())).toBe("Đã quét 3/5");
+  });
+});
+
+describe("shouldApplyPoll", () => {
+  it("applies only the newest poll that no extend or close overlapped", () => {
+    expect(shouldApplyPoll({ pollId: 3, latestPollId: 3, epochAtStart: 0, epochNow: 0 })).toBe(true);
+    // A newer poll has started: the older result arriving late is dropped.
+    expect(shouldApplyPoll({ pollId: 2, latestPollId: 3, epochAtStart: 0, epochNow: 0 })).toBe(false);
+    // Started before the extension finished: it may carry the old end time.
+    expect(shouldApplyPoll({ pollId: 3, latestPollId: 3, epochAtStart: 0, epochNow: 1 })).toBe(false);
   });
 });
 
@@ -70,6 +99,10 @@ describe("distanceText", () => {
     expect(distanceText(1250)).toBe("1,3 km");
     expect(distanceText(null)).toBe("không có vị trí");
     expect(distanceText(undefined)).toBe("không có vị trí");
+  });
+  it("labels a list row with cách only when there is a distance", () => {
+    expect(distanceLabel(35)).toBe("cách 35 m");
+    expect(distanceLabel(null)).toBe("không có vị trí");
   });
 });
 

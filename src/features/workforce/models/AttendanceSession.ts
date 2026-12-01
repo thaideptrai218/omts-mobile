@@ -22,6 +22,10 @@ export type AttendanceSession = {
   requireLocation: boolean;
   memberCount: number;
   scannedCount: number;
+  /** Máy chủ nói gia hạn được hay không (chưa chạm mức 4 giờ). Backend cũ không gửi: app tự tính từ giờ mở. */
+  canExtend?: boolean;
+  /** Khoảng cách tối đa được chấp nhận, mét: bán kính cộng sai số. Backend cũ không gửi: dùng `radiusMeters`. */
+  allowedMeters?: number | null;
 };
 
 /** Mở phiên: Mini App gửi hai token của Zalo; máy chủ tự đổi `locationToken` ra tọa độ. */
@@ -66,7 +70,8 @@ export type AttendanceSessionLive = {
 /** Nội dung nhân viên gửi khi quét: mã QR và hai token vị trí, cộng mã máy giữ ổn định trên điện thoại. */
 export type AttendanceScanBody = {
   code: string;
-  zaloAccessToken: string;
+  /** Thiếu khi điện thoại không lấy được token: máy chủ trả LOCATION_REQUIRED kèm yêu cầu điền sẵn. */
+  zaloAccessToken?: string;
   locationToken?: string;
   deviceId: string;
 };
@@ -76,8 +81,10 @@ export type AttendanceRequestDraft = {
   type: EmployeeRequestType;
   day: string;
   requestedTime: string;
-  scanAttemptId: string;
+  /** Thiếu khi lần quét chưa được máy chủ ghi lại (Zalo không trả lời): yêu cầu gửi không kèm bằng chứng. */
+  scanAttemptId?: string;
   planId: string;
+  /** Rỗng khi chưa biết kế hoạch. */
   planCode: string;
   reasonCode: string;
   /** Đầu câu lý do để nhân viên viết tiếp. */
@@ -94,6 +101,8 @@ export type ScanRefusal = {
   requestDraft: AttendanceRequestDraft | null;
   /** Gợi ý mở cài đặt quyền vị trí của Zalo. */
   locationHelp: boolean;
+  /** Việc nên làm tiếp, riêng cho từng trường hợp; null khi câu chính đã đủ (đã ghi giờ, quét quá nhanh, Zalo không trả lời). */
+  hint: string | null;
 };
 
 /** Một việc của nhân viên trong ngày hôm nay (thẻ "Việc hôm nay" ở trang chủ). */

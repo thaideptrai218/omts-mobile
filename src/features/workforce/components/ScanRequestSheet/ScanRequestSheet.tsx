@@ -35,7 +35,7 @@ export function ScanRequestSheet({ draft, visible, onClose, onSent }: { draft: A
     setBusy(true);
     setError("");
     try {
-      await submitAttendanceRequest({ type: draft.type, day: draft.day, requestedTime: draft.requestedTime.slice(0, 5), reason: reason.trim(), clientOperationId: operationId, scanAttemptId: draft.scanAttemptId });
+      await submitAttendanceRequest({ type: draft.type, day: draft.day, requestedTime: draft.requestedTime.slice(0, 5), reason: reason.trim(), clientOperationId: operationId, ...(draft.scanAttemptId ? { scanAttemptId: draft.scanAttemptId } : {}) });
       onSent();
     } catch (e) {
       setError(requestErrorText(e));
@@ -44,13 +44,15 @@ export function ScanRequestSheet({ draft, visible, onClose, onSent }: { draft: A
 
   return <Sheet visible={visible} onClose={() => { if (!busy) onClose(); }} autoHeight mask handler swipeToClose={!busy} maskClosable={!busy} title="Gửi yêu cầu chấm công">
     <div className="sheet-form form workforce-sheet">
-      <p className="form__hint">Giờ chưa được ghi. Người phụ trách hoặc Chủ HTX sẽ xem yêu cầu này cùng thông tin lần quét rồi duyệt hoặc từ chối.</p>
+      <p className="form__hint">{draft.scanAttemptId
+        ? "Giờ chưa được ghi. Người phụ trách hoặc Chủ HTX sẽ xem yêu cầu này cùng thông tin lần quét rồi duyệt hoặc từ chối."
+        : "Giờ chưa được ghi. Yêu cầu này không kèm thông tin lần quét vì Zalo chưa trả lời; người duyệt sẽ dựa vào lý do bạn viết."}</p>
       <Facts items={[
         ["Loại", REQUEST_TYPE_TEXT[draft.type]],
-        ["Kế hoạch", draft.planCode],
+        ["Kế hoạch", draft.planCode || null],
         ["Ngày", date(draft.day)],
         ["Giờ quét", draft.requestedTime.slice(0, 5)],
-        ["Khoảng cách", draft.distanceMeters === null || draft.distanceMeters === undefined ? null : `cách điểm điểm danh ${distanceText(draft.distanceMeters)}`],
+        ["Khoảng cách", draft.distanceMeters === null || draft.distanceMeters === undefined ? null : `cách nơi điểm danh ${distanceText(draft.distanceMeters)}`],
       ]} />
       <Input.TextArea label="Lý do (viết tiếp câu có sẵn)" maxLength={500} value={reason} disabled={busy} onChange={(e) => setReason(e.target.value)} />
       <FormError text={error} />
