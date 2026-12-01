@@ -7,6 +7,7 @@ import { Badge } from "@/components/Badge/Badge";
 import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
 import { Empty } from "@/components/Empty/Empty";
 import { Facts } from "@/components/Facts/Facts";
+import { LocationPreview } from "@/components/LocationPreview/LocationPreview";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { ReasonSheet } from "@/components/ReasonSheet/ReasonSheet";
@@ -17,6 +18,7 @@ import { useAction } from "@/hooks/useAction";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { date, dateTime, money, num } from "@/utils/format";
+import { getRaft } from "@/features/farming/services/farmService";
 import { MetaLines } from "@/features/purchasing/components/MetaLines/MetaLines";
 import {
   checkLotPublish,
@@ -98,6 +100,7 @@ function LotTracePage() {
         {(t) => (
           <>
             <LotSummary trace={t} />
+            <RaftLocationSection raftId={t.raftId} raftCode={t.raftCode} zone={`${t.zoneCode} · ${t.zoneName}`} />
 
             {(t.canPublish || t.canWithdraw || t.withdrawnAt) && (
               <Actions>
@@ -253,6 +256,25 @@ function LotSummary({ trace: t }: { trace: LotTrace }) {
           ...correctionLines(t.corrections).map((c): [string, string] => ["Sửa dữ liệu thu hoạch", c]),
         ])}
       />
+    </Section>
+  );
+}
+
+/**
+ * Vị trí bè nuôi của lô trên bản đồ, như trang truy xuất công khai. Lô chỉ mang mã bè nên đọc tọa độ ở bè (`GET api/rafts/{id}`); bè chưa có tọa độ thì
+ * nói rõ, đọc bè lỗi (ví dụ không có quyền xem bè) thì không hiện mục này.
+ */
+function RaftLocationSection({ raftId, raftCode, zone }: { raftId: string; raftCode: string; zone: string }) {
+  const raft = useLoad(() => getRaft(raftId), [raftId]);
+  if (raft.error || !raft.data) return null;
+  const { latitude, longitude } = raft.data;
+  return (
+    <Section title="Vị trí bè nuôi">
+      {latitude !== null && longitude !== null ? (
+        <LocationPreview label={`Bè ${raftCode}`} latitude={latitude} longitude={longitude} note={`Vùng ${zone}.`} />
+      ) : (
+        <p className="form__hint">Bè {raftCode} chưa có vị trí trên bản đồ. Cập nhật vị trí ở màn bè để trang truy xuất công khai hiện được.</p>
+      )}
     </Section>
   );
 }

@@ -82,3 +82,55 @@ export function minutesUntilStart(plan: Pick<WorkDayPlan, "startsAt">, now: numb
   const left = Math.floor((new Date(plan.startsAt).getTime() - now) / 60000);
   return left > 0 ? left : null;
 }
+
+/** Chữ trên nút ghi nhận khi kế hoạch chưa chốt lịch. */
+export const RECORD_LOCK_TEXT = "Chốt lịch trước";
+
+/** Chữ trên nút ghi nhận khi chưa đến ngày làm của kế hoạch. */
+export const RECORD_NOT_YET_TEXT = "Chưa đến ngày làm";
+
+/** Ghi nhận từ kế hoạch được ngay (`open`), phải chốt lịch trước (`needsLock`), hay chưa đến ngày làm (`notYet`). */
+export type RecordGate = "open" | "needsLock" | "notYet";
+
+/**
+ * Máy chủ chỉ cho ghi nhận từ kế hoạch (thả giống, thu hoạch, ươm giống) vào đúng ngày làm: ngày làm sau hôm nay thì từ chối PLAN_NOT_RUNNING
+ * "chưa đến ngày"; hôm nay mà kế hoạch còn Chưa đủ người hoặc Đủ người thì từ chối PLAN_NOT_LOCKED. Chỉ áp dụng khi máy chủ có chốt lịch
+ * (có `canLock` hoặc `canUnlock`): backend cũ không gửi, ghi nhận như trước. `today` là ngày yyyy-MM-dd theo giờ Việt Nam; `workDate` có thể kèm giờ.
+ */
+export function recordGate(plan: Pick<WorkDayPlan, "status" | "workDate" | "allowed">, today: string): RecordGate {
+  if (plan.allowed.canLock === undefined && plan.allowed.canUnlock === undefined) return "open";
+  if (plan.status !== "Staffing" && plan.status !== "Ready" && plan.status !== "Locked") return "open";
+  const day = plan.workDate.slice(0, 10);
+  if (day > today) return "notYet";
+  return day === today && plan.status !== "Locked" ? "needsLock" : "open";
+}
+
+/** Người dùng không chốt được lịch (`canLock` false): nhờ người phụ trách. `canLock` chưa biết (không tải được kế hoạch) thì vẫn thử chốt. */
+export const canLockPlan = (plan: Pick<WorkDayPlan, "allowed"> | null | undefined) => plan?.allowed.canLock !== false;
+
+/** "Nhờ người phụ trách Nguyễn Văn A chốt lịch." */
+export const askResponsibleText = (plan: Pick<WorkDayPlan, "responsible"> | null | undefined) =>
+  `Nhờ người phụ trách${plan?.responsible.name ? ` ${plan.responsible.name}` : ""} chốt lịch.`;
+
+/** Câu giải thích dưới nút ghi nhận khi chưa ghi được (`action` như "ghi phiên thả giống"): chưa đến ngày, chưa chốt lịch, hoặc nhờ người phụ trách chốt. */
+export function recordGateHint(plan: Pick<WorkDayPlan, "code" | "workDate" | "allowed" | "responsible">, gate: Exclude<RecordGate, "open">, action: string): string {
+  if (gate === "notYet") return `Kế hoạch ${plan.code} làm ngày ${date(plan.workDate)}. Chưa đến ngày làm nên chưa ${action} được.`;
+  return canLockPlan(plan)
+    ? `Kế hoạch ${plan.code} chưa chốt lịch. Hãy chốt lịch trước rồi ${action}.`
+    : `Kế hoạch ${plan.code} chưa chốt lịch. ${askResponsibleText(plan)}`;
+}
+
+/** Kế hoạch cần chốt lịch mà máy chủ nêu trong lỗi PLAN_NOT_LOCKED, kèm câu tiếng Việt của máy chủ. */
+export type PlanLockRequest = { planId: string; planCode: string; sentence: string };
+
+const PLAN_NOT_LOCKED_SENTENCE = "Kế hoạch chưa chốt lịch nên chưa ghi nhận được. Hãy chốt lịch trước.";
+const VIETNAMESE_SENTENCE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
+/** Đọc lỗi 409 PLAN_NOT_LOCKED của lúc ghi nhận; null với mọi lỗi khác hoặc khi lỗi không nêu kế hoạch. */
+export function planLockRequestOf(error: unknown): PlanLockRequest | null {
+  if (!isApiError(error) || error.status !== 409 || error.details.reasonCode !== "PLAN_NOT_LOCKED") return null;
+  const { planId, planCode, detail } = error.details;
+  if (typeof planId !== "string" || !planId) return null;
+  const sentence = typeof detail === "string" && VIETNAMESE_SENTENCE.test(detail) ? detail : PLAN_NOT_LOCKED_SENTENCE;
+  return { planId, planCode: typeof planCode === "string" ? planCode : "", sentence };
+}

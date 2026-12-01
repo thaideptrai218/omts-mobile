@@ -1,0 +1,24 @@
+// Bản đồ chỉ để xem: khung nhỏ trong trang (không nuốt thao tác cuộn), khung lớn trong sheet để kéo và phóng.
+.point-map {
+  display: grid;
+  gap: 8px;
+}
+
+.point-map__canvas {
+  width: 100%;
+  height: 12rem;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--line);
+
+  // Giữ dòng ghi nguồn bản đồ của nhà cung cấp, đủ cỡ để đọc.
+  .vietmapgl-ctrl-attrib {
+    font-size: 0.9375rem;
+    line-height: 1.5rem;
+  }
+}
+
+.point-map__canvas--large {
+  height: 60vh;
+  min-height: 16rem;
+}

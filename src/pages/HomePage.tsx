@@ -62,9 +62,7 @@ function HomePage() {
           scene
         />
         <div className="screen__body">
-          <div className="card">
-            <TraceLookup />
-          </div>
+          <TraceLookup />
           <div className="card link-box">
             <p className="link-box__text">
               Nhân viên HTX và thương lái: liên kết tài khoản Zalo một lần để

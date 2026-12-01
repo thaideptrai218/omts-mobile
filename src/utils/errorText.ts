@@ -294,13 +294,15 @@ const PLAN_REASON: Record<string, string> = {
   CONFIRM_SHORT: "Kế hoạch còn thiếu người. Hãy xác nhận nếu vẫn muốn chốt lịch.",
   STILL_CHECKED_IN: "Bạn chưa chấm công ra ở kế hoạch trước. Quét mã ra ca của kế hoạch đó trước, hoặc báo người phụ trách.",
   WRONG_PLAN: "Mã này là của kế hoạch khác, không phải kế hoạch bạn đang làm. Hãy quét đúng mã của kế hoạch bạn đang làm, hoặc báo người phụ trách.",
+  // Kế hoạch có ca làm: mã vào ca chỉ quét được trong khung giờ vào ca của ca đó (máy chủ thường gửi sẵn câu có tên ca và giờ).
+  OUTSIDE_CHECK_IN_WINDOW: "Chưa đến hoặc đã qua giờ vào ca của kế hoạch này nên chưa chấm công vào được. Hãy quét lại trong giờ vào ca, hoặc nhờ người phụ trách điểm danh hộ.",
 };
 
 /** Có dấu tiếng Việt: máy chủ viết sẵn câu cho người dùng thì hiện nguyên văn, bản cũ còn gửi tiếng Anh thì dùng câu của app. */
 const VIETNAMESE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
-/** Lý do mà máy chủ viết sẵn câu tiếng Việt xưng "Bạn" kèm mã kế hoạch, giờ: hiện nguyên văn khi có. */
-const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN"]);
+/** Lý do mà máy chủ viết sẵn câu tiếng Việt kèm mã kế hoạch, tên ca hoặc giờ: hiện nguyên văn khi có. */
+const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN", "OUTSIDE_CHECK_IN_WINDOW"]);
 
 /**
  * Chữ tiếng Việt cho từng mã lỗi backend (`UserMessages.cs`). Mã có tham số mà server chỉ đưa vào `detail`
