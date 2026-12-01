@@ -1,5 +1,5 @@
 import type { CheckoutOrderParams, CustomPaymentEvent, CustomPaymentSelection, FakeZalo, FakeZaloWindow, PhotoSource } from "@/models/Zalo";
-import { CheckoutSDK, chooseImage, EventName, events, getAccessToken, getLocation, getPhoneNumber, openDocument, openPermissionSetting, openPhone, saveImageToGallery, scanQRCode } from "zmp-sdk/apis";
+import { CheckoutSDK, chooseImage, EventName, events, getAccessToken, getLocation, getPhoneNumber, keepScreen, openDocument, openPermissionSetting, openPhone, saveImageToGallery, scanQRCode } from "zmp-sdk/apis";
 
 /** Chỉ gọi sau khi người dùng bấm nút và đã được giải thích mục đích lấy vị trí. */
 export async function zaloLocationToken(): Promise<string> {
@@ -10,6 +10,31 @@ export async function zaloLocationToken(): Promise<string> {
     return token;
   } catch {
     throw new Error("Chưa lấy được vị trí. Vui lòng mở trong Zalo, cho phép chia sẻ vị trí và bật định vị trên điện thoại; hoặc chọn điểm trên bản đồ.");
+  }
+}
+
+/**
+ * Token vị trí cho điểm danh, hoặc null khi không lấy được (từ chối quyền, tắt định vị, ngoài Zalo). Không ném lỗi: máy chủ quyết định
+ * (LOCATION_REQUIRED) và vẫn ghi lại lần quét để nhân viên gửi yêu cầu chấm công. Token dùng một lần và sống ngắn, nên gọi ngay trước khi gửi.
+ */
+export async function zaloLocationTokenOrNull(): Promise<string | null> {
+  const f = fake();
+  if (f) return f.locationToken ?? null;
+  try {
+    const { token } = await getLocation();
+    return token || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Giữ màn hình sáng khi đang hiện mã QR điểm danh. SDK hoặc quyền không có thì bỏ qua, màn hình vẫn dùng được. */
+export async function keepScreenAwake(on: boolean): Promise<void> {
+  if (fake()) return;
+  try {
+    await keepScreen({ keepScreenOn: on });
+  } catch {
+    // Zalo bản cũ hoặc ngoài Zalo: không giữ sáng được.
   }
 }
 
@@ -133,6 +158,24 @@ export async function zaloAccessToken(): Promise<string> {
   }
   if (!token) throw new NotInZalo();
   return token;
+}
+
+/**
+ * Access token của Zalo, hoặc null khi không lấy được (người dùng từ chối quyền, Zalo lỗi tạm thời). Khác `zaloAccessToken` ở chỗ không ném lỗi, để điểm danh vẫn
+ * gửi được lần quét không kèm token: máy chủ ghi lại lần quét và trả LOCATION_REQUIRED cùng yêu cầu điền sẵn. Dùng `insideZalo` để biết có thật sự ngoài Zalo không.
+ */
+export async function zaloAccessTokenOrNull(): Promise<string | null> {
+  try {
+    return await zaloAccessToken();
+  } catch {
+    return null;
+  }
+}
+
+/** Đang chạy trong webview của Zalo (hoặc có bản giả khi dev). Cùng cách nhận biết với SDK của Zalo: chữ "zalo" trong user agent. */
+export function insideZalo(): boolean {
+  if (fake()) return true;
+  return typeof navigator !== "undefined" && /zalo/i.test(navigator.userAgent);
 }
 
 export class PhonePermissionDeclined extends Error {

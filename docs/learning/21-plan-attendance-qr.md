@@ -42,3 +42,20 @@ Mã nguồn: `PlanAttendance` (khối điểm danh), `PlanAttendanceCode` (sheet
 - SRS cần ghi cách điểm danh mới thay LABOR-07 và cách ghi `PlanCode`.
 - Backend vẫn giữ API mã QR cá nhân cũ (`GET api/me/attendance-qr`) cho app nhân viên; mobile không gọi nữa.
 - Chưa thử trong Zalo: cần deploy backend và cấp quyền quét QR cho Mini App.
+
+## Cập nhật 02/12/2026: phiên điểm danh có kiểm tra vị trí (OMTS-223)
+
+Cần backend `feat/qr-attendance-location` (hợp đồng ở `omts-web/plans/261201-1640-qr-attendance-location/backend-contract.md`). Triển khai cùng lúc, vì mã QR cũ (không có phần phiên) hết dùng được.
+
+- **Người phụ trách**: nút đổi thành **Mở mã vào ca** / **Mở mã ra ca** (chỉ kế hoạch Đã chốt hoặc Đang làm, đúng ngày làm). Đã có phiên chưa đóng thì vào thẳng; chưa có thì hộp xác nhận giải thích
+  rồi mới xin vị trí của Zalo (`getLocation` + `getAccessToken`), máy chủ đổi token ra tọa độ và mở phiên. Màn QR toàn màn (`AttendanceSessionScreen`) hỏi `attendance-sessions/current` mỗi 5 giây:
+  mã đổi mỗi 30 giây có vòng đếm ngược, "Phiên còn mm:ss", **Gia hạn** (tới 4 giờ kể từ lúc mở), **Đóng phiên**, "Đã quét n/m", "Bị từ chối" kèm lý do và khoảng cách, "Chưa quét" kèm nút **Ghi tay**
+  (người từng bị từ chối thì bắt nhập lý do). Màn giữ sáng bằng `keepScreen` của SDK.
+- **Nhân viên**: trang chủ có ô **Chấm công · Quét mã** và thẻ **Việc hôm nay**. Quét xong màn "Đang kiểm tra vị trí…" lấy token vị trí rồi gửi `{ code, zaloAccessToken, locationToken, deviceId }`.
+  `deviceId` là UUID tạo một lần, giữ trong `nativeStorage` (dự phòng `localStorage`). Không lấy được vị trí thì vẫn gửi không kèm token: máy chủ ghi lại lần quét bị từ chối (`LOCATION_REQUIRED`)
+  để nhân viên gửi yêu cầu chấm công, và màn có nút mở cài đặt quyền vị trí của Zalo.
+- **Bị từ chối**: màn kết quả nói rõ lý do (quá xa kèm số mét, máy đã quét cho người khác, phiên đã đóng, mã hết hạn…) và nút **Gửi yêu cầu chấm công**: biểu mẫu điền sẵn từ `requestDraft`,
+  gửi `POST api/work-day-plans/attendance-requests` (tài khoản Zalo; `api/me/*` chỉ nhận token app nhân viên) kèm `scanAttemptId`. Chữ cho từng `reasonCode` nằm ở `errorText.ts` (`PLAN_REASON`) và `attendanceScanText.ts`.
+- **Quét một lần cho mỗi lần quét**: nút Quét mã gắn `scan=<id>` vào đường dẫn kết quả (đang ở màn kết quả thì thay chính nó, Back không quay về mã cũ). Id đã gửi được nhớ trong bộ nhớ và `sessionStorage`; mở lại trang cũ hiện "Mã này đã được gửi" thay vì gửi lại mã đã hết hạn. Quét lại đúng mã cũ là lần quét mới (id mới) nên gửi lại.
+- **Không lấy được access token trong Zalo** thì vẫn gửi lần quét không kèm token (máy chủ ghi lần quét, trả `LOCATION_REQUIRED` kèm yêu cầu điền sẵn); chỉ ngoài Zalo mới báo "Chỉ chấm công được khi mở OMTS trong Zalo". Zalo không trả lời (503) thì mời gửi yêu cầu không kèm `scanAttemptId`.
+- **Màn QR toàn màn**: mở hay đóng theo `isOpen` và có mã của máy chủ; đồng hồ máy chỉ để đếm ngược (bù chênh lệch với giờ máy chủ). 404 từ `current` là phiên đã đóng ở nơi khác: bỏ mã, dừng hỏi. Hỏi tạm dừng khi màn ẩn; gia hạn làm các lần hỏi đang chạy mất hiệu lực. Nút Back của Android đóng màn QR trước (thêm một mục lịch sử cùng địa chỉ).
