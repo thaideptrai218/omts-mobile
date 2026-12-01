@@ -14,14 +14,19 @@ Sơ đồ BF-05.1 mà chủ dự án đưa ngày 01/12/2026 làm khác:
 5. Lưu phiếu trả hàng hoặc giảm giá thì công nợ giảm. Phần công nợ không trừ hết là tiền HTX nợ lại thương lái: **Kế toán** quyết trả lại
    (tiền mặt, chuyển khoản) hoặc để trừ vào đơn sau, rồi Chủ HTX nhận thông báo.
 
+Luật chốt thêm cùng ngày, sau khi xem luồng:
+
+- Chủ HTX **chỉ chấp nhận**, không kèm phương án; thương lái luôn tự chọn. Phương án do client cũ gửi kèm thì backend bỏ qua.
+- Mức giảm, dù thương lái đề nghị hay Chủ HTX đề nghị lại, **tối đa 50% tổng hóa đơn**, làm tròn xuống tới đồng (`maxPriceCut`).
+- Thương lái **không đồng ý** thì thành **trả hàng**. Không còn kết thúc khiếu nại mà không xử lý gì; trạng thái 3705 không còn được dùng.
+
 ## Trạng thái và đường đi
 
 ```
-Chờ phản hồi (3701) ──HTX chấp nhận──▶ Chờ thương lái (3704) ──chọn trả hàng / đồng ý gợi ý──▶ Đã thống nhất (3703) ──lập phiếu──▶ Đã xử lý (3706)
+Chờ phản hồi (3701) ──HTX chấp nhận──▶ Chờ thương lái (3704) ──trả hàng / đồng ý / không đồng ý──▶ Đã thống nhất (3703) ──lập phiếu──▶ Đã xử lý (3706)
        │                                     │  ▲                                                     ▲
        └─HTX từ chối─▶ Từ chối (3702)         │  └──HTX đề nghị lại──┐                                 │
-                                              ├──đề nghị giảm X───▶ Chờ HTX duyệt giá (3707) ──HTX đồng ý X──┘
-                                              └──không đồng ý──▶ Không đồng ý (3705)
+                                              └──đề nghị giảm X (≤ 50%)──▶ Chờ HTX duyệt giá (3707) ──HTX đồng ý X──┘
 ```
 
 3707 là trạng thái mới (chủ dự án chọn thêm trạng thái thay vì dùng lại trạng thái cũ). Mỗi bước ghi một "lượt" (`rounds`) để cả hai bên xem lại
@@ -29,11 +34,11 @@ các mức đã đưa.
 
 | Người | Màn mobile | Bấm | API |
 |---|---|---|---|
-| Chủ HTX | Chi tiết khiếu nại | Chấp nhận khiếu nại (để thương lái chọn, hoặc gợi ý) | `POST /api/quality-claims/{id}/accept` |
+| Chủ HTX | Chi tiết khiếu nại | Chấp nhận khiếu nại (chỉ chấp nhận) | `POST /api/quality-claims/{id}/accept` |
 | Thương lái | Khiếu nại của tôi | Trả lại toàn bộ hàng | `POST /api/me/quality-claims/{id}/choose-return` |
-| Thương lái | Khiếu nại của tôi | Đồng ý giảm X (khi HTX gợi ý) | `POST /api/me/quality-claims/{id}/accept-offer` |
+| Thương lái | Khiếu nại của tôi | Đồng ý giảm X (khi HTX đề nghị lại) | `POST /api/me/quality-claims/{id}/accept-offer` |
 | Thương lái | Khiếu nại của tôi | Đề nghị giảm giá / mức khác | `POST /api/me/quality-claims/{id}/propose-price-cut` |
-| Thương lái | Khiếu nại của tôi | Không đồng ý, kết thúc | `POST /api/me/quality-claims/{id}/decline-offer` |
+| Thương lái | Khiếu nại của tôi | Không đồng ý, trả lại hàng | `POST /api/me/quality-claims/{id}/decline-offer` (thành trả hàng) |
 | Chủ HTX | Chi tiết khiếu nại | Đồng ý giảm X | `POST /api/quality-claims/{id}/approve-price-cut`, rồi mở màn ghi giảm giá |
 | Chủ HTX | Chi tiết khiếu nại | Đề nghị mức khác | `POST /api/quality-claims/{id}/counter-offer` |
 | Chủ HTX | Nhận hàng trả về | Lập phiếu trả hàng | `GET .../sales-return/preview`, `POST /api/sales-invoices/{id}/sales-return` |
@@ -47,10 +52,12 @@ Thông báo: thương lái trả lời thì Chủ HTX nhận `QUALITY_CLAIM_TRAD
 
 - **Một nơi cho luật hiển thị:** `claimText.ts` có nhãn trạng thái theo người xem (`claimStatus(c, forTrader)`), câu cho từng lượt (`roundText`), và
   `claimBlocks` coi 3707 là khiếu nại chưa xong (hóa đơn chưa nhận khiếu nại mới).
-- **Thương lái** (`ClaimDetailPage`, phần `TraderMoves`): bốn nút. Mỗi nút mở `ClaimMoveSheet` để hỏi lại, kèm lời nhắn; nút đề nghị giảm giá có ô số tiền
-  (lớn hơn 0, không quá tổng hóa đơn).
-- **Chủ HTX** (`QualityClaimDetailPage`): nút ở chân màn đổi theo trạng thái. Chấp nhận và đề nghị lại dùng chung `ClaimOfferSheet` (để thương lái chọn, gợi ý
-  trả hàng, gợi ý giảm giá kèm số tiền).
+- **Thương lái** (`ClaimDetailPage`, phần `TraderMoves`): nút đổi theo lượt.
+  - Vừa được chấp nhận: "Trả lại toàn bộ hàng", "Đề nghị giảm giá".
+  - HTX đề nghị lại một mức: "Đồng ý giảm Y", "Đề nghị mức giảm khác", "Không đồng ý, trả lại hàng".
+  - Mỗi nút mở `ClaimMoveSheet` để hỏi lại, kèm lời nhắn. Ô số tiền lớn hơn 0 và tối đa 50% tổng hóa đơn.
+- **Chủ HTX** (`QualityClaimDetailPage`): nút ở chân màn đổi theo trạng thái. Chấp nhận chỉ hỏi lại kèm lời nhắn. Đề nghị lại dùng `ClaimOfferSheet`:
+  mức giảm khác (tối đa 50%), đề nghị trả hàng, hoặc để thương lái chọn lại.
 - **Nhận hàng trả về** (`ClaimReturnPage`): mỗi dòng có hai nút "Bán lại" / "Bỏ đi", mặc định "Bỏ đi" như backend. Lô bị bỏ hàu mà còn đang bán thì server trả
   409 kèm `confirmationField: thrownAwayLots` (MSG-HARVEST-02). Màn hỏi "Lô còn bán tiếp không?", rồi gửi lại cùng câu trả lời; server hỏi tiếp lô sau nếu còn.
 - **Ghi giảm giá** (`ClaimPriceCutPage`): số tiền là mức đã thống nhất, server tự lấy. Màn chỉ cần lý do.
