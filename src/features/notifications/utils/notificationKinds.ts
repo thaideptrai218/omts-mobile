@@ -441,7 +441,7 @@ export const KINDS: Record<string, Kind> = {
       const what = step === "ChoseReturn" ? "chọn trả lại toàn bộ hàng"
         : step === "ProposedPriceCut" ? `đề nghị giảm ${cut ? money(cut) : "giá"} cho cả hóa đơn`
           : step === "AcceptedOffer" ? (text(n, "offer") === "ReturnAllGoods" ? "đồng ý trả lại toàn bộ hàng" : `đồng ý giảm ${cut ? money(cut) : "giá"}`)
-            : "không đồng ý, khiếu nại kết thúc";
+            : "không đồng ý mức giảm, chọn trả lại toàn bộ hàng";
       return `${customer(text(n, "customer_name"))} ${what} (khiếu nại ${text(n, "claim_code")}, hóa đơn ${text(n, "invoice_code")}).${tail("Lời nhắn", text(n, "note"))}`;
     },
     icon: "zi-warning-circle",

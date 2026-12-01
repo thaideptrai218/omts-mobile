@@ -27,6 +27,9 @@ export const OFFER_TEXT: Record<QualityClaimOffer, string> = {
   PriceCutWholeInvoice: "Giảm giá cả hóa đơn",
 };
 
+/** Mức giảm lớn nhất của một hóa đơn: một nửa tổng tiền, làm tròn xuống tới đồng (chốt 01/12/2026), như backend. */
+export const maxPriceCut = (invoiceTotal: number) => Math.floor(invoiceTotal / 2);
+
 /** Đề xuất của HTX thành câu: "Giảm giá 500.000 đ cho cả hóa đơn" hoặc "Trả lại toàn bộ hàng của hóa đơn". */
 export const offerText = (offer: QualityClaimOffer, amount: number | null) =>
   offer === "PriceCutWholeInvoice" && amount !== null ? `Giảm giá ${money(amount)} cho cả hóa đơn` : OFFER_TEXT[offer];
@@ -110,12 +113,12 @@ export function roundText(r: QualityClaimRound, forTrader: boolean): string {
   const htx = forTrader ? "HTX" : "Bạn";
   const offer = r.offer ? offerText(r.offer, r.amount).toLowerCase() : null;
   switch (r.step) {
-    case "Accepted": return offer ? `${htx} chấp nhận khiếu nại và gợi ý: ${offer}.` : `${htx} chấp nhận khiếu nại, để ${trader.toLowerCase()} chọn trả hàng hay giảm giá.`;
+    case "Accepted": return `${htx} chấp nhận khiếu nại, để ${trader.toLowerCase()} chọn trả hàng hay giảm giá.`;
     case "ChoseReturn": return `${trader} chọn trả lại toàn bộ hàng.`;
     case "ProposedPriceCut": return `${trader} đề nghị ${offer ?? "giảm giá"}.`;
     case "ApprovedPriceCut": return `${htx} đồng ý ${offer ?? "mức giảm"}.`;
     case "Countered": return offer ? `${htx} đề nghị lại: ${offer}.` : `${htx} chưa đồng ý mức giảm, mời ${trader.toLowerCase()} chọn lại.`;
     case "AcceptedOffer": return `${trader} đồng ý: ${offer ?? "gợi ý của HTX"}.`;
-    case "Declined": return `${trader} không đồng ý, khiếu nại kết thúc.`;
+    case "Declined": return `${trader} không đồng ý mức giảm, chọn trả lại toàn bộ hàng.`;
   }
 }

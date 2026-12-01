@@ -11,20 +11,20 @@ import { money } from "@/utils/format";
 type Choice = "choose" | QualityClaimOffer;
 
 const CHOICES: [Choice, string][] = [
-  ["choose", "Để thương lái chọn trả hàng hay giảm giá"],
-  ["ReturnAllGoods", "Gợi ý trả lại toàn bộ hàng"],
-  ["PriceCutWholeInvoice", "Gợi ý giảm giá cả hóa đơn"],
+  ["PriceCutWholeInvoice", "Đề nghị mức giảm khác"],
+  ["ReturnAllGoods", "Đề nghị trả lại toàn bộ hàng"],
+  ["choose", "Để thương lái chọn lại"],
 ];
 
 /**
- * Chủ HTX gửi phương án cho thương lái (BF-05.1): khi chấp nhận khiếu nại, hoặc khi chưa đồng ý mức giảm thương lái đề nghị. Mặc định để thương lái tự chọn;
- * gợi ý giảm giá thì gõ số tiền (lớn hơn 0, không quá tổng hóa đơn). Thương lái vẫn chọn được cách khác. `onConfirm` trả true khi lưu xong để đóng sheet.
+ * Chủ HTX chưa đồng ý mức giảm thương lái đề nghị và gửi lại phương án (BF-05.1): một mức giảm khác (lớn hơn 0, tối đa `maxAmount`, tức 50% tổng hóa đơn),
+ * đề nghị trả hàng, hoặc để thương lái chọn lại. Thương lái vẫn chọn được cách khác. `onConfirm` trả true khi lưu xong để đóng sheet.
  */
-export function ClaimOfferSheet({ visible, title, intro, confirmText, invoiceTotal, busy, onClose, onConfirm }: {
-  visible: boolean; title: string; intro: ReactNode; confirmText: string; invoiceTotal: number; busy: boolean;
+export function ClaimOfferSheet({ visible, title, intro, confirmText, maxAmount, busy, onClose, onConfirm }: {
+  visible: boolean; title: string; intro: ReactNode; confirmText: string; maxAmount: number; busy: boolean;
   onClose: () => void; onConfirm: (draft: ClaimOfferDraft) => Promise<boolean>;
 }) {
-  const [choice, setChoice] = useState<Choice>("choose");
+  const [choice, setChoice] = useState<Choice>("PriceCutWholeInvoice");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -32,7 +32,7 @@ export function ClaimOfferSheet({ visible, title, intro, confirmText, invoiceTot
   // Đóng là xóa lựa chọn, để lần mở sau không mang lựa chọn cũ.
   useEffect(() => {
     if (visible) return;
-    setChoice("choose");
+    setChoice("PriceCutWholeInvoice");
     setAmount("");
     setNote("");
     setError("");
@@ -40,8 +40,8 @@ export function ClaimOfferSheet({ visible, title, intro, confirmText, invoiceTot
 
   const submit = async () => {
     const cut = choice === "PriceCutWholeInvoice" ? wholeVnd(amount) : null;
-    if (choice === "PriceCutWholeInvoice" && (!cut || cut > invoiceTotal)) {
-      setError(`Gõ số tiền giảm, lớn hơn 0 và không quá ${money(invoiceTotal)}.`);
+    if (choice === "PriceCutWholeInvoice" && (!cut || cut > maxAmount)) {
+      setError(`Gõ số tiền giảm, lớn hơn 0 và tối đa ${money(maxAmount)} (50% tổng hóa đơn).`);
       return;
     }
     setError("");
@@ -69,7 +69,7 @@ export function ClaimOfferSheet({ visible, title, intro, confirmText, invoiceTot
           })}
         </div>
         {choice === "PriceCutWholeInvoice" && (
-          <NumberInput label="Số tiền giảm (đồng)" value={amount} onChange={setAmount} disabled={busy} helperText={`Tổng hóa đơn ${money(invoiceTotal)}.`} />
+          <NumberInput label="Số tiền giảm (đồng)" value={amount} onChange={setAmount} disabled={busy} helperText={`Tối đa ${money(maxAmount)}, tức 50% tổng hóa đơn.`} />
         )}
         <Input.TextArea label="Lời nhắn cho thương lái (không bắt buộc)" value={note} onChange={(e) => setNote(e.target.value)}
           maxLength={CLAIM_LIMITS.note} showCount disabled={busy} />

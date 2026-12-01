@@ -9,8 +9,8 @@ function nextStep(statusId: number, returned: boolean, amount: string, forTrader
   switch (statusId) {
     case CLAIM_STATUS.offerMade:
       return forTrader
-        ? "HTX chờ bạn chọn: trả lại hàng, đồng ý gợi ý của HTX, hoặc đề nghị một mức giảm giá. Trả lời ở phần bên dưới."
-        : "Đang chờ thương lái chọn trả hàng, đồng ý gợi ý, hoặc đề nghị mức giảm giá. Hóa đơn và công nợ chưa đổi.";
+        ? "HTX chờ bạn chọn: trả lại hàng, hoặc đề nghị một mức giảm giá (tối đa 50% tổng hóa đơn). Trả lời ở phần bên dưới."
+        : "Đang chờ thương lái chọn trả hàng hoặc đề nghị mức giảm giá; không đồng ý thì thương lái trả hàng. Hóa đơn và công nợ chưa đổi.";
     case CLAIM_STATUS.priceCutRequested:
       return forTrader
         ? `Bạn đã đề nghị ${amount}. Đang chờ HTX đồng ý hoặc đề nghị mức khác.`
@@ -54,7 +54,7 @@ export function ClaimAnswer({ claim, forTrader }: { claim: QualityClaimView | Tr
   }
   const rejected = statusId === CLAIM_STATUS.rejected;
   const current = offer ? offerText(offer, offerAmount) : null;
-  const label = statusId === CLAIM_STATUS.priceCutRequested ? "Thương lái đề nghị" : statusId === CLAIM_STATUS.offerMade ? "HTX gợi ý" : "Phương án";
+  const label = statusId === CLAIM_STATUS.priceCutRequested ? "Thương lái đề nghị" : statusId === CLAIM_STATUS.offerMade ? "HTX đề nghị" : "Phương án";
   const next = nextStep(statusId, offer === "ReturnAllGoods", current?.toLowerCase() ?? "mức giảm", forTrader);
   const resolution = "resolution" in claim ? claim.resolution : null;
   return (

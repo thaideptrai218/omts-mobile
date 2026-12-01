@@ -2,7 +2,7 @@ import type { QualityClaimOffer, QualityClaimRow } from "@/features/claims/model
 import { describe, expect, it } from "vitest";
 
 import type { QualityClaimRound } from "@/features/claims/models/QualityClaim";
-import { CLAIM_STATUS, claimBlocks, claimStatus, offerText, roundText } from "@/features/claims/utils/claimText";
+import { CLAIM_STATUS, claimBlocks, claimStatus, maxPriceCut, offerText, roundText } from "@/features/claims/utils/claimText";
 
 const claim = (id: string, invoiceId: string, statusId: number, offer: QualityClaimOffer | null = null): QualityClaimRow => ({
   id,
@@ -86,5 +86,13 @@ describe("roundText", () => {
     expect(roundText(round("Accepted", false), true)).toBe("HTX chấp nhận khiếu nại, để bạn chọn trả hàng hay giảm giá.");
     expect(roundText(round("Countered", false), true)).toBe("HTX chưa đồng ý mức giảm, mời bạn chọn lại.");
     expect(roundText(round("ChoseReturn", true, "ReturnAllGoods"), false)).toBe("Thương lái chọn trả lại toàn bộ hàng.");
+    expect(roundText(round("Declined", true, "ReturnAllGoods"), true)).toBe("Bạn không đồng ý mức giảm, chọn trả lại toàn bộ hàng.");
+  });
+});
+
+describe("maxPriceCut", () => {
+  it("is half the invoice total, rounded down to the dong, as the backend checks", () => {
+    expect(maxPriceCut(300_000)).toBe(150_000);
+    expect(maxPriceCut(300_501)).toBe(150_250);
   });
 });
