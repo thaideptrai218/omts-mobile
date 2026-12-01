@@ -1,5 +1,5 @@
 import type { CheckoutOrderParams, CustomPaymentEvent, CustomPaymentSelection, FakeZalo, FakeZaloWindow, PhotoSource } from "@/models/Zalo";
-import { CheckoutSDK, chooseImage, EventName, events, getAccessToken, getLocation, getPhoneNumber, openDocument, openPermissionSetting, saveImageToGallery, scanQRCode } from "zmp-sdk/apis";
+import { CheckoutSDK, chooseImage, EventName, events, getAccessToken, getLocation, getPhoneNumber, openDocument, openPermissionSetting, openPhone, saveImageToGallery, scanQRCode } from "zmp-sdk/apis";
 
 /** Chỉ gọi sau khi người dùng bấm nút và đã được giải thích mục đích lấy vị trí. */
 export async function zaloLocationToken(): Promise<string> {
@@ -38,6 +38,19 @@ export async function openPdf(url: string, title: string): Promise<void> {
     await openDocument({ url, title, share: false, download: false, edit: false });
   } catch {
     throw new Error("Chưa mở được tệp PDF. Vui lòng cập nhật Zalo rồi thử lại, hoặc xem trên bản web.");
+  }
+}
+
+/** Gọi điện bằng trình gọi của máy, qua Zalo (không rời Mini App). Ngoài Zalo (bản dev) mở `tel:`. */
+export async function callPhone(phoneNumber: string): Promise<void> {
+  if (fake()) {
+    window.location.href = `tel:${phoneNumber}`;
+    return;
+  }
+  try {
+    await openPhone({ phoneNumber });
+  } catch {
+    throw new Error(`Chưa gọi được. Bạn gọi số ${phoneNumber} bằng điện thoại nhé.`);
   }
 }
 
