@@ -6,6 +6,8 @@ import { attendanceOpen, isConfirmed } from "@/features/workforce/utils/workPlan
 export const CODE_EARLY_MS = 3000;
 /** Hỏi lại phiên (người đã quét, lần bị từ chối, mã mới) mỗi chừng này khi màn QR đang mở. */
 export const POLL_MS = 5000;
+/** Không hỏi máy chủ dày hơn mức này, dù cấu hình thế nào: mỗi nhân viên và mỗi phiên đang mở đều hỏi liên tục. */
+export const MIN_POLL_MS = 3000;
 /** Một phiên dài tối đa 4 giờ kể từ lúc mở; gia hạn không vượt quá mức này. */
 export const MAX_SESSION_MS = 4 * 60 * 60 * 1000;
 
@@ -28,6 +30,22 @@ export function ringFraction(until: number, lifetimeMs: number, now: number): nu
 /** Đã đến lúc thay mã đang hiện bằng mã mới hơn: chưa có mã, hoặc mã sắp hết hạn trong `earlyMs`. */
 export function shouldReplaceCode(shown: Pick<ShownCode, "until"> | null, now: number, earlyMs: number = CODE_EARLY_MS): boolean {
   return !shown || shown.until - earlyMs <= now;
+}
+
+/** Chu kỳ hỏi phiên, không dưới `MIN_POLL_MS`. */
+export const clampPollMs = (ms: number) => Math.max(MIN_POLL_MS, ms);
+
+/** Phiên đã hết giờ mà chưa ai đóng (máy chủ vẫn trả về): không còn quét được, nên "Mở mã" mở phiên mới thay vì vào màn của phiên chết. */
+export const isEndedSession = (session: Pick<AttendanceSession, "isOpen" | "closedAt">) => !session.isOpen && !session.closedAt;
+
+/**
+ * Lúc mã đang hiện hết dùng được, theo đồng hồ máy: sớm hơn của hai mốc, hạn của mã đổi sang giờ máy (`expiresAt` trừ `offsetMs` chênh lệch với máy chủ)
+ * và `lifetime` giây kể từ lúc nhận. Không cộng thời gian châm chước của máy chủ: mã đã quá hạn mà còn hiện thì người quét bị ghi một lần từ chối.
+ */
+export function codeDeadline(code: { expiresAt: string; lifetimeSeconds: number }, offsetMs: number, receivedAt: number): number {
+  const byLifetime = receivedAt + code.lifetimeSeconds * 1000;
+  const expires = Date.parse(code.expiresAt);
+  return Number.isNaN(expires) ? byLifetime : Math.min(byLifetime, expires - offsetMs);
 }
 
 export type SessionState = "open" | "ended" | "closed";

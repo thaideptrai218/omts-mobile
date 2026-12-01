@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   canExtendSession, canOpenSession, CODE_EARLY_MS, countdownText, distanceLabel, distanceText, MAX_SESSION_MS, pendingMembers, ringFraction, scannedText, serverOffsetMs,
-  sessionRemainingMs, sessionState, shouldApplyPoll, shouldReplaceCode, wasRefused,
+  clampPollMs, codeDeadline, isEndedSession, MIN_POLL_MS, POLL_MS, sessionRemainingMs, sessionState, shouldApplyPoll, shouldReplaceCode, wasRefused,
 } from "@/features/workforce/utils/attendanceSession";
 
 const T0 = Date.parse("2026-12-02T06:00:00+07:00");
@@ -133,5 +133,45 @@ describe("canOpenSession", () => {
     expect(canOpenSession(plan("Ready", "2026-12-02"), "2026-12-02")).toBe(false);
     expect(canOpenSession(plan("Locked", "2026-12-03"), "2026-12-02")).toBe(false);
     expect(canOpenSession(plan("Locked", "2026-12-02", false), "2026-12-02")).toBe(false);
+  });
+});
+
+describe("isEndedSession", () => {
+  it("is true only for a session that ran out but was never closed, so Mo ma opens a new one", () => {
+    expect(isEndedSession(session({ isOpen: false }))).toBe(true);
+    expect(isEndedSession(session())).toBe(false);
+    expect(isEndedSession(session({ isOpen: false, closedAt: new Date(T0).toISOString() }))).toBe(false);
+  });
+});
+
+describe("codeDeadline", () => {
+  const code = (issuedAt: number) => ({ expiresAt: new Date(issuedAt + 30_000).toISOString(), lifetimeSeconds: 30 });
+
+  it("is 30 s after the phone received the code, whatever the phone clock reads", () => {
+    // Phone 2 minutes slow: it reads T0 - 120 s when the server issues the code, and receives it a second later.
+    const offset = serverOffsetMs(code(T0), T0 - 119_000);
+    expect(codeDeadline(code(T0), offset, T0 - 119_000)).toBe(T0 - 119_000 + 30_000);
+  });
+
+  it("never outlives the lifetime counted from receipt, and never shows a code past its expiry plus grace by server time", () => {
+    const received = T0 + 4_000;
+    const deadline = codeDeadline(code(T0), 0, received);
+    expect(deadline).toBeLessThanOrEqual(received + 30_000);
+    // Server expiry + 15 s grace is the latest a scan is accepted; the deadline is always before it.
+    expect(deadline).toBeLessThan(T0 + 30_000 + 15_000);
+  });
+
+  it("falls back to the lifetime when the expiry cannot be read", () => {
+    expect(codeDeadline({ expiresAt: "garbage", lifetimeSeconds: 30 }, 0, T0)).toBe(T0 + 30_000);
+  });
+});
+
+describe("clampPollMs", () => {
+  it("never polls faster than every 3 seconds", () => {
+    expect(clampPollMs(500)).toBe(MIN_POLL_MS);
+    expect(clampPollMs(0)).toBe(MIN_POLL_MS);
+    expect(clampPollMs(8000)).toBe(8000);
+    expect(clampPollMs(POLL_MS)).toBe(POLL_MS);
+    expect(MIN_POLL_MS).toBe(3000);
   });
 });
