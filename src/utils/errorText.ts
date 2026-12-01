@@ -18,6 +18,7 @@ const SERVER_FIELD: Record<string, string> = {
   "Expected end at": "Giờ dự kiến xong (phải sau giờ bắt đầu)",
   "Nursery batch": "Lô ươm",
   "Deadline minutes": "Hạn trả lời (15, 30 hoặc 60 phút)",
+  Answer: "Câu trả lời (nhận việc hoặc từ chối)",
   "Work day plan": "Kế hoạch ngày làm",
   People: "Số người (từ 1 đến 500)",
   "Rate per session": "Tiền công mỗi buổi (số nguyên, không âm)",
@@ -270,6 +271,9 @@ const PLAN_REASON: Record<string, string> = {
   OUTSIDER_PAID: "Khoản người thuê ngoài này đã trả tiền nên không sửa hay xóa được.",
   OUTSIDER_VOUCHER: "Phiếu chi của khoản người thuê ngoài không hủy được.",
   ASSIGNMENT_ON_PLAN: "Phân công này thuộc một kế hoạch ngày làm. Hãy đổi trong kế hoạch.",
+  // Nhân viên trả lời lời mời làm việc.
+  NOT_PENDING: "Lời mời này đã được trả lời, đã hết hạn hoặc ngày làm đã qua nên không trả lời lại được.",
+  BUSY_ELSEWHERE: "Ngày này bạn đã có việc ở nơi khác. Hãy gọi người phụ trách kế hoạch nếu muốn chuyển sang kế hoạch này.",
 };
 
 /**
