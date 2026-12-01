@@ -17,7 +17,9 @@ import {
 import { plannedCagesHint } from "@/features/farming/utils/plannedCages";
 import { LockPlanSheet } from "@/features/workforce/components/LockPlanSheet/LockPlanSheet";
 import { getWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
-import { planLockRequestOf, RECORD_LOCK_TEXT, recordNeedsLock } from "@/features/workforce/utils/workPlanText";
+import {
+  askResponsibleText, canLockPlan, planLockRequestOf, RECORD_LOCK_TEXT, RECORD_NOT_YET_TEXT, recordGate, recordGateHint,
+} from "@/features/workforce/utils/workPlanText";
 import { useLoad } from "@/hooks/useLoad";
 import { choosePhoto } from "@/services/zaloService";
 import { errorText } from "@/utils/errorText";
@@ -79,7 +81,11 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
   const planned = line.lanes.filter((l) => l.state === "Planned").map((l) => l.laneNumber);
   // Kế hoạch ngày làm đầy đủ (có `allowed`, ngày làm) để biết đã chốt lịch chưa. Không tải được thì không khóa nút: máy chủ vẫn từ chối nếu chưa chốt.
   const workDayPlan = useLoad(() => (workPlan ? getWorkDayPlan(workPlan.id).catch(() => null) : Promise.resolve(null)), [workPlan?.id]);
-  const needsLock = !!workDayPlan.data && recordNeedsLock(workDayPlan.data, todayIso());
+  const wdp = workDayPlan.data;
+  const gate = wdp ? recordGate(wdp, todayIso()) : "open";
+  const canLock = canLockPlan(wdp);
+  // Người phụ trách để nhờ chốt lịch: bản đầy đủ nếu tải được, không thì tên trên dòng kế hoạch.
+  const askText = wdp ? askResponsibleText(wdp) : `Nhờ người phụ trách${workPlan?.responsible ? ` ${workPlan.responsible.name}` : ""} chốt lịch.`;
   // Máy chủ từ chối PLAN_NOT_LOCKED, hoặc người dùng chọn chốt ngay; phiếu đang nhập được giữ nguyên.
   const [lockAsk, setLockAsk] = useState<PlanLockRequest | null>(null);
   const { openSnackbar } = useSnackbar();
@@ -212,20 +218,20 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
           </p>
         )}
         <FormError text={error} />
-        {needsLock && workDayPlan.data && (
-          <p className="form__hint" role="alert">Kế hoạch ngày làm {workDayPlan.data.code} chưa chốt lịch. Hãy chốt lịch trước rồi lưu lô thu hoạch.</p>
-        )}
-        <Button fullWidth size="large" loading={busy} disabled={busy || needsLock} onClick={() => void save()}>
-          {needsLock ? RECORD_LOCK_TEXT : "Lưu lô thu hoạch"}
-        </Button>
-        {needsLock && workDayPlan.data?.allowed.canLock && (
-          <Button fullWidth size="large" variant="secondary" disabled={busy}
-            onClick={() => setLockAsk({ planId: workDayPlan.data!.id, planCode: workDayPlan.data!.code, sentence: `Kế hoạch ${workDayPlan.data!.code} chưa chốt lịch. Hãy chốt lịch trước rồi lưu lô thu hoạch.` })}>
+        {wdp && gate !== "open" && <p className="form__hint" role="alert">{recordGateHint(wdp, gate, "lưu lô thu hoạch")}</p>}
+        {/* Người chốt được chỉ thấy "Chốt lịch ngay" (một nút, vừa màn 320px); người không chốt được thấy nút khóa và lời nhờ người phụ trách. */}
+        {wdp && gate === "needsLock" && wdp.allowed.canLock ? (
+          <Button fullWidth size="large" disabled={busy}
+            onClick={() => setLockAsk({ planId: wdp.id, planCode: wdp.code, sentence: recordGateHint(wdp, "needsLock", "lưu lô thu hoạch") })}>
             Chốt lịch ngay
+          </Button>
+        ) : (
+          <Button fullWidth size="large" loading={busy} disabled={busy || gate !== "open"} onClick={() => void save()}>
+            {gate === "needsLock" ? RECORD_LOCK_TEXT : gate === "notYet" ? RECORD_NOT_YET_TEXT : "Lưu lô thu hoạch"}
           </Button>
         )}
       </div>
-      <LockPlanSheet request={lockAsk} onClose={() => setLockAsk(null)} onLocked={(code) => void locked(code)} />
+      <LockPlanSheet request={lockAsk} canLock={canLock} askText={askText} onClose={() => setLockAsk(null)} onLocked={(code) => void locked(code)} />
     </>
   );
 }

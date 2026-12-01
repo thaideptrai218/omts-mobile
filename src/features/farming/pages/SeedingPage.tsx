@@ -25,7 +25,9 @@ import {
 } from "@/features/farming/services/cultivationService";
 import { LockPlanSheet } from "@/features/workforce/components/LockPlanSheet/LockPlanSheet";
 import { getWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
-import { isConfirmed, planLockRequestOf, planStatus, RECORD_LOCK_TEXT, recordNeedsLock, workPlansPath } from "@/features/workforce/utils/workPlanText";
+import {
+  askResponsibleText, canLockPlan, isConfirmed, planLockRequestOf, planStatus, RECORD_LOCK_TEXT, RECORD_NOT_YET_TEXT, recordGate, recordGateHint, workPlansPath,
+} from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { date, num, todayIso } from "@/utils/format";
@@ -51,13 +53,10 @@ const draftOf = (record: SeedingRecordView): SeedingDraft => ({
  */
 function planProblem(plan: WorkDayPlan, raftId: string): string {
   if (plan.kind !== "Seeding" || plan.raft?.id !== raftId) return `Kế hoạch ${plan.code} không phải kế hoạch Thả giống của bè này.`;
-  if (plan.status === "Staffing" && !recordNeedsLock(plan, todayIso())) return `Kế hoạch ${plan.code} chưa đủ người. Mời thêm người hoặc giảm số người cần rồi ghi nhận.`;
+  if (plan.status === "Staffing" && recordGate(plan, todayIso()) === "open") return `Kế hoạch ${plan.code} chưa đủ người. Mời thêm người hoặc giảm số người cần rồi ghi nhận.`;
   if (plan.status === "Completed" || plan.status === "Cancelled") return `Kế hoạch ${plan.code} đã ${plan.status === "Completed" ? "hoàn thành" : "hủy"} nên không ghi nhận thêm được.`;
   return "";
 }
-
-/** Vì sao chưa ghi được khi kế hoạch chưa chốt lịch. */
-const lockHint = (plan: WorkDayPlan) => `Kế hoạch ${plan.code} chưa chốt lịch. Hãy chốt lịch trước rồi ghi phiên thả giống.`;
 
 /** Tên những người đã xác nhận trong kế hoạch: đội làm việc của phiên. */
 const crewNames = (plan: WorkDayPlan) => (plan.members ?? []).filter((m) => isConfirmed(m.state)).map((m) => m.name).join(", ");
@@ -105,6 +104,7 @@ export default function SeedingPage() {
     if (problem || busy) return;
     if (editing !== "new") { setReasonFor("correct"); return; }
     if (!planId) { setError("Cần kế hoạch ngày làm Thả giống để ghi phiên mới. Mở Hôm nay và chọn kế hoạch của bè."); return; }
+    // Không truyền chữ thành công cho `run`: bị từ chối vì chưa chốt lịch cũng trả về null mà không phải đã lưu.
     const saved = await run(async () => {
       try {
         return await recordSeeding(cycleId, draft, planId);
@@ -114,8 +114,9 @@ export default function SeedingPage() {
         setLockAsk(request);
         return null;
       }
-    }, "Đã lưu phiên thả giống.");
+    });
     if (!saved) return;
+    openSnackbar({ text: "Đã lưu phiên thả giống.", type: "success", duration: 4000 });
     close();
     if (saved.offerMarkComplete) { await data.reload(); await askCompletion(); return; }
     // Kế hoạch đã hoàn thành cùng phiên này: về chi tiết kế hoạch để thấy bản ghi.
@@ -155,19 +156,21 @@ export default function SeedingPage() {
   const loaded = data.data;
   // Chân trang dính chỉ giữ nút chính; nút xóa và nút quay lại nằm cuối phiếu để không che nội dung.
   const blocked = loaded?.plan ? planProblem(loaded.plan, loaded.list.raftId) : "";
-  const needsLock = !!loaded?.plan && !blocked && recordNeedsLock(loaded.plan, todayIso());
+  const gate = loaded?.plan && !blocked ? recordGate(loaded.plan, todayIso()) : "open";
+  const lockRequest = (plan: WorkDayPlan): PlanLockRequest => ({ planId: plan.id, planCode: plan.code, sentence: recordGateHint(plan, "needsLock", "ghi phiên thả giống") });
   const footer = !loaded ? undefined : editing ? (
     <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void review()}>{editing === "new" ? "Lưu phiên thả giống" : "Lưu thay đổi"}</Button>
   ) : loaded.list.canRecord || loaded.list.canMarkComplete ? (
     <div className="sheet-actions">
       {loaded.list.canRecord && (loaded.plan
-        ? needsLock
-          ? <>
-            <Button fullWidth size="large" disabled>{RECORD_LOCK_TEXT}</Button>
-            {loaded.plan?.allowed.canLock && <Button fullWidth size="large" variant="secondary" disabled={busy}
-              onClick={() => setLockAsk({ planId: loaded.plan!.id, planCode: loaded.plan!.code, sentence: lockHint(loaded.plan!) })}>Chốt lịch ngay</Button>}
-          </>
-          : !blocked && <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void openForm(loaded.list, null)}>Ghi phiên thả giống</Button>
+        ? gate === "notYet"
+          ? <Button fullWidth size="large" disabled>{RECORD_NOT_YET_TEXT}</Button>
+          : gate === "needsLock"
+            // Người chốt được chỉ thấy "Chốt lịch ngay" (một nút, vừa màn 320px); người không chốt được thấy nút khóa và lời nhờ người phụ trách.
+            ? loaded.plan?.allowed.canLock
+              ? <Button fullWidth size="large" disabled={busy} onClick={() => setLockAsk(lockRequest(loaded.plan!))}>Chốt lịch ngay</Button>
+              : <Button fullWidth size="large" disabled>{RECORD_LOCK_TEXT}</Button>
+            : !blocked && <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void openForm(loaded.list, null)}>Ghi phiên thả giống</Button>
         : <Button fullWidth size="large" disabled={busy} onClick={() => navigate("/manage/work-plans")}>Chọn kế hoạch Thả giống</Button>)}
       {loaded.list.canMarkComplete && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void askCompletion()}>Đánh dấu thả giống xong</Button>}
     </div>
@@ -194,7 +197,7 @@ export default function SeedingPage() {
                 ["Đội làm việc", crewNames(plan) || "Chưa có người xác nhận"],
               ]} />}
               {plan && blocked && <p className="form__hint" role="alert">{blocked}</p>}
-              {plan && needsLock && <p className="form__hint" role="alert">{lockHint(plan)}</p>}
+              {plan && gate !== "open" && <p className="form__hint" role="alert">{recordGateHint(plan, gate, "ghi phiên thả giống")}</p>}
               {!plan && list.canRecord && <p className="form__hint">Phiên thả giống mới ghi từ kế hoạch ngày làm Thả giống của bè. Bấm “Chọn kế hoạch Thả giống” để mở Hôm nay.</p>}
               <Facts items={[
                 ["Chu kỳ bắt đầu", date(cycle.startDate)],
@@ -246,7 +249,7 @@ export default function SeedingPage() {
         title={reasonFor === "remove" ? "Xóa phiên thả giống này?" : "Lưu thay đổi của phiên?"}
         intro={reasonFor === "remove" ? "Phiên bị xóa vẫn còn trong lịch sử thao tác cùng lý do." : "Ghi lý do sửa để người khác hiểu vì sao số liệu đổi."}
         confirmText={reasonFor === "remove" ? "Xóa phiên" : "Lưu thay đổi"} onClose={() => setReasonFor(null)} onConfirm={withReason} />
-      <LockPlanSheet request={lockAsk} onClose={() => setLockAsk(null)} onLocked={(code) => void locked(code)} />
+      <LockPlanSheet request={lockAsk} canLock={canLockPlan(loaded?.plan)} askText={askResponsibleText(loaded?.plan)} onClose={() => setLockAsk(null)} onLocked={(code) => void locked(code)} />
       <ConfirmSheet visible={completion !== null} busy={busy} title="Đánh dấu thả giống xong?" confirmText="Đúng, đã thả xong"
         message={completion && (
           completion.notSeededLanes.length

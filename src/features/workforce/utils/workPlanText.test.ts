@@ -1,7 +1,9 @@
 import type { PlanStatus, WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
 import { describe, expect, it } from "vitest";
 
-import { attendanceOpen, minutesUntilStart, planLockRequestOf, planStatus, recordNeedsLock, shortfallOf, staffingWarning } from "@/features/workforce/utils/workPlanText";
+import {
+  askResponsibleText, attendanceOpen, canLockPlan, minutesUntilStart, planLockRequestOf, planStatus, recordGate, shortfallOf, staffingWarning,
+} from "@/features/workforce/utils/workPlanText";
 import { ApiError } from "@/services/errors";
 
 const staffing = (over: Partial<WorkDayPlan["staffing"]> = {}): WorkDayPlan["staffing"] => ({
@@ -64,31 +66,50 @@ describe("minutesUntilStart", () => {
   });
 });
 
-describe("recordNeedsLock", () => {
+describe("recordGate", () => {
   const today = "2026-12-02";
   const allowed = (over: Partial<WorkDayPlan["allowed"]> = {}): WorkDayPlan["allowed"] => ({
     canEdit: true, canCancel: true, canComplete: false, canStaff: true, canSetRequiredPeople: true, canPayOutsiders: false, canLock: true, ...over,
   });
   const plan = (status: PlanStatus, workDate: string, over: Partial<WorkDayPlan["allowed"]> = {}) => ({ status, workDate, allowed: allowed(over) });
 
-  it("blocks recording on an unlocked plan of today or a later day", () => {
-    expect(recordNeedsLock(plan("Staffing", "2026-12-02"), today)).toBe(true);
-    expect(recordNeedsLock(plan("Ready", "2026-12-02"), today)).toBe(true);
-    expect(recordNeedsLock(plan("Ready", "2026-12-05T00:00:00"), today)).toBe(true);
+  it("asks to lock an unlocked plan of today", () => {
+    expect(recordGate(plan("Staffing", "2026-12-02"), today)).toBe("needsLock");
+    expect(recordGate(plan("Ready", "2026-12-02T00:00:00"), today)).toBe("needsLock");
   });
 
-  it("lets a locked, running or closed plan record", () => {
-    for (const status of ["Locked", "InProgress", "Completed", "Cancelled"] as const) expect(recordNeedsLock(plan(status, "2026-12-02"), today)).toBe(false);
+  it("says not yet for a plan of a later day, locked or not", () => {
+    expect(recordGate(plan("Ready", "2026-12-05"), today)).toBe("notYet");
+    expect(recordGate(plan("Staffing", "2026-12-03T00:00:00"), today)).toBe("notYet");
+    expect(recordGate(plan("Locked", "2026-12-03"), today)).toBe("notYet");
   });
 
-  it("does not block a plan of a past day", () => {
-    expect(recordNeedsLock(plan("Ready", "2026-12-01"), today)).toBe(false);
-    expect(recordNeedsLock(plan("Staffing", "2026-12-01T00:00:00"), today)).toBe(false);
+  it("lets a locked, running or closed plan of today record", () => {
+    for (const status of ["Locked", "InProgress", "Completed", "Cancelled"] as const) expect(recordGate(plan(status, "2026-12-02"), today)).toBe("open");
   });
 
-  it("does not block when the server has no locking", () => {
-    expect(recordNeedsLock(plan("Ready", "2026-12-02", { canLock: undefined }), today)).toBe(false);
-    expect(recordNeedsLock(plan("Ready", "2026-12-02", { canLock: false, canUnlock: false }), today)).toBe(true);
+  it("does not gate a plan of a past day", () => {
+    expect(recordGate(plan("Ready", "2026-12-01"), today)).toBe("open");
+    expect(recordGate(plan("Staffing", "2026-12-01T00:00:00"), today)).toBe("open");
+  });
+
+  it("does not gate when the server has no locking", () => {
+    expect(recordGate(plan("Ready", "2026-12-02", { canLock: undefined }), today)).toBe("open");
+    expect(recordGate(plan("Ready", "2026-12-05", { canLock: undefined }), today)).toBe("open");
+    expect(recordGate(plan("Ready", "2026-12-02", { canLock: false, canUnlock: false }), today)).toBe("needsLock");
+  });
+});
+
+describe("canLockPlan and askResponsibleText", () => {
+  it("only refuses a user the server says cannot lock", () => {
+    expect(canLockPlan({ allowed: { canLock: false } as WorkDayPlan["allowed"] })).toBe(false);
+    expect(canLockPlan({ allowed: { canLock: true } as WorkDayPlan["allowed"] })).toBe(true);
+    expect(canLockPlan(null)).toBe(true);
+  });
+
+  it("names the responsible person", () => {
+    expect(askResponsibleText({ responsible: { id: "a", name: "Lan" } })).toBe("Nhờ người phụ trách Lan chốt lịch.");
+    expect(askResponsibleText(null)).toBe("Nhờ người phụ trách chốt lịch.");
   });
 });
 
