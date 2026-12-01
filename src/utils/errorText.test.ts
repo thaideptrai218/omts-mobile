@@ -33,6 +33,12 @@ describe("errorText for work-day plan reasons", () => {
     expect(errorText(business("STILL_CHECKED_IN", "Still"))).toContain("chưa chấm công ra");
   });
 
+  it("says when the check-in of the shift opens, with the server sentence", () => {
+    const detail = "Ca Sáng chỉ cho chấm công vào từ 06:30 đến 07:30. Hiện chưa trong khoảng giờ này nên chưa thể chấm công vào.";
+    expect(errorText(business("OUTSIDE_CHECK_IN_WINDOW", detail, { from: "06:30:00", to: "07:30:00" }))).toBe(detail);
+    expect(errorText(business("OUTSIDE_CHECK_IN_WINDOW", "Outside"))).toContain("giờ vào ca");
+  });
+
   it("explains a code scanned for the wrong plan", () => {
     expect(errorText(business("WRONG_PLAN", "Wrong"))).toContain("kế hoạch khác");
   });

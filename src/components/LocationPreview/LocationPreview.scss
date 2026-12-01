@@ -1,0 +1,32 @@
+// Vị trí trên bản đồ: ghim, nhãn và tọa độ (chọn được để chép), rồi bản đồ nhỏ và nút mở bản đồ lớn.
+.location-preview {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+}
+
+.location-preview__head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: start;
+  color: var(--brand-text);
+}
+
+.location-preview__label {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.location-preview__coords {
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+  font-weight: 600;
+  color: var(--ink);
+  user-select: all;
+}

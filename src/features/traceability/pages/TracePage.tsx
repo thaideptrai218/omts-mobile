@@ -9,9 +9,7 @@ function TracePage() {
   return (
     <ManagePage title="Truy xuất nguồn gốc">
       <p className="form__intro">Quét mã QR trên bao bì để xem hàu được nuôi ở đâu, thu hoạch khi nào.</p>
-      <div className="card">
-        <TraceLookup key={token} initialToken={token} />
-      </div>
+      <TraceLookup key={token} initialToken={token} />
     </ManagePage>
   );
 }

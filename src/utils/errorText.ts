@@ -290,17 +290,18 @@ const PLAN_REASON: Record<string, string> = {
   DEVICE_USED: "Điện thoại này đã chấm công cho người khác trong lần mở mã này. Mỗi người quét bằng điện thoại của mình, hoặc gửi yêu cầu chấm công.",
   SESSION_CLOSED: "Mã điểm danh này đã đóng hoặc đã hết giờ. Nhờ người phụ trách mở mã mới rồi quét lại, hoặc gửi yêu cầu chấm công.",
   CODE_EXPIRED: "Mã QR đã hết hạn (mã tự đổi sau vài chục giây). Hãy quét lại mã đang hiện trên màn hình của người phụ trách.",
-  OUTSIDE_CHECK_IN_WINDOW: "Chưa đến giờ vào ca hoặc đã quá giờ cho phép. Hãy báo người phụ trách kế hoạch.",
   NO_OPEN_SESSION: "Kế hoạch chưa có phiên điểm danh đang mở. Bấm Mở mã để mở phiên.",
   SESSION_ALREADY_OPEN: "Phiên điểm danh này đang mở rồi. Mở lại màn mã QR để tiếp tục.",
   SESSION_TOO_LONG: "Phiên điểm danh đã dài tới 4 giờ nên không gia hạn thêm được. Đóng phiên rồi mở phiên mới nếu còn cần.",
+  // Kế hoạch có ca làm: mã vào ca chỉ quét được trong khung giờ vào ca của ca đó (máy chủ thường gửi sẵn câu có tên ca và giờ).
+  OUTSIDE_CHECK_IN_WINDOW: "Chưa đến hoặc đã qua giờ vào ca của kế hoạch này nên chưa chấm công vào được. Hãy quét lại trong giờ vào ca, hoặc nhờ người phụ trách điểm danh hộ.",
 };
 
 /** Có dấu tiếng Việt: máy chủ viết sẵn câu cho người dùng thì hiện nguyên văn, bản cũ còn gửi tiếng Anh thì dùng câu của app. */
 const VIETNAMESE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
-/** Lý do mà máy chủ viết sẵn câu tiếng Việt xưng "Bạn" kèm mã kế hoạch, giờ: hiện nguyên văn khi có. */
-const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN", "TOO_FAR"]);
+/** Lý do mà máy chủ viết sẵn câu tiếng Việt kèm mã kế hoạch, tên ca hoặc giờ: hiện nguyên văn khi có. */
+const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN", "TOO_FAR", "OUTSIDE_CHECK_IN_WINDOW"]);
 
 /** Lỗi MSG01 của điểm danh có câu riêng, theo tên trường của máy chủ. */
 const ATTENDANCE_FIELD_TEXT: Record<string, string> = {
