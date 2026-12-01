@@ -3,12 +3,10 @@ import { useEffect, useState } from "react";
 import { Button, Input, Sheet } from "zmp-ui";
 import { Facts } from "@/components/Facts/Facts";
 import FormError from "@/components/FormError/FormError";
-import { submitRequest } from "@/features/workforce/services/workforceService";
+import { submitAttendanceRequest } from "@/features/workforce/services/workDayPlanService";
 import { distanceText } from "@/features/workforce/utils/attendanceSession";
-import { reasonFinished } from "@/features/workforce/utils/attendanceScanText";
+import { reasonFinished, requestErrorText } from "@/features/workforce/utils/attendanceScanText";
 import { REQUEST_TYPE_TEXT } from "@/features/workforce/utils/workText";
-import { isApiError } from "@/services/errors";
-import { errorText } from "@/utils/errorText";
 import { date } from "@/utils/format";
 import { newOperationId } from "@/utils/operationId";
 import "@/features/workforce/styles/workforce.scss";
@@ -37,13 +35,10 @@ export function ScanRequestSheet({ draft, visible, onClose, onSent }: { draft: A
     setBusy(true);
     setError("");
     try {
-      await submitRequest({ type: draft.type, day: draft.day, requestedTime: draft.requestedTime.slice(0, 5), reason: reason.trim(), clientOperationId: operationId, scanAttemptId: draft.scanAttemptId });
+      await submitAttendanceRequest({ type: draft.type, day: draft.day, requestedTime: draft.requestedTime.slice(0, 5), reason: reason.trim(), clientOperationId: operationId, scanAttemptId: draft.scanAttemptId });
       onSent();
     } catch (e) {
-      // MSG-GEN-02 (mã cũ MSG03): đã có yêu cầu cùng loại đang chờ duyệt cho ngày này.
-      setError(isApiError(e, "MSG03") || isApiError(e, "MSG-GEN-02")
-        ? "Bạn đã có yêu cầu cùng loại đang chờ duyệt cho ngày này. Chờ Chủ HTX hoặc người phụ trách duyệt."
-        : errorText(e));
+      setError(requestErrorText(e));
     } finally { setBusy(false); }
   };
 

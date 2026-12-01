@@ -307,7 +307,7 @@ const ATTENDANCE_FIELD_TEXT: Record<string, string> = {
   "Plan member": "Bạn chưa được xác nhận trong kế hoạch này nên chưa chấm công được. Hãy báo người phụ trách kế hoạch.",
   "Device ID": "Chưa nhận ra điện thoại của bạn. Hãy đóng rồi mở lại OMTS, sau đó quét lại.",
   "Location token": "Zalo chưa xác nhận vị trí của bạn. Hãy bật định vị, cho phép OMTS dùng vị trí rồi thử lại.",
-  "Scan attempt": "Chỉ gửi yêu cầu từ lần quét bị từ chối của chính bạn, cùng ngày và cùng vào hay ra ca.",
+  "Scan attempt": "Chỉ gửi yêu cầu từ lần quét bị từ chối của chính bạn, cùng ngày, cùng vào hay ra ca, và giờ cần ghi trong vòng 30 phút quanh lần quét.",
 };
 
 /**

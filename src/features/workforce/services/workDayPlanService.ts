@@ -1,6 +1,7 @@
 import type {
   AttendanceScanBody, AttendanceSession, AttendanceSessionLive, AttendanceSessionOpened, OpenAttendanceSession,
 } from "@/features/workforce/models/AttendanceSession";
+import type { EmployeeRequest, SubmitEmployeeRequest } from "@/features/workforce/models/EmployeeRequest";
 import type {
   AttendanceScanned, CreateWorkDayPlan, DeadlineMinutes, OutsiderBody, PlanAttendanceAction, PlanAvailability, PlanResponsible, WorkDayPlan,
 } from "@/features/workforce/models/WorkDayPlan";
@@ -22,6 +23,12 @@ export const recordForMember = (id: string, memberId: string, action: PlanAttend
  * Lần quét bị từ chối cũng được máy chủ ghi lại (xem `scanAttemptId` trong lỗi).
  */
 export const scanAttendance = (body: AttendanceScanBody) => api<AttendanceScanned>(`${BASE}/attendance-scans`, { method: "POST", body });
+
+/**
+ * Yêu cầu chấm công gửi từ một lần quét bị từ chối, bằng tài khoản Zalo gắn với hồ sơ nhân viên (Mini App không có token của app nhân viên nên không dùng
+ * `api/me/leave-requests`). Cùng nội dung với yêu cầu thường kèm `scanAttemptId`; 403 khi tài khoản chưa gắn hồ sơ nhân viên.
+ */
+export const submitAttendanceRequest = (body: SubmitEmployeeRequest) => api<EmployeeRequest>(`${BASE}/attendance-requests`, { method: "POST", body });
 
 // Phiên điểm danh (người phụ trách hoặc Chủ HTX; kế hoạch đã chốt hoặc đang làm, đúng ngày làm).
 /** Mở phiên và nhận mã đầu tiên; đã có phiên mở thì 409 SESSION_ALREADY_OPEN. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeScanRefusal, needsManualReason, reasonFinished, refusedReasonText, scanSuccessLine } from "@/features/workforce/utils/attendanceScanText";
+import { describeScanRefusal, needsManualReason, reasonFinished, refusedReasonText, requestErrorText, scanSuccessLine } from "@/features/workforce/utils/attendanceScanText";
 import { ApiError } from "@/services/errors";
 import { routeForScan } from "@/utils/scanTargets";
 
@@ -107,5 +107,33 @@ describe("routeForScan for session codes", () => {
   });
   it("does not treat a malformed code as an attendance code", () => {
     expect(routeForScan(`OMTS-PLAN.${hex}.${hex}.SIDEWAYS.1790000000.${mac}`)).toBeNull();
+  });
+});
+
+describe("service failures of a scan", () => {
+  it("shows Vietnamese text when Zalo does not answer, whatever the English detail says", () => {
+    const r = describeScanRefusal(new ApiError(503, "MSG04", "Zalo did not answer"));
+    expect(r.text).toBe("Zalo chưa trả lời nên chưa ghi giờ được. Hãy quét lại sau ít phút.");
+    expect(r.requestDraft).toBeNull();
+  });
+  it("tells the employee they scanned too fast on 429", () => {
+    expect(describeScanRefusal(new ApiError(429, "TOO_MANY_REQUESTS", "x")).text).toBe("Bạn quét quá nhanh, thử lại sau ít phút.");
+  });
+  it("keeps the request draft when the location is missing and the server sends a null distance", () => {
+    const r = describeScanRefusal(refused("LOCATION_REQUIRED", "x", { scanAttemptId: "sa1", requestDraft: { ...DRAFT, distanceMeters: null } }));
+    expect(r.requestDraft?.distanceMeters).toBeNull();
+  });
+});
+
+describe("requestErrorText", () => {
+  it("says a request already exists for the scan when the server returns existingId", () => {
+    expect(requestErrorText(new ApiError(409, "MSG03", "x", { existingId: "r1" }))).toContain("Bạn đã gửi yêu cầu cho lần quét này");
+  });
+  it("explains a missing employee profile and a bad time window", () => {
+    expect(requestErrorText(new ApiError(403, "MSG02", "x"))).toContain("chưa gắn hồ sơ nhân viên");
+    expect(requestErrorText(new ApiError(400, "MSG01", "x", { field: "Scan attempt" }))).toContain("30 phút");
+  });
+  it("falls back to the general sentences", () => {
+    expect(requestErrorText(new Error("boom")).length).toBeGreaterThan(0);
   });
 });

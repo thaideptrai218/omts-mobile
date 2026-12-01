@@ -38,10 +38,26 @@ export function describeScanRefusal(error: unknown): ScanRefusal {
   const draft = isDraft(d.requestDraft) ? d.requestDraft : null;
   const scanAttemptId = typeof d.scanAttemptId === "string" ? d.scanAttemptId : (draft?.scanAttemptId ?? null);
   let text = errorText(error);
+  // Zalo không trả lời (503, chữ của máy chủ là tiếng Anh) và giới hạn 10 lần quét mỗi phút (429): máy chủ chưa ghi lần quét nào, không có yêu cầu điền sẵn.
+  if (error.status === 503) text = "Zalo chưa trả lời nên chưa ghi giờ được. Hãy quét lại sau ít phút.";
+  if (error.status === 429) text = "Bạn quét quá nhanh, thử lại sau ít phút.";
   if (reasonCode === "TOO_FAR" && distance !== null && !text.includes(String(distance))) text = `Bạn đang cách điểm điểm danh ${distanceText(distance)}. Hãy đến gần nơi người phụ trách đang đứng rồi quét lại.`;
   // 409 không kèm lý do: giờ này đã được ghi từ trước.
   if (error.status === 409 && reasonCode === null && !draft) text = "Giờ của bạn đã được ghi rồi, không cần quét lại.";
   return { reasonCode, text, distanceMeters: distance, scanAttemptId, requestDraft: draft, locationHelp: reasonCode === "LOCATION_REQUIRED" };
+}
+
+/**
+ * Lỗi khi gửi yêu cầu chấm công từ lần quét: mỗi lần quét chỉ có một yêu cầu (409 kèm `existingId`; yêu cầu đã hủy thì được gửi lại), giờ cần ghi phải trong
+ * vòng 30 phút quanh lần quét (400 "Scan attempt"), tài khoản chưa gắn hồ sơ nhân viên (403). Lỗi khác dùng câu chung.
+ */
+export function requestErrorText(error: unknown): string {
+  if (isApiError(error)) {
+    if (error.status === 409 && typeof error.details.existingId === "string") return "Bạn đã gửi yêu cầu cho lần quét này. Chờ người phụ trách hoặc Chủ HTX duyệt.";
+    if (error.status === 403) return "Tài khoản này chưa gắn hồ sơ nhân viên nên chưa gửi được yêu cầu. Hãy báo HTX.";
+    if (error.status === 429) return "Bạn thao tác quá nhanh, thử lại sau ít phút.";
+  }
+  return errorText(error);
 }
 
 /** Máy chủ đòi lý do khi ghi tay cho người từng bị từ chối khi quét (400, field "Reason"). */
