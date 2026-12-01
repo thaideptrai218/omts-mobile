@@ -15,7 +15,7 @@ import NativePicker from "@/features/workforce/components/NativePicker/NativePic
 import { useManualRecord } from "@/features/workforce/hooks/useManualRecord";
 import { currentAttendanceSession, openAttendanceSession } from "@/features/workforce/services/workDayPlanService";
 import { crewStart } from "@/features/workforce/services/workforceService";
-import { canOpenSession } from "@/features/workforce/utils/attendanceSession";
+import { canOpenSession, isEndedSession } from "@/features/workforce/utils/attendanceSession";
 import { attendanceStatus, clock } from "@/features/workforce/utils/workText";
 import { askResponsibleText, attendanceOpen, canLockPlan, isConfirmed, isOpenPlan, type PlanLockRequest, planLockRequestOf } from "@/features/workforce/utils/workPlanText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
@@ -77,14 +77,17 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
 
-  // Bấm "Mở mã": đã có phiên chưa đóng thì vào thẳng (không hỏi vị trí); 404 là chưa có phiên nên hỏi xác nhận trước khi xin vị trí.
+  // Bấm "Mở mã": phiên còn mở thì vào thẳng (không hỏi vị trí); chưa có phiên (404) hoặc phiên cũ đã hết giờ mà chưa đóng thì mở phiên mới (máy chủ đóng phiên cũ),
+  // nên hỏi xác nhận trước khi xin vị trí.
   const begin = async (action: PlanAttendanceAction) => {
     if (busy) return;
     setBusy(true);
     setError("");
     setLocationHelp(false);
     try {
-      setShown({ action, live: await currentAttendanceSession(plan.id, action) });
+      const live = await currentAttendanceSession(plan.id, action);
+      if (isEndedSession(live.session)) setAsking(action);
+      else setShown({ action, live });
     } catch (e) {
       const lock = planLockRequestOf(e);
       if (lock) setLockAsk(lock);

@@ -11,7 +11,7 @@ import { useManualRecord } from "@/features/workforce/hooks/useManualRecord";
 import { closeAttendanceSession, currentAttendanceSession, extendAttendanceSession } from "@/features/workforce/services/workDayPlanService";
 import { refusedReasonText } from "@/features/workforce/utils/attendanceScanText";
 import {
-  canExtendSession, countdownText, distanceLabel, pendingMembers, POLL_MS, ringFraction, scannedText, serverOffsetMs, sessionRemainingMs, sessionState,
+  canExtendSession, clampPollMs, codeDeadline, countdownText, distanceLabel, pendingMembers, POLL_MS, ringFraction, scannedText, serverOffsetMs, sessionRemainingMs, sessionState,
   shouldApplyPoll, shouldReplaceCode, type ShownCode, wasRefused,
 } from "@/features/workforce/utils/attendanceSession";
 import { clock } from "@/features/workforce/utils/workText";
@@ -93,7 +93,7 @@ export function AttendanceSessionScreen({ plan, action, initial, onPlan, onRefre
   useEffect(() => {
     if (stopped) return;
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
-    const refresh = window.setInterval(() => { if (!document.hidden) void poll(); }, POLL_MS);
+    const refresh = window.setInterval(() => { if (!document.hidden) void poll(); }, clampPollMs(POLL_MS));
     const visible = () => { if (!document.hidden) { setNow(Date.now()); void poll(); } };
     document.addEventListener("visibilitychange", visible);
     const offResume = onAppResumed(visible);
@@ -106,17 +106,18 @@ export function AttendanceSessionScreen({ plan, action, initial, onPlan, onRefre
     if (stopped || !next || building.current || !shouldReplaceCode(shown, now) || shown?.code === next.code) return;
     building.current = true;
     const lifetimeMs = next.lifetimeSeconds * 1000;
-    const until = liveAt + lifetimeMs;
+    const until = codeDeadline(next, offsetMs, liveAt);
     import("qrcode")
       .then((QRCode) => QRCode.toDataURL(next.code, { width: 480, margin: 2 }))
       .then((image) => { setShown({ image, code: next.code, until, lifetimeMs }); setQrFailed(false); }, () => setQrFailed(true))
       .finally(() => { building.current = false; });
-  }, [next, liveAt, shown, now, stopped]);
+  }, [next, liveAt, offsetMs, shown, now, stopped]);
   // Phiên đã đóng hoặc hết giờ: bỏ mã trên màn hình để không ai quét nhầm mã cũ.
   useEffect(() => { if (state !== "open") setShown(null); }, [state]);
 
   const left = sessionRemainingMs(session, now, offsetMs);
-  const codeFresh = state === "open" && shown && shown.until > now ? shown : null;
+  // Mã chỉ hiện khi còn hạn và phiên còn giờ theo máy chủ. Hỏi lỗi mà mã hay phiên đã quá hạn thì thôi hiện, chờ mã mới: quét mã cũ bị ghi một lần từ chối.
+  const codeFresh = state === "open" && left > 0 && shown && shown.until > now ? shown : null;
   const pending = pendingMembers(plan, live.scanned, action);
   // Người bị từ chối nằm ở mục "Bị từ chối" (có nút Ghi tay hỏi lý do); mục "Chưa quét" chỉ còn người chưa thử quét.
   const waiting = pending.filter((m) => !wasRefused(live.refused, m.employeeId));
@@ -149,13 +150,13 @@ export function AttendanceSessionScreen({ plan, action, initial, onPlan, onRefre
       {state === "open"
         ? <div className="session-screen__code">
           <CountdownRing fraction={codeFresh ? ringFraction(codeFresh.until, codeFresh.lifetimeMs, now) : 0} warn={!!codeFresh && codeFresh.until - now < 8000}>
-            {codeFresh ? <img src={codeFresh.image} alt={checkIn ? "Mã QR vào ca" : "Mã QR ra ca"} /> : <p role="status">{qrFailed ? "Chưa vẽ được mã QR, đang thử lại…" : "Đang lấy mã..."}</p>}
+            {codeFresh ? <img src={codeFresh.image} alt={checkIn ? "Mã QR vào ca" : "Mã QR ra ca"} /> : <p role="status">{qrFailed ? "Chưa vẽ được mã QR, đang thử lại…" : "Đang lấy mã mới…"}</p>}
           </CountdownRing>
           {codeFresh && <p className="form__hint" role="status">Mã đổi sau {Math.max(0, Math.ceil((codeFresh.until - now) / 1000))} giây</p>}
         </div>
         : <div className="card form" role="status">
           <Badge text={state === "closed" ? "Phiên đã đóng" : "Phiên đã hết giờ"} tone="warning" />
-          <p>{state === "closed" ? "Các mã cũ không còn dùng được. Quay lại và mở mã mới nếu còn cần." : "Mã đã dừng. Bấm Gia hạn để mở tiếp, hoặc Đóng phiên."}</p>
+          <p>{state === "closed" ? "Các mã cũ không còn dùng được. Quay lại và mở mã mới nếu còn cần." : "Mã đã dừng. Bấm Gia hạn để mở tiếp, hoặc Đóng phiên rồi Mở mã để mở phiên mới."}</p>
         </div>}
       {!stopped && <div className="session-screen__time" role="timer" aria-live="off">
         <p className="block__title">Phiên còn {countdownText(left)}</p>
