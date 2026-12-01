@@ -1,0 +1,238 @@
+// Trang truy xuất nguồn gốc (SCR-ORIGIN-01) trên điện thoại: cùng nội dung bản web, theo giao diện "Bến hàu" của app (chữ lớn, viết bằng rem).
+.provenance {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.provenance-hero {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.provenance-hero__cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.provenance-hero__body {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+}
+
+.provenance-hero__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+  color: var(--ok);
+}
+
+.provenance-hero__title {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+}
+
+.provenance-hero__coop {
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+  font-weight: 600;
+}
+
+.provenance-eyebrow {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.provenance-muted {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--ink-2);
+}
+
+.provenance-heading {
+  margin: 8px 0 12px;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+}
+
+.provenance-block-title {
+  margin: 20px 0 12px;
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+}
+
+.provenance-list {
+  display: grid;
+  gap: 16px;
+}
+
+// Một lô: đầu thẻ có mã lô và nhãn trạng thái (nhãn có chữ, không chỉ dựa vào màu).
+.provenance-lot__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.provenance-lot__title {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+}
+
+.provenance-lot__products {
+  margin-top: 8px;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.provenance-lot__facts {
+  margin-top: 16px;
+}
+
+.provenance-lot__note {
+  margin-top: 12px;
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.provenance-lot--withdrawn {
+  border-style: dashed;
+}
+
+.provenance-day {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+// Vị trí: ghim, nhãn và tọa độ chép được vào ứng dụng bản đồ.
+.provenance-map {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: start;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--brand-text);
+}
+
+.provenance-map__label {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.provenance-map__coords {
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+  font-weight: 600;
+  color: var(--ink);
+  user-select: all;
+}
+
+// Lưới ảnh hai cột, bấm để xem to.
+.provenance-photos__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.provenance-photos__item {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--line);
+  aspect-ratio: 4 / 3;
+}
+
+.provenance-photos__item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+// Thẻ Hợp tác xã.
+.provenance-coop {
+  display: grid;
+  gap: 16px;
+}
+
+.provenance-coop__intro {
+  display: grid;
+  gap: 6px;
+}
+
+.provenance-coop__name-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.provenance-coop__logo {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.provenance-coop__name {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+}
+
+.provenance-coop__text {
+  margin-top: 6px;
+  font-size: 1rem;
+  line-height: 1.625rem;
+  white-space: pre-line;
+}
+
+.provenance-certs__list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provenance-cert + .provenance-cert {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.provenance-cert__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+}
+
+.provenance-notice {
+  display: grid;
+  gap: 12px;
+}
