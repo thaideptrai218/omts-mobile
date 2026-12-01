@@ -178,8 +178,8 @@ const SERVER_FIELD: Record<string, string> = {
   "Debt reduction amount": "Tiền trừ công nợ",
   "Refund amount + Debt reduction amount": "Tổng tiền trừ công nợ và tiền hoàn lại",
   "Refund method": "Hình thức hoàn tiền",
-  // Khiếu nại (BF-05.1): số tiền giảm lớn hơn 0, không quá tổng hóa đơn, đồng chẵn.
-  "Price cut amount": "Số tiền giảm (lớn hơn 0, không quá tổng hóa đơn)",
+  // Khiếu nại (BF-05.1): số tiền giảm lớn hơn 0, tối đa 50% tổng hóa đơn, đồng chẵn.
+  "Price cut amount": "Số tiền giảm (lớn hơn 0, tối đa 50% tổng hóa đơn)",
   "Effective date": "Ngày hiệu lực",
   "Expiry date": "Ngày hết hạn",
   Zones: "Vùng áp dụng",

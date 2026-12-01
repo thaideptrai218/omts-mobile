@@ -10,7 +10,7 @@ import { money } from "@/utils/format";
 
 /**
  * Hỏi lại trước một bước trao đổi không sửa được (BF-05.1), kèm lời nhắn không bắt buộc. Có `maxAmount` thì thêm ô số tiền giảm (bắt buộc, lớn hơn 0,
- * không quá tổng hóa đơn), dùng khi thương lái đề nghị giảm giá. `onConfirm` trả true khi lưu xong để đóng sheet.
+ * tối đa `maxAmount`, tức 50% tổng hóa đơn), dùng khi thương lái đề nghị giảm giá. `onConfirm` trả true khi lưu xong để đóng sheet.
  */
 export function ClaimMoveSheet({ visible, title, intro, confirmText, danger = false, maxAmount = null, busy, onClose, onConfirm }: {
   visible: boolean; title: string; intro: ReactNode; confirmText: string; danger?: boolean; maxAmount?: number | null; busy: boolean;
@@ -30,7 +30,7 @@ export function ClaimMoveSheet({ visible, title, intro, confirmText, danger = fa
   const submit = async () => {
     const cut = maxAmount !== null ? wholeVnd(amount) : null;
     if (maxAmount !== null && (!cut || cut > maxAmount)) {
-      setError(`Gõ số tiền giảm, lớn hơn 0 và không quá ${money(maxAmount)}.`);
+      setError(`Gõ số tiền giảm, lớn hơn 0 và tối đa ${money(maxAmount)} (50% tổng hóa đơn).`);
       return;
     }
     setError("");
@@ -42,7 +42,7 @@ export function ClaimMoveSheet({ visible, title, intro, confirmText, danger = fa
       <div className="sheet-form form">
         <div className="form__intro">{intro}</div>
         {maxAmount !== null && (
-          <NumberInput label="Số tiền giảm cả hóa đơn (đồng)" value={amount} onChange={setAmount} disabled={busy} helperText={`Tổng hóa đơn ${money(maxAmount)}.`} />
+          <NumberInput label="Số tiền giảm cả hóa đơn (đồng)" value={amount} onChange={setAmount} disabled={busy} helperText={`Tối đa ${money(maxAmount)}, tức 50% tổng hóa đơn.`} />
         )}
         <Input.TextArea label="Lời nhắn (không bắt buộc)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={CLAIM_LIMITS.note} showCount disabled={busy} />
         <FormError text={error} />
