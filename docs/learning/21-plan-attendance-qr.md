@@ -55,4 +55,4 @@ Cần backend `feat/qr-attendance-location` (hợp đồng ở `omts-web/plans/2
   `deviceId` là UUID tạo một lần, giữ trong `nativeStorage` (dự phòng `localStorage`). Không lấy được vị trí thì vẫn gửi không kèm token: máy chủ ghi lại lần quét bị từ chối (`LOCATION_REQUIRED`)
   để nhân viên gửi yêu cầu chấm công, và màn có nút mở cài đặt quyền vị trí của Zalo.
 - **Bị từ chối**: màn kết quả nói rõ lý do (quá xa kèm số mét, máy đã quét cho người khác, phiên đã đóng, mã hết hạn…) và nút **Gửi yêu cầu chấm công**: biểu mẫu điền sẵn từ `requestDraft`,
-  gửi `POST api/me/leave-requests` kèm `scanAttemptId`. Chữ cho từng `reasonCode` nằm ở `errorText.ts` (`PLAN_REASON`) và `attendanceScanText.ts`.
+  gửi `POST api/work-day-plans/attendance-requests` (tài khoản Zalo; `api/me/*` chỉ nhận token app nhân viên) kèm `scanAttemptId`. Chữ cho từng `reasonCode` nằm ở `errorText.ts` (`PLAN_REASON`) và `attendanceScanText.ts`.
