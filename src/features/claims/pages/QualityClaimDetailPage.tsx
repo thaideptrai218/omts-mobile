@@ -25,7 +25,7 @@ import { ClaimPhotos } from "@/features/claims/components/ClaimPhotos/ClaimPhoto
 import { ClaimRounds } from "@/features/claims/components/ClaimRounds/ClaimRounds";
 import { ClaimsGate } from "@/features/claims/components/ClaimsGate/ClaimsGate";
 import { acceptClaim, approvePriceCut, CLAIM_LIMITS, counterOffer, getClaim, rejectClaim } from "@/features/claims/services/claimService";
-import { channelText, CLAIM_STATUS, claimStatus, INVOICE_CANCELLED, offerText, SENDING_NOT_SENT, sendingStatus } from "@/features/claims/utils/claimText";
+import { channelText, CLAIM_STATUS, claimStatus, INVOICE_CANCELLED, maxPriceCut, offerText, SENDING_NOT_SENT, sendingStatus } from "@/features/claims/utils/claimText";
 import "@/features/claims/styles/claims.scss";
 
 const SAVED = "Đã lưu phản hồi khiếu nại.";
@@ -33,7 +33,7 @@ const SAVED = "Đã lưu phản hồi khiếu nại.";
 /**
  * Chi tiết khiếu nại cho HTX (SCR-CLAIM-02): ảnh, thương lái, hóa đơn với dòng hàng, tiền và các lần giảm giá. Chủ HTX làm phần của mình trong luồng
  * BF-05.1 (chốt 01/12/2026), nút ở chân màn đổi theo trạng thái:
- * - Chờ phản hồi: chấp nhận (để thương lái chọn, hoặc kèm gợi ý) hoặc từ chối có lý do.
+ * - Chờ phản hồi: chấp nhận (chỉ chấp nhận, thương lái tự chọn trả hàng hay giảm giá) hoặc từ chối có lý do.
  * - Chờ duyệt giá: đồng ý mức thương lái đề nghị rồi ghi giảm giá vào hóa đơn, hoặc đề nghị mức khác.
  * - Đã thống nhất: nhận hàng trả về và lập phiếu trả hàng, hoặc ghi giảm giá vào hóa đơn.
  */
@@ -74,8 +74,9 @@ function CooperativeClaimDetail() {
     return false;
   };
 
-  const accept = (d: ClaimOfferDraft) =>
-    respond((c) => acceptClaim(c.id, { offer: d.offer, priceCutAmount: d.amount, note: d.note, rowVersion: c.rowVersion }));
+  // Chủ HTX chỉ chấp nhận, không kèm phương án (chốt 01/12/2026).
+  const accept = (d: ClaimMoveDraft) =>
+    respond((c) => acceptClaim(c.id, { offer: null, priceCutAmount: null, note: d.note, rowVersion: c.rowVersion }));
 
   const counter = (d: ClaimOfferDraft) =>
     respond((c) => counterOffer(c.id, { offer: d.offer, priceCutAmount: d.amount, note: d.note, rowVersion: c.rowVersion }));
@@ -208,12 +209,11 @@ function CooperativeClaimDetail() {
         }}
       </Loadable>
 
-      <ClaimOfferSheet
+      <ClaimMoveSheet
         visible={sheet === "accept" && awaiting}
         title="Chấp nhận khiếu nại?"
-        intro="Thương lái sẽ chọn trả lại hàng hoặc đề nghị giảm giá. Bạn có thể gợi ý trước một cách; hóa đơn và công nợ chưa đổi. Phản hồi đã gửi thì không sửa được."
+        intro="Thương lái sẽ tự chọn trả lại toàn bộ hàng hoặc đề nghị giảm giá (tối đa 50% tổng hóa đơn). Hóa đơn và công nợ chưa đổi. Phản hồi đã gửi thì không sửa được."
         confirmText="Chấp nhận khiếu nại"
-        invoiceTotal={loaded?.invoice.total ?? 0}
         busy={busy}
         onClose={() => setSheet(null)}
         onConfirm={accept}
@@ -221,9 +221,9 @@ function CooperativeClaimDetail() {
       <ClaimOfferSheet
         visible={sheet === "counter" && priceCutAsked}
         title="Đề nghị mức khác?"
-        intro={`Thương lái đề nghị ${asked.toLowerCase()}. Gửi mức giảm của HTX, gợi ý trả hàng, hoặc để thương lái chọn lại.`}
+        intro={`Thương lái đề nghị ${asked.toLowerCase()}. Gửi mức giảm của HTX, đề nghị trả hàng, hoặc để thương lái chọn lại. Thương lái không đồng ý thì sẽ trả hàng.`}
         confirmText="Gửi cho thương lái"
-        invoiceTotal={loaded?.invoice.total ?? 0}
+        maxAmount={maxPriceCut(loaded?.invoice.total ?? 0)}
         busy={busy}
         onClose={() => setSheet(null)}
         onConfirm={counter}
