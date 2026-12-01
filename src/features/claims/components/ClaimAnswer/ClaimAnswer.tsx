@@ -1,36 +1,46 @@
 import type { QualityClaimView, TraderQualityClaimView } from "@/features/claims/models/QualityClaim";
 
 import { Section } from "@/components/Section/Section";
-import { dateTime } from "@/utils/format";
+import { dateTime, money } from "@/utils/format";
 import { CLAIM_STATUS, offerText } from "@/features/claims/utils/claimText";
 
-/** Bước tiếp theo sau đề xuất, theo người xem: thương lái hay nhân viên HTX. */
-const NEXT_STEP: Record<number, { trader: string; staff: string }> = {
-  [CLAIM_STATUS.offerMade]: {
-    trader: "HTX chờ bạn trả lời. Đồng ý hoặc không đồng ý ở phần bên dưới.",
-    staff: "Đang chờ thương lái đồng ý hoặc không đồng ý. Hóa đơn và công nợ chưa thay đổi.",
-  },
-  [CLAIM_STATUS.accepted]: {
-    trader: "Bạn đã đồng ý. HTX sẽ lập phiếu trả hàng hoặc giảm giá; hóa đơn và công nợ chỉ thay đổi khi phiếu được lập.",
-    staff: "Thương lái đã đồng ý. Lập phiếu trả hàng hoặc giảm giá cho hóa đơn này trên bản web.",
-  },
-  [CLAIM_STATUS.offerDeclined]: {
-    trader: "Bạn đã không đồng ý. Hóa đơn và công nợ không đổi. Gọi HTX để trao đổi thêm, hoặc gửi khiếu nại mới cho hóa đơn.",
-    staff: "Thương lái không đồng ý. Hóa đơn và công nợ không đổi; thương lái có thể gửi khiếu nại mới.",
-  },
-  [CLAIM_STATUS.resolved]: {
-    trader: "Đã xử lý: HTX đã lập phiếu trả hàng hoặc giảm giá cho hóa đơn theo đề xuất bạn đồng ý.",
-    staff: "Đã xử lý: phiếu trả hàng hoặc giảm giá theo đề xuất đã được lập.",
-  },
-};
+/** Bước tiếp theo theo trạng thái và người xem (BF-05.1). `returned`: khiếu nại thống nhất bằng trả hàng. */
+function nextStep(statusId: number, returned: boolean, amount: string, forTrader: boolean): string | null {
+  switch (statusId) {
+    case CLAIM_STATUS.offerMade:
+      return forTrader
+        ? "HTX chờ bạn chọn: trả lại hàng, đồng ý gợi ý của HTX, hoặc đề nghị một mức giảm giá. Trả lời ở phần bên dưới."
+        : "Đang chờ thương lái chọn trả hàng, đồng ý gợi ý, hoặc đề nghị mức giảm giá. Hóa đơn và công nợ chưa đổi.";
+    case CLAIM_STATUS.priceCutRequested:
+      return forTrader
+        ? `Bạn đã đề nghị ${amount}. Đang chờ HTX đồng ý hoặc đề nghị mức khác.`
+        : `Thương lái đề nghị ${amount}. Đồng ý, hoặc đề nghị mức khác ở nút bên dưới.`;
+    case CLAIM_STATUS.accepted:
+      if (returned) {
+        return forTrader
+          ? "Hai bên đã thống nhất trả hàng. Mang hàu về trả HTX; HTX xem hàng rồi lập phiếu trả hàng, công nợ đổi khi phiếu được lập."
+          : "Đã thống nhất trả hàng. Khi hàu về, bấm \"Nhận hàng trả về\" để xem từng dòng bán lại hay bỏ và lập phiếu trả hàng.";
+      }
+      return forTrader
+        ? `Hai bên đã thống nhất ${amount}. HTX sẽ ghi giảm giá vào hóa đơn và gửi lại hóa đơn cho bạn.`
+        : `Đã thống nhất ${amount}. Bấm "Ghi giảm giá vào hóa đơn" để trừ vào hóa đơn.`;
+    case CLAIM_STATUS.offerDeclined:
+      return forTrader
+        ? "Bạn đã không đồng ý. Hóa đơn và công nợ không đổi. Gọi HTX để trao đổi thêm, hoặc gửi khiếu nại mới cho hóa đơn."
+        : "Thương lái không đồng ý. Hóa đơn và công nợ không đổi; thương lái có thể gửi khiếu nại mới.";
+    case CLAIM_STATUS.resolved:
+      return forTrader ? "Đã xử lý xong: HTX đã lập phiếu trả hàng hoặc giảm giá cho hóa đơn." : "Đã xử lý xong.";
+    default:
+      return null;
+  }
+}
 
 /**
- * Phản hồi của HTX (CLAIM-02, BR-CLAIM-02): chưa trả lời; từ chối kèm lý do; hoặc đề xuất trả hàng hay giảm giá, rồi câu trả lời của
- * thương lái và bước tiếp theo. Đề xuất và câu trả lời không đổi hóa đơn hay công nợ: trả hàng (CLAIM-03) hoặc giảm giá (SALE-07) làm sau
- * khi thương lái đồng ý.
+ * Phản hồi của HTX (CLAIM-02, BF-05.1): chưa trả lời; từ chối kèm lý do; hoặc chấp nhận, rồi phương án đang có (gợi ý của HTX, mức thương lái đề nghị,
+ * hay phương án đã thống nhất) và bước tiếp theo. Khi đã xử lý, nhân viên thấy phiếu trả hàng hoặc giảm giá và phần HTX còn nợ lại thương lái.
  */
 export function ClaimAnswer({ claim, forTrader }: { claim: QualityClaimView | TraderQualityClaimView; forTrader: boolean }) {
-  const { statusId, offer, offerAmount, response, answer } = claim;
+  const { statusId, offer, offerAmount, response } = claim;
   if (statusId === CLAIM_STATUS.awaiting) {
     return (
       <Section title="Phản hồi của HTX">
@@ -43,14 +53,17 @@ export function ClaimAnswer({ claim, forTrader }: { claim: QualityClaimView | Tr
     );
   }
   const rejected = statusId === CLAIM_STATUS.rejected;
-  const next = NEXT_STEP[statusId];
+  const current = offer ? offerText(offer, offerAmount) : null;
+  const label = statusId === CLAIM_STATUS.priceCutRequested ? "Thương lái đề nghị" : statusId === CLAIM_STATUS.offerMade ? "HTX gợi ý" : "Phương án";
+  const next = nextStep(statusId, offer === "ReturnAllGoods", current?.toLowerCase() ?? "mức giảm", forTrader);
+  const resolution = "resolution" in claim ? claim.resolution : null;
   return (
     <Section title="Phản hồi của HTX">
       <div className="card claim-card">
         <p className="claim-card__title">{rejected ? "Không chấp nhận khiếu nại" : "Chấp nhận khiếu nại"}</p>
-        {!rejected && offer && (
+        {!rejected && (
           <p>
-            HTX đề xuất: <strong>{offerText(offer, offerAmount)}</strong>
+            {label}: <strong>{current ?? "chưa có, thương lái tự chọn"}</strong>
           </p>
         )}
         {response?.note && (
@@ -59,19 +72,14 @@ export function ClaimAnswer({ claim, forTrader }: { claim: QualityClaimView | Tr
           </p>
         )}
         {response && <p className="claim-card__meta">HTX trả lời lúc {dateTime(response.respondedAt)}</p>}
-        {answer && (
-          <>
-            <p className="claim-card__meta">
-              {forTrader ? "Bạn" : "Thương lái"} trả lời lúc {dateTime(answer.answeredAt)}
-            </p>
-            {answer.note && (
-              <p className="claim-text">
-                {forTrader ? "Lời nhắn của bạn" : "Lời nhắn của thương lái"}: {answer.note}
-              </p>
-            )}
-          </>
+        {resolution && (
+          <p>
+            {resolution.kind === "Return" ? "Phiếu trả hàng" : "Phiếu giảm giá"} <strong>{resolution.code}</strong>: {money(resolution.amount)}, trừ vào công nợ{" "}
+            {money(resolution.debtPart)}
+            {resolution.refundPart > 0 ? `, đã trả tiền ${money(resolution.refundPart)}` : ""}.
+          </p>
         )}
-        {next && <p className="claim-card__meta">{forTrader ? next.trader : next.staff}</p>}
+        {next && <p className="claim-card__meta">{next}</p>}
       </div>
     </Section>
   );

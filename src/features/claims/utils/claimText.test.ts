@@ -1,7 +1,8 @@
 import type { QualityClaimOffer, QualityClaimRow } from "@/features/claims/models/QualityClaim";
 import { describe, expect, it } from "vitest";
 
-import { CLAIM_STATUS, claimBlocks, claimStatus, offerText } from "@/features/claims/utils/claimText";
+import type { QualityClaimRound } from "@/features/claims/models/QualityClaim";
+import { CLAIM_STATUS, claimBlocks, claimStatus, offerText, roundText } from "@/features/claims/utils/claimText";
 
 const claim = (id: string, invoiceId: string, statusId: number, offer: QualityClaimOffer | null = null): QualityClaimRow => ({
   id,
@@ -37,6 +38,10 @@ describe("claimBlocks", () => {
     expect([blocks.get("a")?.reason, blocks.get("b")?.reason]).toEqual(["waiting", "waiting"]);
   });
 
+  it("blocks an invoice while a price cut asked by the trader waits for the cooperative", () => {
+    expect(claimBlocks([claim("k1", "a", CLAIM_STATUS.priceCutRequested, "PriceCutWholeInvoice")]).get("a")?.reason).toBe("waiting");
+  });
+
   it("keeps returned over a waiting claim of the same invoice, whatever the order", () => {
     const resolved = claim("k1", "a", CLAIM_STATUS.resolved, "ReturnAllGoods");
     const waiting = claim("k2", "a", CLAIM_STATUS.awaiting);
@@ -61,7 +66,25 @@ describe("claimStatus", () => {
   });
 
   it("names every status of the offer flow in Vietnamese", () => {
+    expect(claimStatus({ statusId: CLAIM_STATUS.priceCutRequested, status: "x" }, true).text).toBe("Chờ HTX duyệt giá");
     const texts = [CLAIM_STATUS.accepted, CLAIM_STATUS.offerDeclined, CLAIM_STATUS.resolved].map((statusId) => claimStatus({ statusId, status: "x" }).text);
-    expect(texts).toEqual(["Đã đồng ý đề xuất", "Không đồng ý đề xuất", "Đã xử lý"]);
+    expect(texts).toEqual(["Đã thống nhất, chờ xử lý", "Không đồng ý đề xuất", "Đã xử lý"]);
+  });
+});
+
+describe("roundText", () => {
+  const round = (step: QualityClaimRound["step"], byTrader: boolean, offer: QualityClaimRound["offer"] = null, amount: number | null = null): QualityClaimRound =>
+    ({ sortOrder: 1, step, byTrader, offer, amount, note: null, at: "2026-12-01T08:00:00+07:00" });
+
+  it("tells each side who made the move", () => {
+    const asked = round("ProposedPriceCut", true, "PriceCutWholeInvoice", 100_000);
+    expect(roundText(asked, true)).toMatch(/^Bạn đề nghị giảm giá 100\.000.* cho cả hóa đơn\.$/);
+    expect(roundText(asked, false)).toMatch(/^Thương lái đề nghị giảm giá 100\.000/);
+  });
+
+  it("says when the cooperative leaves the choice to the trader", () => {
+    expect(roundText(round("Accepted", false), true)).toBe("HTX chấp nhận khiếu nại, để bạn chọn trả hàng hay giảm giá.");
+    expect(roundText(round("Countered", false), true)).toBe("HTX chưa đồng ý mức giảm, mời bạn chọn lại.");
+    expect(roundText(round("ChoseReturn", true, "ReturnAllGoods"), false)).toBe("Thương lái chọn trả lại toàn bộ hàng.");
   });
 });

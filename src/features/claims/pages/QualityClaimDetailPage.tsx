@@ -1,4 +1,4 @@
-import type { QualityClaimOffer, QualityClaimView } from "@/features/claims/models/QualityClaim";
+import type { ClaimMoveDraft, ClaimOfferDraft, QualityClaimView } from "@/features/claims/models/QualityClaim";
 import { useAtomValue } from "jotai";
 import { useState } from "react";
 import { Button, useNavigate, useParams } from "zmp-ui";
@@ -17,20 +17,25 @@ import { useLoad } from "@/hooks/useLoad";
 import { date, dateTime, money } from "@/utils/format";
 import { hasFunction } from "@/features/auth/services/permissionsService";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
-import { AcceptClaimSheet } from "@/features/claims/components/AcceptClaimSheet/AcceptClaimSheet";
 import { ClaimAnswer } from "@/features/claims/components/ClaimAnswer/ClaimAnswer";
 import { ClaimLines } from "@/features/claims/components/ClaimLines/ClaimLines";
+import { ClaimMoveSheet } from "@/features/claims/components/ClaimMoveSheet/ClaimMoveSheet";
+import { ClaimOfferSheet } from "@/features/claims/components/ClaimOfferSheet/ClaimOfferSheet";
 import { ClaimPhotos } from "@/features/claims/components/ClaimPhotos/ClaimPhotos";
+import { ClaimRounds } from "@/features/claims/components/ClaimRounds/ClaimRounds";
 import { ClaimsGate } from "@/features/claims/components/ClaimsGate/ClaimsGate";
-import { acceptClaim, CLAIM_LIMITS, getClaim, rejectClaim } from "@/features/claims/services/claimService";
-import { channelText, CLAIM_STATUS, claimStatus, INVOICE_CANCELLED, SENDING_NOT_SENT, sendingStatus } from "@/features/claims/utils/claimText";
+import { acceptClaim, approvePriceCut, CLAIM_LIMITS, counterOffer, getClaim, rejectClaim } from "@/features/claims/services/claimService";
+import { channelText, CLAIM_STATUS, claimStatus, INVOICE_CANCELLED, offerText, SENDING_NOT_SENT, sendingStatus } from "@/features/claims/utils/claimText";
 import "@/features/claims/styles/claims.scss";
 
 const SAVED = "Đã lưu phản hồi khiếu nại.";
 
 /**
- * Chi tiết khiếu nại cho HTX (SCR-CLAIM-02): ảnh, thương lái, hóa đơn với dòng hàng, tiền và các lần giảm giá. Chủ HTX trả lời
- * một lần khi khiếu nại đang chờ (BR-CLAIM-02): chấp nhận với cách xử lý đề xuất (CLAIM-02.0) hoặc từ chối có lý do (CLAIM-02.1).
+ * Chi tiết khiếu nại cho HTX (SCR-CLAIM-02): ảnh, thương lái, hóa đơn với dòng hàng, tiền và các lần giảm giá. Chủ HTX làm phần của mình trong luồng
+ * BF-05.1 (chốt 01/12/2026), nút ở chân màn đổi theo trạng thái:
+ * - Chờ phản hồi: chấp nhận (để thương lái chọn, hoặc kèm gợi ý) hoặc từ chối có lý do.
+ * - Chờ duyệt giá: đồng ý mức thương lái đề nghị rồi ghi giảm giá vào hóa đơn, hoặc đề nghị mức khác.
+ * - Đã thống nhất: nhận hàng trả về và lập phiếu trả hàng, hoặc ghi giảm giá vào hóa đơn.
  */
 export default function QualityClaimDetailPage() {
   return (
@@ -46,12 +51,15 @@ function CooperativeClaimDetail() {
   const permissions = useAtomValue(permissionsAtom);
   const claim = useLoad(() => getClaim(id), [id]);
   const { busy, run } = useAction();
-  const [sheet, setSheet] = useState<"accept" | "reject" | null>(null);
+  const [sheet, setSheet] = useState<"accept" | "reject" | "approve" | "counter" | null>(null);
 
   const owner = permissions?.isCooperativeOwner ?? false;
   const canOpenInvoice = owner || hasFunction(permissions, "SALES_INVOICES");
   const loaded = claim.data;
   const awaiting = loaded?.statusId === CLAIM_STATUS.awaiting;
+  const priceCutAsked = loaded?.statusId === CLAIM_STATUS.priceCutRequested;
+  const agreed = loaded?.statusId === CLAIM_STATUS.accepted;
+  const asked = loaded?.offer ? offerText(loaded.offer, loaded.offerAmount) : "";
   const invoiceCancelled = loaded?.invoice.statusId === INVOICE_CANCELLED;
 
   const respond = async (action: (current: QualityClaimView) => Promise<QualityClaimView>): Promise<boolean> => {
@@ -66,24 +74,52 @@ function CooperativeClaimDetail() {
     return false;
   };
 
-  const accept = (offer: QualityClaimOffer, note: string) =>
-    respond((c) => acceptClaim(c.id, { offer, note: note || null, rowVersion: c.rowVersion }));
+  const accept = (d: ClaimOfferDraft) =>
+    respond((c) => acceptClaim(c.id, { offer: d.offer, priceCutAmount: d.amount, note: d.note, rowVersion: c.rowVersion }));
+
+  const counter = (d: ClaimOfferDraft) =>
+    respond((c) => counterOffer(c.id, { offer: d.offer, priceCutAmount: d.amount, note: d.note, rowVersion: c.rowVersion }));
+
+  // Đồng ý mức giảm rồi đi tiếp sang ghi giảm giá vào hóa đơn, như sơ đồ: duyệt giá xong là lưu giảm giá vào hóa đơn.
+  const approve = async (d: ClaimMoveDraft) => {
+    const ok = await respond((c) => approvePriceCut(c.id, { note: d.note, rowVersion: c.rowVersion }));
+    if (ok) navigate(`/manage/quality-claims/${id}/price-cut`);
+    return ok;
+  };
 
   const reject = (reason: string) => respond((c) => rejectClaim(c.id, { note: reason, rowVersion: c.rowVersion }));
 
-  const footer =
-    loaded && owner && awaiting ? (
-      <div className="sheet-actions">
-        {!invoiceCancelled && (
-          <Button fullWidth size="large" disabled={busy} onClick={() => setSheet("accept")}>
-            Chấp nhận khiếu nại
-          </Button>
-        )}
-        <Button fullWidth size="large" variant="secondary" type="danger" disabled={busy} onClick={() => setSheet("reject")}>
-          Từ chối khiếu nại
+  const footer = !loaded || !owner ? undefined : awaiting ? (
+    <div className="sheet-actions">
+      {!invoiceCancelled && (
+        <Button fullWidth size="large" disabled={busy} onClick={() => setSheet("accept")}>
+          Chấp nhận khiếu nại
         </Button>
-      </div>
-    ) : undefined;
+      )}
+      <Button fullWidth size="large" variant="secondary" type="danger" disabled={busy} onClick={() => setSheet("reject")}>
+        Từ chối khiếu nại
+      </Button>
+    </div>
+  ) : priceCutAsked ? (
+    <div className="sheet-actions">
+      <Button fullWidth size="large" disabled={busy} onClick={() => setSheet("approve")}>
+        Đồng ý giảm {money(loaded.offerAmount ?? 0)}
+      </Button>
+      <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setSheet("counter")}>
+        Đề nghị mức khác
+      </Button>
+    </div>
+  ) : agreed ? (
+    loaded.offer === "ReturnAllGoods" ? (
+      <Button fullWidth size="large" onClick={() => navigate(`/manage/quality-claims/${id}/return`)}>
+        Nhận hàng trả về
+      </Button>
+    ) : (
+      <Button fullWidth size="large" onClick={() => navigate(`/manage/quality-claims/${id}/price-cut`)}>
+        Ghi giảm giá vào hóa đơn
+      </Button>
+    )
+  ) : undefined;
 
   return (
     <ManagePage title={loaded ? `Khiếu nại ${loaded.code}` : "Khiếu nại"} footer={footer}>
@@ -103,12 +139,13 @@ function CooperativeClaimDetail() {
                   ["Ngày gửi", dateTime(c.sentAt)],
                 ]}
               />
-              {awaiting && !owner && <p className="form__hint">Chủ HTX là người trả lời khiếu nại này.</p>}
+              {(awaiting || priceCutAsked || agreed) && !owner && <p className="form__hint">Chủ HTX là người trả lời và xử lý khiếu nại này.</p>}
               {awaiting && owner && invoiceCancelled && (
                 <p className="form__hint">Hóa đơn {inv.code} đã hủy nên không chấp nhận được khiếu nại. Bạn vẫn từ chối được, kèm lý do.</p>
               )}
 
               <ClaimAnswer claim={c} forTrader={false} />
+              <ClaimRounds rounds={c.rounds} forTrader={false} />
 
               {c.sendings.length > 0 && (
                 <Section title="Báo cho thương lái">
@@ -171,7 +208,35 @@ function CooperativeClaimDetail() {
         }}
       </Loadable>
 
-      <AcceptClaimSheet visible={sheet === "accept" && awaiting} busy={busy} onClose={() => setSheet(null)} onConfirm={accept} />
+      <ClaimOfferSheet
+        visible={sheet === "accept" && awaiting}
+        title="Chấp nhận khiếu nại?"
+        intro="Thương lái sẽ chọn trả lại hàng hoặc đề nghị giảm giá. Bạn có thể gợi ý trước một cách; hóa đơn và công nợ chưa đổi. Phản hồi đã gửi thì không sửa được."
+        confirmText="Chấp nhận khiếu nại"
+        invoiceTotal={loaded?.invoice.total ?? 0}
+        busy={busy}
+        onClose={() => setSheet(null)}
+        onConfirm={accept}
+      />
+      <ClaimOfferSheet
+        visible={sheet === "counter" && priceCutAsked}
+        title="Đề nghị mức khác?"
+        intro={`Thương lái đề nghị ${asked.toLowerCase()}. Gửi mức giảm của HTX, gợi ý trả hàng, hoặc để thương lái chọn lại.`}
+        confirmText="Gửi cho thương lái"
+        invoiceTotal={loaded?.invoice.total ?? 0}
+        busy={busy}
+        onClose={() => setSheet(null)}
+        onConfirm={counter}
+      />
+      <ClaimMoveSheet
+        visible={sheet === "approve" && priceCutAsked}
+        title={`Đồng ý ${asked.toLowerCase()}?`}
+        intro="Thương lái được báo ngay. Sau đó bạn ghi giảm giá vào hóa đơn ở màn tiếp theo; phần HTX còn nợ lại thương lái (nếu có) do Kế toán xử lý."
+        confirmText="Đồng ý"
+        busy={busy}
+        onClose={() => setSheet(null)}
+        onConfirm={approve}
+      />
       <ReasonSheet
         visible={sheet === "reject" && awaiting}
         title="Từ chối khiếu nại?"

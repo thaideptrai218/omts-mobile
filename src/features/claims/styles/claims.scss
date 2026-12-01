@@ -129,3 +129,26 @@ body[zaui-theme="dark"] .claim-offer.is-active {
 .claim-intro {
   margin: 0 0 12px;
 }
+
+// Các lần trao đổi (BF-05.1): lượt của thương lái có vạch màu khu vực bên trái, lượt của HTX vạch xám, để hai bên tách nhau mà không chỉ dựa vào màu chữ.
+.claim-rounds {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.claim-round {
+  display: grid;
+  gap: 4px;
+  border-left: 4px solid var(--line-strong);
+}
+
+.claim-round.is-trader {
+  border-left-color: var(--area);
+}
+
+.claim-round__text {
+  font-weight: 600;
+}
