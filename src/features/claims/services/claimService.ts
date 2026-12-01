@@ -1,5 +1,7 @@
 import type {
   AcceptQualityClaim,
+  AnswerQualityClaimOffer,
+  InvoiceClaimBlock,
   QualityClaimDraft,
   QualityClaimSaved,
   QualityClaimsPage,
@@ -9,6 +11,7 @@ import type {
 } from "@/features/claims/models/QualityClaim";
 
 import { api } from "@/services/httpClient";
+import { claimBlocks } from "@/features/claims/utils/claimText";
 import { appendPhoto, shrinkImage } from "@/utils/imageFile";
 
 /** Giới hạn của backend: mô tả (QualityClaim.MaxDescriptionLength), lời nhắn phản hồi, số ảnh và cỡ mỗi ảnh (CLAIM-01 bước 4). */
@@ -20,6 +23,24 @@ const PAGE_SIZE = 20;
 
 /** Khiếu nại của tôi, mới nhất trước. */
 export const myClaims = (page: number) => api<QualityClaimsPage>(`/api/me/quality-claims?page=${page}&pageSize=${PAGE_SIZE}`);
+
+/**
+ * Hóa đơn của tôi không gửi khiếu nại được nữa (đã trả hàng theo khiếu nại, hoặc đang có khiếu nại chưa xong), theo id hóa đơn.
+ * Đọc hết các khiếu nại của mình, mỗi lần 100 (tối đa 10 lần), vì API hóa đơn của thương lái không cho biết hai điều này.
+ */
+export async function myClaimBlocks(): Promise<Map<string, InvoiceClaimBlock>> {
+  const claims: QualityClaimsPage["items"] = [];
+  let page = 1;
+  let total = 0;
+  do {
+    const found = await api<QualityClaimsPage>(`/api/me/quality-claims?page=${page}&pageSize=100`);
+    claims.push(...found.items);
+    total = found.total;
+    if (found.items.length === 0) break;
+    page += 1;
+  } while (claims.length < total && page <= 10);
+  return claimBlocks(claims);
+}
 
 /** Một khiếu nại của tôi, kèm ảnh và phản hồi của HTX. */
 export const myClaim = (id: string) => api<TraderQualityClaimView>(`/api/me/quality-claims/${id}`);
@@ -34,6 +55,17 @@ export function claimDraftError(draft: QualityClaimDraft): string {
   if (draft.photos.some((p) => p.size > CLAIM_LIMITS.photoBytes)) return "Mỗi ảnh tối đa 10 MB. Bỏ ảnh quá lớn rồi chụp lại.";
   return "";
 }
+
+/**
+ * Thương lái đồng ý đề xuất của HTX (khiếu nại đang "HTX đã đề xuất"), kèm lời nhắn nếu có. Đồng ý chưa đổi hóa đơn hay công nợ:
+ * HTX lập phiếu trả hàng hoặc giảm giá sau đó. Đã trả lời rồi thì server trả MSG-GEN-09.
+ */
+export const acceptOffer = (id: string, body: AnswerQualityClaimOffer) =>
+  api<QualityClaimSaved>(`/api/me/quality-claims/${id}/accept-offer`, { method: "POST", body });
+
+/** Thương lái không đồng ý đề xuất của HTX, kèm lời nhắn nếu có. Sau đó có thể gửi khiếu nại mới cho hóa đơn. */
+export const declineOffer = (id: string, body: AnswerQualityClaimOffer) =>
+  api<QualityClaimSaved>(`/api/me/quality-claims/${id}/decline-offer`, { method: "POST", body });
 
 /**
  * Backend chỉ nhận JPEG hoặc PNG tối đa 10 MB, đọc theo nội dung tệp. Ảnh loại khác (WebP…) hoặc quá lớn được vẽ lại
