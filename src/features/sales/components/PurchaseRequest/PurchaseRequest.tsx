@@ -3,7 +3,7 @@ import type { Tone } from "@/models/UI";
 import { Button } from "zmp-ui";
 import { Badge } from "@/components/Badge/Badge";
 import { Facts } from "@/components/Facts/Facts";
-import { PURCHASE_STATUS } from "@/features/sales/services/salesService";
+import { PURCHASE_STATUS, proposalEstimate } from "@/features/sales/services/salesService";
 import { date, dateTime, money, num } from "@/utils/format";
 
 export const PURCHASE_FILTERS: [PurchaseFilter, string][] = [["all", "Tất cả"], ["awaitingResponse", "Chờ phản hồi"], ["awaitingTraderAgreement", "Chờ thương lái đồng ý"], ["accepted", "Đã chấp nhận"], ["declined", "Từ chối"], ["cancelled", "Đã hủy"]];
@@ -31,12 +31,14 @@ export const termsText = (cages: number, pricePerKg: number | null, pickupDate: 
 
 export function PurchaseFacts({ row }: { row: PurchaseRequest | TraderPurchaseRequest }) {
   const staffing = "staffing" in row ? row.staffing : null;
+  const proposed = proposalEstimate(row);
   return <Facts items={[
     ["Mã yêu cầu", row.code], ["Thương lái", "customer" in row ? row.customer.name : null], ["Trạng thái", <PurchaseBadge key="status" statusId={row.statusId} fulfilled={row.fulfilled} />],
     ["Sản phẩm", row.productName],
     ["Điều kiện hiện tại", termsText(row.agreedCages, row.agreedPricePerKg, row.agreedPickupDate ?? row.pickupDate)],
     ["Ước tính", row.estimate ? estimateText(row.estimate.kg, row.estimate.kgPerCage, row.estimate.amount) : null],
     ["HTX đề xuất", row.proposal ? `${termsText(row.proposal.cages, row.proposal.pricePerKg, row.proposal.pickupDate)}${row.proposal.agreedAt ? " · thương lái đã đồng ý" : " · chờ thương lái trả lời"}` : null],
+    ["Ước tính theo đề xuất", proposed ? estimateText(proposed.kg, proposed.kgPerCage, proposed.amount) : null],
     ["Lời nhắn đề xuất", row.proposal?.note],
     ["Thương lái gửi lại", row.counter ? `${dateTime(row.counter.counteredAt)}${row.counter.note ? ` · ${row.counter.note}` : ""}` : null],
     ["Người lập", row.placedByCooperative ? "Chủ HTX lập thay khách" : null],

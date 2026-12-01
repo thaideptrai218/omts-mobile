@@ -122,6 +122,9 @@ const SERVER_FIELD: Record<string, string> = {
   "Boundary name": "Tên khu",
   "Boundary corners": "Tên điểm góc",
   Lanes: "Các hàng của bè",
+  // Ghi nhận thu theo kế hoạch: luống thu hết phải nằm trong các luống của chuyến; phần trăm từng luống có lỗi riêng ở MSG01.
+  "Finished lanes": "Luống thu hết (phải là luống đã chọn trong chuyến này)",
+  LanePercent: "Phần trăm thu của từng luống",
   Size: "Kích thước",
   Notes: "Ghi chú",
   Description: "Mô tả",
@@ -266,18 +269,6 @@ const PLAN_REASON: Record<string, string> = {
   ASSIGNMENT_ON_PLAN: "Phân công này thuộc một kế hoạch ngày làm. Hãy đổi trong kế hoạch.",
 };
 
-/** Lý do chưa chốt được bảng lương (MSG-LABOR-28), chỉ có trong `detail` tiếng Anh. */
-function payrollNotReady(detail: string) {
-  const reasons = [
-    [/has not ended/i, "kỳ lương chưa kết thúc"],
-    [/is incomplete/i, "có ngày chấm công của nhân viên thời vụ thiếu giờ vào hoặc ra"],
-    [/no hourly rate/i, "có giờ công chưa có tiền công cho ngày đó"],
-    [/no employee has hours/i, "không nhân viên nào có giờ công"],
-  ] as const;
-  const found = reasons.filter(([pattern]) => pattern.test(detail)).map(([, text]) => text);
-  return `Chưa chốt được bảng lương${found.length ? `: ${found.join("; ")}` : ""}. Hãy xử lý rồi chốt lại.`;
-}
-
 /**
  * Chữ tiếng Việt cho từng mã lỗi backend (`UserMessages.cs`). Mã có tham số mà server chỉ đưa vào `detail`
  * (tên người sửa, danh sách bản ghi…) thì hiện câu chung không kèm tham số.
@@ -286,7 +277,9 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   MSG01: (d) =>
     d.field === "Cash account" && /payOS/i.test(String(d.hint ?? ""))
       ? "HTX chưa cài tài khoản nhận tiền cho thanh toán trong app. Vui lòng báo HTX hoặc trả theo cách khác."
-      : MESSAGES.MSG01(fieldName(d)),
+      : d.field === "LanePercent" && typeof d.laneNumber === "number" && typeof d.remainingPercent === "number"
+        ? `Luống ${d.laneNumber} chỉ còn ${String(d.remainingPercent).replace(".", ",")}% có thể thu. Sửa phần trăm của luống này rồi lưu lại.`
+        : MESSAGES.MSG01(fieldName(d)),
   MSG02: MESSAGES.MSG02,
   MSG03: "Bản ghi này đã tồn tại. Hệ thống mở bản ghi có sẵn để bạn kiểm tra, không tạo bản sao.",
   MSG04: (d) => {
@@ -336,6 +329,9 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   "MSG-PLAN-01": "Luống của lô phải là luống của bè trong kế hoạch thu hoạch.",
   "MSG-PLAN-02": "Luống này đang chờ thu trong một kế hoạch thu hoạch khác.",
   "MSG-PLAN-03": "Bè này đã có lô hoặc đã bỏ luống trong kế hoạch nên không ghi thêm hay sửa được nữa. Mở lại kế hoạch để xem.",
+  "MSG-PLAN-04": "Kế hoạch thu hoạch đã bắt đầu thu nên không hủy được.",
+  "MSG-PLAN-07": "Kế hoạch thu hoạch phải gắn với ít nhất một đơn hàng.",
+  "MSG-PLAN-08": "Đơn này đã có kế hoạch thu hoạch. Mỗi đơn chỉ có một kế hoạch: mở kế hoạch đó để sửa, hoặc hủy nó trước.",
   "MSG-CYCLE-07": "Đây là đóng sớm nên cần Chủ HTX đồng ý. Đánh dấu ô xác nhận khi Chủ HTX đã đồng ý rồi đóng lại.",
   MSG69: MESSAGES.MSG69,
   // OMTS-132 (WorkMessages.cs, UserMessages.PayrollLocksDate): `lockedUntil`, `date` là trường mở rộng của lỗi.
