@@ -19,7 +19,7 @@ export default function PurchaseWorkPlan({ row }: { row: PurchaseRequest }) {
       <p>{plan.code} · ngày {date(plan.workDate)} · cần {plan.requiredPeople} người</p>
       <Badge {...planStatus(plan.status)} />
       <p className="form__hint">{!plan.staffed ? "Kế hoạch chưa đủ người: mời thêm người, hoặc gửi điều chỉnh số lồng cho thương lái."
-        : waitingTrader ? "Kế hoạch đã đủ người. Nhận đơn được khi thương lái trả lời điều chỉnh." : "Kế hoạch đã đủ người: có thể nhận đơn."}</p>
+        : waitingTrader ? "Kế hoạch đã đủ người. Nhận đơn được khi thương lái trả lời điều chỉnh." : "Kế hoạch đã đủ người: có thể nhận đơn. Phải nhận đơn thì đội mới cân được hàu của đơn này."}</p>
       <Button fullWidth size="large" variant="secondary" onClick={() => navigate(workPlansPath(plan.workDate, plan.id))}>Xem kế hoạch, mời người</Button>
     </> : null}
   </div></Section>;
