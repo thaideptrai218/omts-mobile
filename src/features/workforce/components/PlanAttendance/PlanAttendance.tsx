@@ -11,7 +11,7 @@ import { PlanAttendanceCode } from "@/features/workforce/components/PlanAttendan
 import { recordForMember } from "@/features/workforce/services/workDayPlanService";
 import { crewStart } from "@/features/workforce/services/workforceService";
 import { attendanceStatus, clock } from "@/features/workforce/utils/workText";
-import { isConfirmed, isOpenPlan, planPlace } from "@/features/workforce/utils/workPlanText";
+import { attendanceOpen, isConfirmed, isOpenPlan, planPlace } from "@/features/workforce/utils/workPlanText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { errorText } from "@/utils/errorText";
 import { todayIso } from "@/utils/format";
@@ -25,8 +25,8 @@ const status = (m: PlanMember): Label => attendanceStatus({ checkedInAt: m.check
 
 /**
  * Điểm danh của kế hoạch (quyết định 29/11/2026, thay cho việc quét mã QR cá nhân của nhân viên): người phụ trách hoặc Chủ HTX chọn tạo mã QR vào ca hoặc
- * mã QR ra ca, người đã xác nhận trong kế hoạch tự quét; ai không quét được thì người phụ trách điểm danh hộ. Chỉ trong ngày làm của kế hoạch đã đủ người hoặc
- * đang làm (`allowed.canTakeAttendance`). "Bắt đầu cả tổ" (LABOR-04.8) giữ cho người có quyền chấm công khi không có mặt ở bè lúc tổ bắt đầu.
+ * mã QR ra ca, người đã xác nhận trong kế hoạch tự quét; ai không quét được thì người phụ trách điểm danh hộ. Chỉ khi kế hoạch đã chốt (hoặc
+ * đang làm) mới mở (`allowed.canTakeAttendance`); chưa chốt thì nút bị khóa kèm lời nhắc chốt lịch. "Bắt đầu cả tổ" (LABOR-04.8) giữ cho người có quyền chấm công khi không có mặt ở bè lúc tổ bắt đầu.
  */
 export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan; onPlan: (plan: WorkDayPlan) => void; onRefresh: () => Promise<void> }) {
   const can = useBusinessPermission();
@@ -78,10 +78,14 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
   return <Section title="Điểm danh">
     <p className="form__hint">{taking
       ? `Đã vào ca ${checkedIn}/${crew.length}, đã ra ca ${checkedOut}/${crew.length}. Tạo mã cho mọi người tự quét; ai không quét được thì bấm điểm danh hộ.`
-      : "Người phụ trách kế hoạch tạo mã QR điểm danh trong ngày làm, khi kế hoạch đã đủ người hoặc đang làm."}</p>
+      : "Người phụ trách kế hoạch tạo mã QR điểm danh trong ngày làm, sau khi đã chốt lịch."}</p>
     {taking && <div className="action-row">
       <Button size="large" disabled={busy} onClick={() => setCode("CheckIn")}>Tạo mã vào ca</Button>
       <Button size="large" variant="secondary" disabled={busy} onClick={() => setCode("CheckOut")}>Tạo mã ra ca</Button>
+    </div>}
+    {!taking && !attendanceOpen(plan) && isOpenPlan(plan) && plan.allowed.canLock && <div className="button-stack">
+      <Button fullWidth size="large" disabled>Chốt lịch trước</Button>
+      <p className="form__hint">Mã QR điểm danh và điểm danh hộ chỉ mở sau khi bạn chốt lịch ở cuối trang.</p>
     </div>}
     {crewStarting && plan.raft && notStarted.length > 0 && <div className="button-stack">
       <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => { setError(""); setStartTime(""); setReason(""); setStarting(true); }}>Bắt đầu cả tổ ({notStarted.length} người)</Button>

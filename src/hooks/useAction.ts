@@ -5,9 +5,9 @@ import { errorText } from "@/utils/errorText";
 
 /**
  * Chạy một thao tác ghi (lưu, duyệt, khóa…): `busy` để khóa nút, lỗi hiện bằng snackbar tiếng Việt, thành công
- * hiện `success` nếu có. Trả về kết quả, hoặc undefined khi lỗi.
+ * hiện `success` nếu có. Trả về kết quả, hoặc undefined khi lỗi. `describe` đổi lỗi thành chữ cho màn có câu riêng.
  */
-export function useAction() {
+export function useAction(describe: (error: unknown) => string = errorText) {
   const { openSnackbar } = useSnackbar();
   const [busy, setBusy] = useState(false);
 
@@ -18,7 +18,7 @@ export function useAction() {
       if (success) openSnackbar({ text: success, type: "success", duration: 4000 });
       return result;
     } catch (err) {
-      openSnackbar({ text: errorText(err), type: "error", duration: 6000 });
+      openSnackbar({ text: describe(err), type: "error", duration: 6000 });
       return undefined;
     } finally {
       setBusy(false);

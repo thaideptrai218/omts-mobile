@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+
+import { ApiError } from "@/services/errors";
+import { errorText } from "@/utils/errorText";
+
+/** Lỗi nghiệp vụ MSG-GEN-09: mã cũ MSG61, lý do ở `reasonCode`, câu tiếng Việt ở `detail`. */
+const business = (reasonCode: string, detail: string, extra: Record<string, unknown> = {}) =>
+  new ApiError(409, "MSG61", detail, { reasonCode, ...extra });
+
+describe("errorText for work-day plan reasons", () => {
+  it("shows the server sentence addressed to the worker for CANNOT_ACCEPT", () => {
+    const detail = "Bạn đã chấm công việc khác hôm nay. Hãy báo người phụ trách kế hoạch KNL000007.";
+    expect(errorText(business("CANNOT_ACCEPT", detail))).toBe(detail);
+  });
+
+  it("falls back to an app sentence when an older server sends English", () => {
+    expect(errorText(business("CANNOT_ACCEPT", "Cannot accept"))).toContain("Hãy báo người phụ trách kế hoạch");
+  });
+
+  it("uses the server sentence for BUSY_ELSEWHERE when it names the other plan, otherwise the app sentence", () => {
+    const detail = "Bạn đã có việc ở KNL000001 (06:00 – 11:00) trùng giờ với kế hoạch này.";
+    expect(errorText(business("BUSY_ELSEWHERE", detail, { otherPlanCode: "KNL000001" }))).toBe(detail);
+    expect(errorText(business("BUSY_ELSEWHERE", "Busy"))).toContain("trùng giờ");
+  });
+
+  it("explains NOT_PENDING for a worker who already accepted", () => {
+    expect(errorText(business("NOT_PENDING", "x"))).toContain("Bạn đã nhận việc này");
+  });
+
+  it("explains a still checked in worker with the server sentence", () => {
+    const detail = "Bạn chưa chấm công ra KNL000001. Quét mã ra trước hoặc báo người phụ trách.";
+    expect(errorText(business("STILL_CHECKED_IN", detail, { workDayPlanCode: "KNL000001" }))).toBe(detail);
+    expect(errorText(business("STILL_CHECKED_IN", "Still"))).toContain("chưa chấm công ra");
+  });
+
+  it("explains a code scanned for the wrong plan", () => {
+    expect(errorText(business("WRONG_PLAN", "Wrong"))).toContain("kế hoạch khác");
+  });
+
+  it("asks the manager to lock the plan first or reopen it", () => {
+    expect(errorText(business("PLAN_NOT_LOCKED", "x"))).toContain("Hãy chốt lịch trước");
+    expect(errorText(business("PLAN_LOCKED", "x"))).toContain("mở lại lịch");
+  });
+
+  it("names the Accept field of an invalid answer", () => {
+    expect(errorText(new ApiError(400, "MSG01", "x", { field: "Accept" }))).toContain("Câu trả lời");
+  });
+});

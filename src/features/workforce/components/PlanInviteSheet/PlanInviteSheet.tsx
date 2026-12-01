@@ -8,7 +8,8 @@ import { useLoad } from "@/hooks/useLoad";
 import { date } from "@/utils/format";
 import { invitePlanMembers, planAvailability } from "@/features/workforce/services/workDayPlanService";
 import { workLookups } from "@/features/workforce/services/workforceService";
-import { isConfirmed } from "@/features/workforce/utils/workPlanText";
+import { clock } from "@/features/workforce/utils/workText";
+import { isConfirmed, minutesUntilStart } from "@/features/workforce/utils/workPlanText";
 import "@/features/workforce/styles/workforce.scss";
 
 const DEADLINES: [string, string][] = [["15", "15 phút"], ["30", "30 phút"], ["60", "60 phút"]];
@@ -55,6 +56,8 @@ export function PlanInviteSheet({ plan, visible, onClose, onInvited }: {
       && (!text || fold(`${e.name} ${e.phoneNumber ?? ""} ${e.code ?? ""}`).includes(text)));
   }, [people.data, taken, query]);
 
+  // Máy chủ cắt hạn trả lời về giờ bắt đầu của kế hoạch; báo trước hạn thực để người phụ trách không chờ lâu hơn thực tế.
+  const limit = minutesUntilStart(plan, Date.now());
   const close = () => { if (!busy) onClose(); };
   const invite = async () => {
     const updated = await run(() => invitePlanMembers(plan.id, picked, Number(deadline) as DeadlineMinutes));
@@ -70,7 +73,8 @@ export function PlanInviteSheet({ plan, visible, onClose, onInvited }: {
       <p className="form__hint">Chọn người cho ngày {date(plan.workDate)}. Cảnh báo nghỉ phép hoặc đã có việc chỉ để bạn cân nhắc, không chặn việc mời.</p>
       <Input size="large" label="Tìm người" placeholder="Tên, số điện thoại hoặc mã nhân viên" value={query} clearable disabled={busy} onChange={e => setQuery(e.target.value)} />
       <Chips options={DEADLINES} value={deadline} onChange={setDeadline} />
-      <p className="form__hint">Hạn trả lời: {deadline} phút. Quá hạn mà chưa trả lời, lời mời tự hết hạn.</p>
+      <p className="form__hint">Hạn trả lời: {limit !== null && limit < Number(deadline) ? `${limit} phút` : `${deadline} phút`}. Quá hạn mà chưa trả lời, lời mời tự hết hạn.</p>
+      {limit !== null && limit < Number(deadline) && <p className="form__hint" role="status">Hạn trả lời không vượt giờ bắt đầu của kế hoạch ({clock(plan.startsAt)}), nên được rút ngắn còn {limit} phút.</p>}
       <Loadable data={people.data} error={people.error} reload={() => void people.reload()}>{() => shown.length
         ? <div className="crew-list crew-list--scroll">{shown.map(e => {
           const warning = warnings(people.data?.warned.get(e.id));

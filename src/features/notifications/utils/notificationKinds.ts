@@ -153,11 +153,15 @@ function employeeRequest(n: N) {
 }
 
 export const KINDS: Record<string, Kind> = {
-  // Kế hoạch ngày làm: máy chủ viết sẵn câu tiếng Việt cho hai loại mới. Người phụ trách mở kế hoạch; nhân viên được mời (cả khi lời mời
-  // không thành công) mở màn "Lời mời làm việc" để nhận việc hoặc từ chối (quyết định 30/11/2026). Ba loại WORK_PLAN_* của luồng cũ vẫn
+  // Kế hoạch ngày làm: máy chủ viết sẵn câu tiếng Việt cho các loại mới. Người phụ trách mở kế hoạch; nhân viên được mời mở màn
+  // "Lời mời làm việc" để nhận việc hoặc từ chối (quyết định 30/11/2026). Ba loại WORK_PLAN_* của luồng cũ vẫn
   // có thể nằm trong hộp thư, bấm vào mở kế hoạch tương ứng.
   WORK_DAY_PLAN_STAFFING: { title: "Kế hoạch ngày làm", body: (n) => n.body || `Kế hoạch ${n.relatedRecordCode ?? ""} có thay đổi về số người. Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: workPlanPage },
   WORK_DAY_PLAN_INVITED: { title: "Mời làm việc", body: (n) => n.body || `Bạn được mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"}. Bấm để nhận việc hoặc từ chối.`, icon: "zi-calendar", tone: "warning", to: invitationPage },
+  // Lời mời không thành công (kế hoạch đủ người hoặc đã chốt) và kế hoạch đổi, hủy, chốt, mở lại, gỡ người: nhân viên cũng mở màn lời mời, nơi
+  // thẻ nói đúng lý do và kế hoạch hiện ra nếu còn trong danh sách.
+  WORK_DAY_PLAN_UNSUCCESSFUL: { title: "Lời mời không thành công", body: (n) => n.body || `Lời mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"} không thành công. Bấm để xem lý do.`, icon: "zi-calendar", tone: "neutral", to: invitationPage },
+  WORK_DAY_PLAN_CHANGED: { title: "Lịch làm việc thay đổi", body: (n) => n.body || `Kế hoạch ${n.relatedRecordCode ?? "ngày làm"} của bạn có thay đổi (đổi giờ, nơi làm, đã chốt, mở lại hoặc đã hủy). Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: invitationPage },
   WORK_PLAN_REQUESTED: { title: "Kế hoạch ngày làm", body: () => "Có kế hoạch ngày làm giao cho bạn phụ trách. Bấm để xem kế hoạch và người tham gia.", icon: "zi-calendar", tone: "neutral", to: workPlanPage },
   WORK_PLAN_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Kế hoạch ngày làm có cập nhật. Bấm để xem kế hoạch.", icon: "zi-calendar", tone: "neutral", to: workPlanPage },
   WORK_PLAN_STAFF_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Nhân viên đã phản hồi ca thuộc kế hoạch bạn phụ trách. Bấm để xem kế hoạch.", icon: "zi-user-check", tone: "neutral", to: workPlanPage },

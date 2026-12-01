@@ -28,8 +28,11 @@ export const LINK = {
     "Bạn chưa chia sẻ số điện thoại nên chưa liên kết được. Zalo ghi nhớ lựa chọn này: muốn liên kết, bấm “Mở cài đặt quyền của Zalo”, bật Số điện thoại rồi bấm liên kết lại.",
   notInZalo: "Liên kết tài khoản chỉ thực hiện được khi mở app trong ứng dụng Zalo trên điện thoại.",
   notSupported: "Máy chủ OMTS chưa hỗ trợ liên kết tài khoản Zalo. Vui lòng thử lại sau.",
-  phoneNotFound: (maskedPhone: string) =>
-    `Chưa có tài khoản OMTS nào dùng số ${maskedPhone}. Nếu bạn là thương lái, gửi yêu cầu để HTX duyệt. Nếu bạn là nhân viên HTX, nhờ Chủ HTX nhập đúng số Zalo vào hồ sơ rồi liên kết lại.`,
+  phoneNotFound: (maskedPhone: string) => `Chưa có tài khoản OMTS nào dùng số ${maskedPhone}.`,
+  // Nhân viên đang làm có hồ sơ khớp số thì máy chủ tự tạo tài khoản khi liên kết; còn lại là số trong hồ sơ chưa đúng.
+  employeeNotMatched: "Số Zalo chưa khớp hồ sơ nhân viên. Hãy báo HTX cập nhật số điện thoại.",
+  traderTitle: "Bạn là thương lái?",
+  employeeTitle: "Bạn là nhân viên HTX?",
   requestIntro: "HTX sẽ xem yêu cầu và duyệt tài khoản thương lái cho bạn. Số điện thoại Zalo được gửi kèm để HTX nhận ra bạn.",
   requestSent: "Đã gửi yêu cầu. Khi HTX duyệt, bạn mở lại app là vào được ngay.",
   pending: (name: string) => `Yêu cầu tài khoản thương lái của ${name || "bạn"} đang chờ HTX duyệt. Khi được duyệt, bạn mở lại app là vào được ngay.`,

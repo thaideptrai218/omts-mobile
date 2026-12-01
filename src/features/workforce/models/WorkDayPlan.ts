@@ -1,6 +1,7 @@
 /** Kế hoạch ngày làm (`api/work-day-plans`): một ngày, một nơi (bè, hoặc vùng với ươm giống), một loại việc. */
 export type PlanKind = "Harvest" | "Nursery" | "Seeding";
-export type PlanStatus = "Staffing" | "Ready" | "InProgress" | "Completed" | "Cancelled";
+/** `Locked` "Đã chốt": người phụ trách đã chốt lịch (không mời thêm, mã QR điểm danh và giao KHT mở sau bước này). */
+export type PlanStatus = "Staffing" | "Ready" | "Locked" | "InProgress" | "Completed" | "Cancelled";
 export type MemberState = "Invited" | "Accepted" | "ConfirmedOnBehalf" | "Declined" | "Expired" | "Unsuccessful";
 
 export type PlanZoneRef = { id: string; code: string; name: string };
@@ -20,6 +21,8 @@ export type PlanStaffing = {
   missing: number;
   invited: number;
   full: boolean;
+  /** "Thiếu n người" khi kế hoạch còn mở mà thiếu người; chỉ cảnh báo, không chặn gì. Backend cũ không gửi. */
+  warning?: string | null;
 };
 
 export type PlanAllowed = {
@@ -29,8 +32,12 @@ export type PlanAllowed = {
   canStaff: boolean;
   canSetRequiredPeople: boolean;
   canPayOutsiders: boolean;
-  /** Người phụ trách hoặc Chủ HTX, trong ngày làm của kế hoạch đủ người hoặc đang làm: tạo mã QR điểm danh và điểm danh hộ. Backend cũ không gửi. */
+  /** Người phụ trách hoặc Chủ HTX, khi kế hoạch đã chốt hoặc đang làm: tạo mã QR điểm danh và điểm danh hộ. Backend cũ không gửi. */
   canTakeAttendance?: boolean;
+  /** Chốt lịch được: kế hoạch đang thiếu hoặc đủ người, chưa làm. Backend cũ không gửi. */
+  canLock?: boolean;
+  /** Mở lại lịch được: kế hoạch đang ở trạng thái đã chốt. Backend cũ không gửi. */
+  canUnlock?: boolean;
 };
 
 /** Mã QR điểm danh cho vào ca hoặc cho ra ca. */
@@ -72,6 +79,8 @@ export type PlanMember = {
   reason: string | null;
   confirmedBy: string | null;
   hasAccount: boolean;
+  /** Tài khoản của người này đã liên kết Zalo. Backend cũ không gửi. */
+  zaloLinked?: boolean;
   /** Phân công của người đã xác nhận trong ngày của kế hoạch; dùng để vào ca, ra ca. */
   assignmentId: string | null;
   rowVersion: string;

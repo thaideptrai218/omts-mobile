@@ -123,6 +123,11 @@ function ZaloLinkPage() {
         {step.kind === "request" && (
           <form className="form" onSubmit={sendRequest} noValidate>
             {step.maskedPhone && <p className="form__intro">{LINK.phoneNotFound(step.maskedPhone)}</p>}
+            {step.maskedPhone && <>
+              <p className="block__title">{LINK.employeeTitle}</p>
+              <p className="form__intro">{LINK.employeeNotMatched}</p>
+            </>}
+            <p className="block__title">{LINK.traderTitle}</p>
             <p className="form__hint">{LINK.requestIntro}</p>
             <Input label="Họ và tên (bắt buộc)" size="large" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_NAME} autoComplete="name" disabled={busy} />
             <Input.TextArea
