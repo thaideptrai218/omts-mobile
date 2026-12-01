@@ -19,6 +19,25 @@ const notice = (type: string, over: Partial<NotificationView> = {}): Notificatio
   ...over,
 });
 
+describe("the weighing sent back and forth between the cooperative and the trader", () => {
+  const lot = (type: string, over: Partial<NotificationView> = {}) =>
+    notice(type, { relatedRecordType: "HarvestLot", relatedRecordId: "lot-1", relatedRecordCode: "L-B01-0212", ...over });
+
+  it("shows the server sentence, or a short line with the lot code", () => {
+    const sent = lot("HARVEST_WEIGHING_SENT", { messageParams: { text: "HTX đã gửi số cân lô L-B01-0212: 12 lồng, 560,5 kg." } });
+    expect(kindOf(sent).body(sent)).toBe("HTX đã gửi số cân lô L-B01-0212: 12 lồng, 560,5 kg.");
+    const bare = lot("HARVEST_WEIGHING_DISPUTED");
+    expect(kindOf(bare).body(bare)).toContain("L-B01-0212");
+  });
+
+  it("opens the trader's sheet for a weighing sent, and the cooperative's sheet for a report or an agreement", () => {
+    expect(notificationTarget(lot("HARVEST_WEIGHING_SENT"))).toBe("/account/weighings/lot-1");
+    expect(notificationTarget(lot("HARVEST_WEIGHING_DISPUTED"))).toBe("/manage/weighings/lot-1");
+    expect(notificationTarget(lot("HARVEST_WEIGHING_AGREED"))).toBe("/manage/weighings/lot-1");
+    expect(kindOf(lot("HARVEST_WEIGHING_AGREED")).title).toBe("Thương lái đồng ý số cân");
+  });
+});
+
 describe("work-day plan notifications for an employee", () => {
   it("titles an unsuccessful invitation and opens the invitations screen on that plan", () => {
     const n = notice("WORK_DAY_PLAN_UNSUCCESSFUL");

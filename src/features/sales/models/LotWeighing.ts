@@ -34,6 +34,35 @@ export type LotTraderCage = {
   weighedAt: string;
 };
 
+/**
+ * Bước của số cân gửi qua lại giữa HTX và thương lái (chốt 02/12/2026); null khi lô không có thương lái.
+ * - `Weighing`: HTX chưa hoàn tất, hoặc có lồng sửa chưa hoàn tất lại.
+ * - `AwaitingTrader`: HTX đã gửi số cân (hoàn tất), chờ thương lái đồng ý hoặc báo lồng sai.
+ * - `AwaitingCooperative`: thương lái đã báo lồng cân sai, chờ HTX cân lại hoặc giữ số kèm lý do rồi gửi lại.
+ * - `Agreed`: thương lái đã đồng ý số cân hiện tại.
+ */
+export type WeighingStage = "Weighing" | "AwaitingTrader" | "AwaitingCooperative" | "Agreed";
+
+/** HTX trả lời một lồng bị báo sai: cân lại (`kg` mới) hoặc giữ số (`kg` cũ, `note` là lý do). */
+export type LotCageDisputeAnswer = {
+  kind: "Reweighed" | "Kept";
+  kg: number;
+  note: string | null;
+  answeredAt: string;
+};
+
+/** Một lồng thương lái báo cân sai ở lần báo `round`: kg của HTX lúc báo, kg và ghi chú của thương lái, câu trả lời của HTX (null khi chưa trả lời). */
+export type LotCageDispute = {
+  id: string;
+  round: number;
+  cageNumber: number;
+  cooperativeKg: number;
+  traderKg: number;
+  traderNote: string | null;
+  reportedAt: string;
+  answer: LotCageDisputeAnswer | null;
+};
+
 /** Thương lái đã đồng ý số cân của lần hoàn tất hiện tại: kg HTX đã chốt và lúc đồng ý. */
 export type LotWeighingAgreement = {
   agreedAt: string;
@@ -72,6 +101,14 @@ export type LotWeighingSheet = {
   agreement: LotWeighingAgreement | null;
   needsAgreement: boolean;
   canAgree: boolean;
+  /** Bước của số cân gửi qua lại; null khi lô không có thương lái. */
+  stage: WeighingStage | null;
+  /** Lần báo sai gần nhất (1, 2, …); null khi thương lái chưa báo lần nào. */
+  round: number | null;
+  /** Các lồng của lần báo sai gần nhất, theo số lồng; rỗng khi chưa có. */
+  disputes: LotCageDispute[];
+  /** Chỉ phía thương lái: báo lồng cân sai được lúc này (cùng điều kiện với `canAgree`). */
+  canDispute: boolean;
   /**
    * Yêu cầu mua của đơn chưa được Chủ HTX nhận đơn (chốt 02/12/2026): HTX chưa cân được lô này (`canEdit` false ở phía HTX), thương lái vẫn tự cân để đối chiếu.
    * Null khi không còn gì phải chờ; server cũ không gửi trường này.
@@ -81,9 +118,16 @@ export type LotWeighingSheet = {
 
 
 /**
- * Phiếu cân đúng như server trả. Bản cũ của server chưa có `cageSlots`; service điền số lồng từ số lồng lúc thu trước khi đưa cho màn hình.
+ * Phiếu cân đúng như server trả. Bản cũ của server chưa có `cageSlots` và các trường của luồng báo sai; service điền số lồng từ số lồng lúc thu
+ * và suy ra bước của lô trước khi đưa cho màn hình.
  */
-export type LotWeighingSheetResponse = Omit<LotWeighingSheet, "cageSlots"> & { cageSlots?: number | null };
+export type LotWeighingSheetResponse = Omit<LotWeighingSheet, "cageSlots" | "stage" | "round" | "disputes" | "canDispute"> & {
+  cageSlots?: number | null;
+  stage?: WeighingStage | null;
+  round?: number | null;
+  disputes?: LotCageDispute[] | null;
+  canDispute?: boolean | null;
+};
 
 /**
  * Cân một lồng. Không gửi sản phẩm: server lấy loại hàu của lô. `number` là lồng đang cân (1 … `cageSlots`); bỏ trống thì server lấy lồng trống
@@ -142,9 +186,32 @@ export type UpdateLotCage = {
   kg: number;
 };
 
-/** "Hoàn tất" phiếu cân: phiên bản của lô đọc từ phiếu cân. */
+/** Lý do HTX giữ số một lồng bị báo sai (bắt buộc khi kg không đổi), hoặc lời nhắn kèm lồng đã cân lại. */
+export type WeighingAnswer = {
+  cageNumber: number;
+  note: string | null;
+};
+
+/**
+ * "Hoàn tất" phiếu cân: phiên bản của lô đọc từ phiếu cân. Lô có thương lái thì hoàn tất là gửi số cân cho thương lái; khi thương lái đã báo lồng sai,
+ * `answers` mang lý do của các lồng HTX giữ số.
+ */
 export type CompleteLotWeighing = {
   rowVersion: string;
+  answers?: WeighingAnswer[];
+};
+
+/** Một lồng thương lái báo cân sai: số kg thương lái cân được (bắt buộc) và ghi chú. */
+export type DisputeCage = {
+  number: number;
+  kg: number;
+  note: string | null;
+};
+
+/** "Báo lồng cân sai" của thương lái: phiên bản của lô đọc từ phiếu cân và các lồng sai. */
+export type DisputeLotWeighing = {
+  rowVersion: string;
+  cages: DisputeCage[];
 };
 
 /** "Đồng ý số cân" của thương lái: phiên bản của lô đọc từ phiếu cân; HTX vừa hoàn tất lại thì server trả 409 MSG06. */
@@ -195,6 +262,8 @@ export type TraderWeighingRow = {
   status: string;
   agreed: boolean;
   needsAgreement: boolean;
+  /** Bước của số cân gửi qua lại; server cũ chưa gửi thì suy ra từ `agreed` và `weighedKg`. */
+  stage?: WeighingStage | null;
 };
 
 export type TraderWeighingPage = Paged<TraderWeighingRow>;

@@ -181,3 +181,88 @@ button.weighing-compare__row:active {
 .weighing-compare__note--ok {
   color: var(--ok);
 }
+
+/*
+ * Lồng vừa bị báo sai, hoặc vừa được HTX trả lời (chốt 02/12/2026): nền xanh nhạt, vạch đậm bên trái và dòng chữ giải thích, khác hẳn nền vàng của
+ * dòng lệch; luôn nằm trên cùng bảng.
+ */
+.weighing-compare__row--flag {
+  background: var(--brand-soft);
+  box-shadow: inset 6px 0 0 var(--brand);
+}
+
+.weighing-compare__flag {
+  grid-column: 1 / -1;
+  color: var(--brand-text);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* Các lồng thương lái báo sai trên phiếu của HTX: mỗi lồng một thẻ, kèm hai nút Cân lại và Giữ số. */
+.weighing-dispute {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  box-shadow: inset 6px 0 0 var(--brand);
+}
+
+.weighing-dispute + .weighing-dispute {
+  margin-top: 12px;
+}
+
+.weighing-dispute__title {
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+  font-weight: 800;
+}
+
+.weighing-dispute__text {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.weighing-dispute__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* Chọn lồng để báo sai: mỗi lồng một dòng chọn; lồng đã chọn mở ô kg và ghi chú ngay dưới. */
+.dispute-pick {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.dispute-pick:first-child {
+  border-top: 0;
+}
+
+.dispute-pick__fields {
+  display: grid;
+  gap: 8px;
+  padding-left: 12px;
+  border-left: 4px solid var(--brand);
+}
+
+/* Sheet báo lồng sai có thể dài (vài chục lồng): cuộn bên trong, nút gửi luôn ở cuối danh sách. */
+.dispute-sheet {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.dispute-pick__check.zaui-checkbox-wrapper {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 12px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-sizing: border-box;
+}
