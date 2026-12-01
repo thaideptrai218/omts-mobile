@@ -108,7 +108,7 @@ function CooperativeClaimDetail() {
                 <p className="form__hint">Hóa đơn {inv.code} đã hủy nên không chấp nhận được khiếu nại. Bạn vẫn từ chối được, kèm lý do.</p>
               )}
 
-              <ClaimAnswer statusId={c.statusId} offer={c.offer} response={c.response} forTrader={false} />
+              <ClaimAnswer claim={c} forTrader={false} />
 
               {c.sendings.length > 0 && (
                 <Section title="Báo cho thương lái">

@@ -3,11 +3,14 @@ import type {
 } from "@/features/claims/models/QualityClaim";
 import type { Label } from "@/models/UI";
 
+import { money } from "@/utils/format";
+
 /**
  * Mã trạng thái của khiếu nại trong danh mục Status (STD-QUALITY-CLAIM). Phản hồi rồi thì không đổi được (BR-CLAIM-02).
- * `offerMade`: HTX đã đề xuất, chờ thương lái trả lời; `resolved`: phiếu trả hàng hoặc giảm giá theo đề xuất đã lập.
+ * HTX chấp nhận thì khiếu nại sang `offerMade` (đã đề xuất, chờ thương lái trả lời); thương lái đồng ý thì `accepted`, không đồng ý thì
+ * `offerDeclined`; HTX lập phiếu trả hàng hoặc giảm giá theo đề xuất đã đồng ý thì `resolved`.
  */
-export const CLAIM_STATUS = { awaiting: 3701, rejected: 3702, accepted: 3703, offerMade: 3704, resolved: 3706 } as const;
+export const CLAIM_STATUS = { awaiting: 3701, rejected: 3702, accepted: 3703, offerMade: 3704, offerDeclined: 3705, resolved: 3706 } as const;
 
 /** Hóa đơn bán đã hủy (STD-SALES-INVOICE). */
 export const INVOICE_CANCELLED = 3502;
@@ -23,10 +26,14 @@ export const OFFER_TEXT: Record<QualityClaimOffer, string> = {
   PriceCutWholeInvoice: "Giảm giá cả hóa đơn",
 };
 
+/** Đề xuất của HTX thành câu: "Giảm giá 500.000 đ cho cả hóa đơn" hoặc "Trả lại toàn bộ hàng của hóa đơn". */
+export const offerText = (offer: QualityClaimOffer, amount: number | null) =>
+  offer === "PriceCutWholeInvoice" && amount !== null ? `Giảm giá ${money(amount)} cho cả hóa đơn` : OFFER_TEXT[offer];
+
 export const STATUS_FILTERS: [QualityClaimStatusFilter, string][] = [
   ["all", "Tất cả"],
   ["awaiting", "Chờ phản hồi"],
-  ["accepted", "Đã chấp nhận"],
+  ["accepted", "Đã đồng ý đề xuất"],
   ["rejected", "Đã từ chối"],
 ];
 
@@ -37,11 +44,14 @@ export const STATUS_FOR: Record<QualityClaimStatusFilter, number | null> = {
   rejected: CLAIM_STATUS.rejected,
 };
 
-/** Nhãn trạng thái của khiếu nại: luôn có chữ, không chỉ dựa vào màu. */
-export function claimStatus(c: { statusId: number; status: string }): Label {
+/** Nhãn trạng thái của khiếu nại: luôn có chữ, không chỉ dựa vào màu. Thương lái thấy "Chờ bạn trả lời" khi HTX đã đề xuất. */
+export function claimStatus(c: { statusId: number; status: string }, forTrader = false): Label {
   switch (c.statusId) {
     case CLAIM_STATUS.awaiting: return { text: "Chờ phản hồi", tone: "warning" };
-    case CLAIM_STATUS.accepted: return { text: "Đã chấp nhận", tone: "success" };
+    case CLAIM_STATUS.offerMade: return forTrader ? { text: "Chờ bạn trả lời", tone: "warning" } : { text: "Chờ thương lái trả lời", tone: "neutral" };
+    case CLAIM_STATUS.accepted: return { text: "Đã đồng ý đề xuất", tone: "success" };
+    case CLAIM_STATUS.offerDeclined: return { text: "Không đồng ý đề xuất", tone: "neutral" };
+    case CLAIM_STATUS.resolved: return { text: "Đã xử lý", tone: "success" };
     case CLAIM_STATUS.rejected: return { text: "Đã từ chối", tone: "neutral" };
     default: return { text: c.status, tone: "neutral" };
   }

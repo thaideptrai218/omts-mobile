@@ -419,8 +419,10 @@ export const KINDS: Record<string, Kind> = {
       if (!has(n)) return "HTX đã trả lời khiếu nại của bạn. Bấm để xem.";
       const head = `${text(n, "cooperative_short_name")}: khiếu nại về hóa đơn ${text(n, "invoice_code")}`;
       const call = ` Vui lòng gọi ${text(n, "cooperative_phone") || "HTX"}.`;
+      const cut = amount(n, "offer_amount");
+      const offer = text(n, "offer") === "ReturnAllGoods" ? "trả lại toàn bộ hàng" : cut ? `giảm giá ${money(cut)} cho cả hóa đơn` : "giảm giá cả hóa đơn";
       return text(n, "result") === "Accepted"
-        ? `${head} được chấp nhận, HTX đề xuất ${text(n, "offer") === "ReturnAllGoods" ? "trả lại toàn bộ hàng" : "giảm giá cả hóa đơn"}.${tail("Lời nhắn", text(n, "note"))}${call}`
+        ? `${head} được chấp nhận, HTX đề xuất ${offer}.${tail("Lời nhắn", text(n, "note"))} Bấm để đồng ý hoặc không đồng ý.${call}`
         : `${head} không được chấp nhận.${tail("Lý do", text(n, "note"))}${call}`;
     },
     icon: "zi-warning-circle",

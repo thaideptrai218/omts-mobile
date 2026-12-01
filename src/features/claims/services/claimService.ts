@@ -1,5 +1,6 @@
 import type {
   AcceptQualityClaim,
+  AnswerQualityClaimOffer,
   InvoiceClaimBlock,
   QualityClaimDraft,
   QualityClaimSaved,
@@ -54,6 +55,17 @@ export function claimDraftError(draft: QualityClaimDraft): string {
   if (draft.photos.some((p) => p.size > CLAIM_LIMITS.photoBytes)) return "Mỗi ảnh tối đa 10 MB. Bỏ ảnh quá lớn rồi chụp lại.";
   return "";
 }
+
+/**
+ * Thương lái đồng ý đề xuất của HTX (khiếu nại đang "HTX đã đề xuất"), kèm lời nhắn nếu có. Đồng ý chưa đổi hóa đơn hay công nợ:
+ * HTX lập phiếu trả hàng hoặc giảm giá sau đó. Đã trả lời rồi thì server trả MSG-GEN-09.
+ */
+export const acceptOffer = (id: string, body: AnswerQualityClaimOffer) =>
+  api<QualityClaimSaved>(`/api/me/quality-claims/${id}/accept-offer`, { method: "POST", body });
+
+/** Thương lái không đồng ý đề xuất của HTX, kèm lời nhắn nếu có. Sau đó có thể gửi khiếu nại mới cho hóa đơn. */
+export const declineOffer = (id: string, body: AnswerQualityClaimOffer) =>
+  api<QualityClaimSaved>(`/api/me/quality-claims/${id}/decline-offer`, { method: "POST", body });
 
 /**
  * Backend chỉ nhận JPEG hoặc PNG tối đa 10 MB, đọc theo nội dung tệp. Ảnh loại khác (WebP…) hoặc quá lớn được vẽ lại

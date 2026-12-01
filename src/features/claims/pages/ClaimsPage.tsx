@@ -61,7 +61,7 @@ function MyClaims() {
         emptyText="Hàng nhận về có vấn đề thì gửi khiếu nại theo hóa đơn, kèm ảnh. HTX sẽ kiểm tra và trả lời bạn."
       >
         {(c) => {
-          const status = claimStatus(c);
+          const status = claimStatus(c, true);
           return (
             <Row
               key={c.id}

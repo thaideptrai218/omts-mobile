@@ -31,6 +31,8 @@ export type QualityClaimRow = {
   description: string;
   photoCount: number;
   offer: QualityClaimOffer | null;
+  /** Số tiền giảm khi đề xuất giảm giá; null khi trả hàng. */
+  offerAmount: number | null;
   invoice: QualityClaimInvoiceRef;
   /** Null trong danh sách của thương lái. */
   customer: QualityClaimCustomer | null;
@@ -52,6 +54,12 @@ export type QualityClaimPhoto = {
 export type QualityClaimResponse = {
   note: string | null;
   respondedAt: string;
+};
+
+/** Thương lái đồng ý hoặc không đồng ý đề xuất: lúc trả lời và lời nhắn kèm theo. */
+export type QualityClaimAnswer = {
+  note: string | null;
+  answeredAt: string;
 };
 
 /** Giá và thành tiền chỉ có ở bản của nhân viên; thương lái nhận null. */
@@ -105,10 +113,14 @@ type QualityClaimBase = {
   status: string;
   description: string;
   photos: QualityClaimPhoto[];
-  /** Chỉ có khi đã chấp nhận. */
+  /** Có từ lúc HTX đề xuất; null khi chưa phản hồi hoặc từ chối. */
   offer: QualityClaimOffer | null;
+  /** Số tiền giảm của đề xuất giảm giá cả hóa đơn; null khi trả hàng. */
+  offerAmount: number | null;
   /** Null khi chưa phản hồi. */
   response: QualityClaimResponse | null;
+  /** Câu trả lời của thương lái cho đề xuất; null khi chưa trả lời. */
+  answer: QualityClaimAnswer | null;
 };
 
 /** Khiếu nại như nhân viên HTX đọc (SCR-CLAIM-02). `rowVersion` gửi lại khi phản hồi. */
@@ -148,6 +160,11 @@ export type AcceptQualityClaim = {
   offer: QualityClaimOffer;
   note: string | null;
   rowVersion: string;
+};
+
+/** Thương lái trả lời đề xuất của HTX (đồng ý hoặc không đồng ý); lời nhắn không bắt buộc, tối đa 1000 ký tự. */
+export type AnswerQualityClaimOffer = {
+  note: string | null;
 };
 
 /** CLAIM-02.1: lời nhắn là lý do, bắt buộc. */
