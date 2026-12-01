@@ -11,7 +11,7 @@ import { PlanAttendanceCode } from "@/features/workforce/components/PlanAttendan
 import { recordForMember } from "@/features/workforce/services/workDayPlanService";
 import { crewStart } from "@/features/workforce/services/workforceService";
 import { attendanceStatus, clock } from "@/features/workforce/utils/workText";
-import { attendanceOpen, isConfirmed, isOpenPlan, planPlace } from "@/features/workforce/utils/workPlanText";
+import { attendanceOpen, isConfirmed, isOpenPlan, planPlace, supportsLocking } from "@/features/workforce/utils/workPlanText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { errorText } from "@/utils/errorText";
 import { todayIso } from "@/utils/format";
@@ -78,7 +78,9 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
   return <Section title="Điểm danh">
     <p className="form__hint">{taking
       ? `Đã vào ca ${checkedIn}/${crew.length}, đã ra ca ${checkedOut}/${crew.length}. Tạo mã cho mọi người tự quét; ai không quét được thì bấm điểm danh hộ.`
-      : "Người phụ trách kế hoạch tạo mã QR điểm danh trong ngày làm, sau khi đã chốt lịch."}</p>
+      : supportsLocking(plan)
+        ? "Người phụ trách kế hoạch tạo mã QR điểm danh trong ngày làm, sau khi đã chốt lịch."
+        : "Người phụ trách kế hoạch tạo mã QR điểm danh trong ngày làm, khi kế hoạch đã đủ người hoặc đang làm."}</p>
     {taking && <div className="action-row">
       <Button size="large" disabled={busy} onClick={() => setCode("CheckIn")}>Tạo mã vào ca</Button>
       <Button size="large" variant="secondary" disabled={busy} onClick={() => setCode("CheckOut")}>Tạo mã ra ca</Button>

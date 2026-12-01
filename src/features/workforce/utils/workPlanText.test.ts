@@ -1,12 +1,8 @@
 import type { PlanStatus, WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
 import { describe, expect, it } from "vitest";
 
-import { attendanceOpen, minutesUntilStart, planStatus, shortfallOf, staffingWarning } from "@/features/workforce/utils/workPlanText";
+import { attendanceOpen, minutesUntilStart, planStatus, shortfallOf, staffingNotice, supportsLocking } from "@/features/workforce/utils/workPlanText";
 import { ApiError } from "@/services/errors";
-
-const staffing = (over: Partial<WorkDayPlan["staffing"]> = {}): WorkDayPlan["staffing"] => ({
-  required: 5, confirmed: 3, outsiders: 0, present: 3, missing: 2, invited: 0, full: false, ...over,
-});
 
 describe("planStatus", () => {
   it("labels every status including the locked one", () => {
@@ -38,16 +34,22 @@ describe("shortfallOf", () => {
   });
 });
 
-describe("staffingWarning", () => {
-  it("prefers the server warning and falls back to the counted shortage for an older server", () => {
-    expect(staffingWarning({ status: "Staffing", staffing: staffing({ warning: "Thiếu 2 người" }) })).toBe("Thiếu 2 người");
-    expect(staffingWarning({ status: "Staffing", staffing: staffing() })).toBe("Thiếu 2 người");
-    expect(staffingWarning({ status: "Ready", staffing: staffing({ missing: 0, full: true, warning: null }) })).toBeNull();
+describe("staffingNotice", () => {
+  it("adds exactly one period after the server warning", () => {
+    expect(staffingNotice("Thiếu 2 người")).toMatch(/^Thiếu 2 người\. Chỉ là cảnh báo: vẫn chấm công và ghi nhận được\./);
+    expect(staffingNotice("Thiếu 2 người. ")).toMatch(/^Thiếu 2 người\. Chỉ là cảnh báo/);
+  });
+});
+
+describe("supportsLocking", () => {
+  const allowed = (extra: Partial<WorkDayPlan["allowed"]>) => ({
+    allowed: { canEdit: true, canCancel: true, canComplete: false, canStaff: true, canSetRequiredPeople: true, canPayOutsiders: true, ...extra },
   });
 
-  it("does not warn about a closed plan", () => {
-    expect(staffingWarning({ status: "Completed", staffing: staffing({ warning: "Thiếu 2 người" }) })).toBeNull();
-    expect(staffingWarning({ status: "Cancelled", staffing: staffing() })).toBeNull();
+  it("is true only for a backend that sends the lock flags", () => {
+    expect(supportsLocking(allowed({}))).toBe(false);
+    expect(supportsLocking(allowed({ canLock: false }))).toBe(true);
+    expect(supportsLocking(allowed({ canUnlock: true }))).toBe(true);
   });
 });
 
@@ -56,6 +58,10 @@ describe("minutesUntilStart", () => {
 
   it("returns whole minutes left before the plan starts", () => {
     expect(minutesUntilStart({ startsAt: "2026-12-02T06:12:30+07:00" }, now)).toBe(12);
+  });
+
+  it("returns 0 inside the last minute", () => {
+    expect(minutesUntilStart({ startsAt: "2026-12-02T06:00:40+07:00" }, now)).toBe(0);
   });
 
   it("returns null without a start time or after it has passed", () => {

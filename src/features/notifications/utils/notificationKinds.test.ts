@@ -1,7 +1,7 @@
 import type { NotificationView } from "@/features/notifications/models/Notification";
 import { describe, expect, it } from "vitest";
 
-import { kindOf, notificationTarget } from "@/features/notifications/utils/notificationKinds";
+import { kindOf, notificationTarget, titleOf } from "@/features/notifications/utils/notificationKinds";
 
 const notice = (type: string, over: Partial<NotificationView> = {}): NotificationView => ({
   id: "n1",
@@ -37,5 +37,12 @@ describe("work-day plan notifications for an employee", () => {
     expect(kindOf(withBody).body(withBody)).toBe("Lịch đã chốt.");
     const bare = notice("WORK_DAY_PLAN_CHANGED");
     expect(kindOf(bare).body(bare)).toContain("KNL000001");
+  });
+
+  it("shows the server title when it is Vietnamese and the kind title otherwise", () => {
+    expect(titleOf(notice("WORK_DAY_PLAN_CHANGED", { title: "Lịch đã chốt" }))).toBe("Lịch đã chốt");
+    expect(titleOf(notice("WORK_DAY_PLAN_CHANGED", { title: "Plan locked" }))).toBe("Lịch làm việc thay đổi");
+    expect(titleOf(notice("WORK_DAY_PLAN_INVITED", { title: "Lời mời làm việc" }))).toBe("Lời mời làm việc");
+    expect(titleOf(notice("WORK_DAY_PLAN_STAFFING", { title: "Thiếu người" }))).toBe("Kế hoạch ngày làm");
   });
 });

@@ -11,13 +11,14 @@ import { MESSAGES } from "@/constants/messages";
 import { InvitationCard, invitationCardId, workOf } from "@/features/workforce/components/InvitationCard/InvitationCard";
 import { answerWorkDayInvitation, myWorkDayInvitations } from "@/features/workforce/services/workDayInvitationService";
 import {
-  answeredText, invitationErrorText, invitationRank, invitationView, PLAN_NOT_LISTED,
+  answeredText, deadlineKey, dueForReload, invitationErrorText, invitationRank, invitationView, needsTicker, PLAN_NOT_LISTED,
 } from "@/features/workforce/utils/invitationText";
 import { planHours, planPlace } from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { useNow } from "@/hooks/useNow";
 import { date } from "@/utils/format";
+import { serverNow } from "@/utils/serverClock";
 import "@/features/workforce/styles/workforce.scss";
 
 /**
@@ -37,9 +38,22 @@ export default function WorkInvitationsPage() {
   // `busy` chỉ đổi sau lần vẽ lại: khóa thêm bằng ref để hai lần bấm liên tiếp không gửi hai lần.
   const inFlight = useRef(false);
 
+  // Hạn đã được tải lại một lần: từ đó chỉ `canAnswer` của máy chủ quyết định, không khóa theo đồng hồ (đồng hồ máy có thể lệch).
+  const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
+
   const rows = loaded.data;
-  const now = useNow(!!rows?.some(r => r.canAnswer && r.deadline));
+  // Đồng hồ chỉ chạy khi còn lời mời trả lời được với hạn ở phía trước; `now` là giờ máy chủ.
+  const now = useNow(!!rows && needsTicker(rows, serverNow(), settled));
   const sessionExpired = loaded.error === MESSAGES.MSG19;
+
+  // Hạn vừa hết trên đồng hồ: tải lại một lần để máy chủ quyết định lời mời còn trả lời được hay không.
+  const dueKey = rows ? dueForReload(rows, now, settled).map(deadlineKey).join(",") : "";
+  useEffect(() => {
+    if (!dueKey) return;
+    setSettled(previous => new Set([...previous, ...dueKey.split(",")]));
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dueKey]);
 
   // Mở từ thông báo: cuộn tới lời mời của kế hoạch đó sau khi danh sách hiện.
   const ready = rows !== null;
@@ -56,11 +70,11 @@ export default function WorkInvitationsPage() {
       // Thành công hay không, hộp xác nhận đều đóng: lỗi đã hiện ở thông báo, thẻ tải lại để đúng trạng thái trên máy chủ.
       setChoice(null);
       if (!updated) {
-        void loaded.reload();
+        void refresh();
         return false;
       }
       loaded.setData(list => list?.map(r => (r.planId === updated.planId ? updated : r)) ?? list);
-      openSnackbar({ text: answeredText(updated, Date.now()), type: updated.state === "Unsuccessful" ? "warning" : "success", duration: 5000 });
+      openSnackbar({ text: answeredText(updated, serverNow()), type: updated.state === "Unsuccessful" ? "warning" : "success", duration: 5000 });
       return true;
     } finally {
       inFlight.current = false;
@@ -85,8 +99,8 @@ export default function WorkInvitationsPage() {
       <FormError text={loaded.error} />
       {focus && !list.some(r => r.planId === focus) && <p className="form__intro" role="status">{PLAN_NOT_LISTED}</p>}
       {list.length ? <div className="workforce-cards">
-        {[...list].sort((a, b) => invitationRank(a, focus, now) - invitationRank(b, focus, now)).map(row => <InvitationCard key={row.planId}
-          row={row} view={invitationView(row, now)} focused={row.planId === focus} busy={busy}
+        {[...list].sort((a, b) => invitationRank(a, focus, now, settled.has(deadlineKey(a))) - invitationRank(b, focus, now, settled.has(deadlineKey(b)))).map(row => <InvitationCard key={row.planId}
+          row={row} view={invitationView(row, now, settled.has(deadlineKey(row)))} focused={row.planId === focus} busy={busy || refreshing}
           onAccept={() => setChoice({ row, accept: true })} onDecline={() => setChoice({ row, accept: false })} />)}
       </div> : <Empty icon="zi-calendar" title="Chưa có lời mời làm việc" text="Khi người phụ trách mời bạn vào một kế hoạch ngày làm, lời mời sẽ hiện ở đây." />}
       <div className="button-stack">

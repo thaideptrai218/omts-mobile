@@ -1,5 +1,6 @@
 import type { NotificationKind as Kind, NotificationParam, NotificationView as N } from "@/features/notifications/models/Notification";
 import { EMPLOYEE_WORK_ENABLED } from "@/constants/features";
+import { VIETNAMESE } from "@/utils/errorText";
 import { date, dateTime, money, num } from "@/utils/format";
 
 /*
@@ -448,6 +449,12 @@ export const KINDS: Record<string, Kind> = {
 export const OTHER: Kind = { title: "Thông báo mới", body: () => "Bạn có một thông báo mới từ HTX.", icon: "zi-notif", tone: "neutral" };
 
 export const kindOf = (n: N) => KINDS[n.type] ?? OTHER;
+
+/** Loại thông báo mà máy chủ viết sẵn tiêu đề tiếng Việt riêng cho từng tình huống ("Lịch đã chốt", "Lịch được mở lại"...). */
+const SERVER_TITLED = new Set(["WORK_DAY_PLAN_INVITED", "WORK_DAY_PLAN_UNSUCCESSFUL", "WORK_DAY_PLAN_CHANGED"]);
+
+/** Tiêu đề hiện ra: tiêu đề tiếng Việt của máy chủ với các loại trên khi có, còn lại tiêu đề của loại. */
+export const titleOf = (n: N) => (SERVER_TITLED.has(n.type) && VIETNAMESE.test(n.title) ? n.title : kindOf(n).title);
 
 /** Màn mở ra khi bấm thông báo; null khi loại này chưa có màn trên điện thoại. */
 export function notificationTarget(n: N): string | null {

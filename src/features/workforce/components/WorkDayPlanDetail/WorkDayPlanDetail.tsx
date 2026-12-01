@@ -11,7 +11,7 @@ import { PlanMembers } from "@/features/workforce/components/PlanMembers/PlanMem
 import { PlanOutsiders } from "@/features/workforce/components/PlanOutsiders/PlanOutsiders";
 import { PlanRecord } from "@/features/workforce/components/PlanRecord/PlanRecord";
 import { cancelWorkDayPlan, completeWorkDayPlan, getWorkDayPlan, lockWorkDayPlan, unlockWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
-import { dayTime, KIND_TEXT, planHours, planStatus, shortfallOf, staffingWarning } from "@/features/workforce/utils/workPlanText";
+import { dayTime, isOpenPlan, KIND_TEXT, planHours, planStatus, shortfallOf, staffingNotice, supportsLocking } from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { date } from "@/utils/format";
@@ -95,7 +95,8 @@ export default function WorkDayPlanDetail({ planId, onChanged }: { planId: strin
     <div className="card form">
       <h3 className="block__title">{plan.code} · {KIND_TEXT[plan.kind]}</h3>
       <div><Badge {...planStatus(plan.status)} /></div>
-      {staffingWarning(plan) && <p className="form__hint" role="status">{staffingWarning(plan)}. Chỉ là cảnh báo: vẫn chấm công và ghi nhận được. Mời thêm người, thêm người thuê ngoài hoặc giảm số người cần nếu muốn đủ người.</p>}
+      {plan.staffing.warning && isOpenPlan(plan) && <p className="form__hint" role="status">{staffingNotice(plan.staffing.warning)}</p>}
+      {!supportsLocking(plan) && plan.status === "Staffing" && <p className="form__hint">Chưa đủ người nên chưa vào ca và chưa ghi nhận được. Mời thêm người, thêm người thuê ngoài hoặc giảm số người cần.</p>}
       {plan.allowed.canLock && <p className="form__hint">Chọn xong người thì bấm “Chốt lịch” ở cuối trang. Sau khi chốt, lời mời chưa trả lời sẽ không thành công, mã QR điểm danh mới mở.</p>}
       {plan.status === "Locked" && <p className="form__hint">Lịch đã chốt: không mời hay xác nhận thêm người. Cần thêm người thì bấm “Mở lại lịch”.</p>}
       {plan.status === "Cancelled" && <p className="form__hint">Kế hoạch đã hủy{plan.cancelReason ? `: ${plan.cancelReason}` : "."}</p>}

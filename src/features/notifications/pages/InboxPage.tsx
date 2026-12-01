@@ -8,7 +8,7 @@ import { Empty } from "@/components/Empty/Empty";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/features/notifications/services/inboxService";
-import { kindOf, notificationTarget } from "@/features/notifications/utils/notificationKinds";
+import { kindOf, notificationTarget, titleOf } from "@/features/notifications/utils/notificationKinds";
 import { errorText } from "@/utils/errorText";
 
 import { unreadCountAtom } from "@/features/notifications/state/inboxAtoms";
@@ -119,7 +119,7 @@ function NotificationsPage() {
                           </span>
                           <span className="notice__text">
                             {!n.readAt && <span className="badge badge--new">Mới</span>}
-                            <span className="notice__title">{kind.title}</span>
+                            <span className="notice__title">{titleOf(n)}</span>
                             <span className="notice__body">{kind.body(n)}</span>
                             <span className="notice__time">{timeOf(n.createdAt)}</span>
                           </span>
@@ -134,7 +134,7 @@ function NotificationsPage() {
         </Loadable>
       )}
 
-      <Sheet visible={!!shown} onClose={() => setShown(null)} autoHeight mask handler title={shown ? kindOf(shown).title : ""}>
+      <Sheet visible={!!shown} onClose={() => setShown(null)} autoHeight mask handler title={shown ? titleOf(shown) : ""}>
         {shown && (
           <div className="sheet-form form">
             <p>{kindOf(shown).body(shown)}</p>

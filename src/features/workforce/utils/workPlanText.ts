@@ -63,22 +63,25 @@ export function shortfallOf(error: unknown): number | null {
   return typeof missing === "number" && missing > 0 ? missing : null;
 }
 
-/** Cảnh báo thiếu người của máy chủ; backend cũ chưa gửi thì tự dựng từ số người đã đếm. Null khi đủ người hoặc kế hoạch đã đóng. */
-export function staffingWarning(plan: Pick<WorkDayPlan, "status" | "staffing">): string | null {
-  if (plan.status === "Completed" || plan.status === "Cancelled") return null;
-  if (plan.staffing.warning !== undefined) return plan.staffing.warning;
-  return plan.staffing.missing > 0 ? `Thiếu ${plan.staffing.missing} người` : null;
-}
+/**
+ * Câu cảnh báo thiếu người trên chi tiết kế hoạch, dựng từ `staffing.warning` của máy chủ ("Thiếu 2 người", có thể kèm dấu chấm cuối).
+ * Chỉ backend mới gửi cảnh báo; backend cũ không có thì hàm không được gọi (màn giữ câu cũ về chưa đủ người).
+ */
+export const staffingNotice = (warning: string) =>
+  `${warning.trim().replace(/[.\s]+$/, "")}. Chỉ là cảnh báo: vẫn chấm công và ghi nhận được. Mời thêm người, thêm người thuê ngoài hoặc giảm số người cần nếu muốn đủ người.`;
+
+/** Backend có bước chốt lịch (gửi `allowed.canLock` hoặc `canUnlock`): màn mới dùng các câu về chốt lịch; backend cũ giữ câu cũ. */
+export const supportsLocking = (plan: Pick<WorkDayPlan, "allowed">) => plan.allowed.canLock !== undefined || plan.allowed.canUnlock !== undefined;
 
 /** Mã QR điểm danh và điểm danh hộ chỉ mở sau khi chốt lịch. */
 export const attendanceOpen = (plan: Pick<WorkDayPlan, "status">) => plan.status === "Locked" || plan.status === "InProgress";
 
 /**
- * Số phút còn lại tới giờ bắt đầu của kế hoạch, làm tròn xuống; null khi chưa có giờ bắt đầu hoặc đã qua giờ đó. Máy chủ cắt hạn trả lời
- * của lời mời về giờ bắt đầu, nên app dùng số này để báo hạn thực.
+ * Số phút còn lại tới giờ bắt đầu của kế hoạch, làm tròn xuống (0 khi còn dưới một phút); null khi chưa có giờ bắt đầu hoặc đã qua giờ đó.
+ * Máy chủ cắt hạn trả lời của lời mời về giờ bắt đầu, nên app dùng số này để báo hạn thực.
  */
 export function minutesUntilStart(plan: Pick<WorkDayPlan, "startsAt">, now: number): number | null {
   if (!plan.startsAt) return null;
-  const left = Math.floor((new Date(plan.startsAt).getTime() - now) / 60000);
-  return left > 0 ? left : null;
+  const ms = new Date(plan.startsAt).getTime() - now;
+  return ms > 0 ? Math.floor(ms / 60000) : null;
 }

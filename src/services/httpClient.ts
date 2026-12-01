@@ -4,6 +4,7 @@ import { API_BASE_URL } from "@/constants/env";
 import { MESSAGES } from "@/constants/messages";
 
 import { ApiError, NetworkError, TimeoutError } from "@/services/errors";
+import { noteServerDate } from "@/utils/serverClock";
 
 let authProvider: AuthProvider | null = null;
 
@@ -46,6 +47,7 @@ export async function rawRequest<T>(path: string, options: RequestOptions = {}):
       body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
       signal: controller?.signal,
     });
+    noteServerDate(response.headers.get("Date"));
     if (response.status === 204) return undefined as T;
     text = await response.text();
   } catch {

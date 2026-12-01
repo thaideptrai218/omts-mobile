@@ -2,7 +2,8 @@ import type { MyWorkDayInvitation } from "@/features/workforce/models/WorkDayInv
 import { describe, expect, it } from "vitest";
 
 import {
-  ANSWER_RETRY, answeredText, invitationErrorText, invitationRank, invitationView, isAnswerable, msLeft, NO_EMPLOYEE_PROFILE, pendingCount, remainingText,
+  ANSWER_RETRY, answeredText, deadlineKey, dueForReload, invitationErrorText, invitationRank, invitationView, isAnswerable, msLeft, needsTicker,
+  NO_EMPLOYEE_PROFILE, pendingCount, remainingText,
 } from "@/features/workforce/utils/invitationText";
 import { ApiError } from "@/services/errors";
 
@@ -105,8 +106,8 @@ describe("invitationView", () => {
   it.each([
     ["Ready", "Đã đủ người"],
     ["Locked", "Lịch đã chốt"],
-    ["Completed", "KNL đã xong"],
-    ["Cancelled", "KNL đã hủy"],
+    ["Completed", "Kế hoạch đã xong"],
+    ["Cancelled", "Kế hoạch đã hủy"],
   ] as const)("names the real reason of an unsuccessful invitation on a %s plan", (planStatus, text) => {
     const view = invitationView(row({ state: "Unsuccessful", canAnswer: false, planStatus }), NOW);
     expect(view.label).toEqual({ text, tone: "neutral" });
@@ -119,12 +120,29 @@ describe("invitationView", () => {
     expect(invitationView(row({ state: "Unsuccessful", canAnswer: false, deadline: minutes(-30) }), NOW).label.text).toBe("Hết hạn");
   });
 
+  it("labels a late unsuccessful answer as expired even when the plan is full, but not one the system closed", () => {
+    const late = row({ state: "Unsuccessful", canAnswer: false, planStatus: "Ready", deadline: minutes(-10), respondedAt: minutes(-2) });
+    expect(invitationView(late, NOW).label.text).toBe("Hết hạn");
+    const closedBySystem = row({ state: "Unsuccessful", canAnswer: false, planStatus: "Ready", deadline: minutes(-10), respondedAt: null });
+    expect(invitationView(closedBySystem, NOW).label.text).toBe("Đã đủ người");
+    const inTime = row({ state: "Unsuccessful", canAnswer: false, planStatus: "Ready", deadline: minutes(10), respondedAt: minutes(-1) });
+    expect(invitationView(inTime, NOW).label.text).toBe("Đã đủ người");
+  });
+
+  it("lets the server decide once the deadline was reloaded, without a countdown", () => {
+    const stale = row({ deadline: minutes(-1) });
+    expect(invitationView(stale, NOW).canAccept).toBe(false);
+    const view = invitationView(stale, NOW, true);
+    expect(view).toMatchObject({ canAccept: true, canDecline: true, countdown: null });
+    expect(invitationRank(stale, null, NOW, true)).toBe(1);
+  });
+
   it("keeps the generic label only when nothing explains the failure", () => {
     expect(invitationView(row({ state: "Unsuccessful", canAnswer: false, deadline: minutes(10) }), NOW).label.text).toBe("Không thành công");
   });
 
   it("shows a cancelled plan as cancelled even if the worker had accepted", () => {
-    expect(invitationView(row({ state: "Accepted", canAnswer: false, planStatus: "Cancelled" }), NOW).label.text).toBe("KNL đã hủy");
+    expect(invitationView(row({ state: "Accepted", canAnswer: false, planStatus: "Cancelled" }), NOW).label.text).toBe("Kế hoạch đã hủy");
     expect(invitationView(row({ state: "Accepted", canAnswer: false, planStatus: "Locked" }), NOW).label).toEqual({ text: "Bạn đã nhận việc", tone: "success" });
   });
 
@@ -133,11 +151,32 @@ describe("invitationView", () => {
   });
 });
 
+describe("dueForReload and needsTicker", () => {
+  it("asks for one reload per row whose deadline passed while the server still says canAnswer", () => {
+    const due = row({ planId: "due", deadline: minutes(-1) });
+    const open = row({ planId: "open" });
+    const closed = row({ planId: "closed", deadline: minutes(-1), canAnswer: false });
+    expect(dueForReload([due, open, closed], NOW, new Set()).map((r) => r.planId)).toEqual(["due"]);
+    expect(dueForReload([due, open, closed], NOW, new Set([deadlineKey(due)]))).toEqual([]);
+  });
+
+  it("runs the ticker only while a row is answerable with a deadline ahead", () => {
+    expect(needsTicker([row()], NOW, new Set())).toBe(true);
+    expect(needsTicker([row({ canAnswer: false }), row({ state: "Accepted" })], NOW, new Set())).toBe(false);
+    expect(needsTicker([row({ deadline: minutes(-1) })], NOW, new Set())).toBe(false);
+    expect(needsTicker([row({ deadline: null })], NOW, new Set())).toBe(false);
+    // Đã tải lại và máy chủ vẫn cho trả lời, hạn đã qua: không còn gì để đếm.
+    const stale = row({ deadline: minutes(-1) });
+    expect(needsTicker([stale], NOW, new Set([deadlineKey(stale)]))).toBe(false);
+  });
+});
+
 describe("answeredText", () => {
   it("reports what the server saved, including an unsuccessful answer with its reason", () => {
     expect(answeredText(row({ state: "Accepted" }), NOW)).toContain("Đã nhận việc kế hoạch KNL000001");
     expect(answeredText(row({ state: "Declined" }), NOW)).toContain("đổi ý");
     expect(answeredText(row({ state: "Unsuccessful", canAnswer: false, planStatus: "Ready" }), NOW)).toBe("Chưa nhận được việc kế hoạch KNL000001: đã đủ người.");
+    expect(answeredText(row({ state: "Unsuccessful", canAnswer: false, planStatus: "Completed" }), NOW)).toBe("Chưa nhận được việc kế hoạch KNL000001: kế hoạch đã xong.");
   });
 });
 
