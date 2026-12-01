@@ -1,7 +1,7 @@
 import type { ProvenanceLot, ProvenancePage } from "@/features/traceability/models/PublicOrigin";
 import { describe, expect, it } from "vitest";
 
-import { certificationState, dayBadge, firstSeeding, mapLabel, mapText, publishedProducts, shellSize } from "@/features/traceability/utils/provenanceText";
+import { certificationState, dayBadge, firstSeeding, mapLabel, publishedProducts, shellSize } from "@/features/traceability/utils/provenanceText";
 
 const lot = (code: string, products: string[], published = true, seedings: string[] = []): ProvenanceLot => ({
   lotCode: code,
@@ -47,8 +47,8 @@ describe("shellSize", () => {
 });
 
 describe("map and certifications", () => {
-  it("writes the map point as coordinates to paste into a map app, and says whose point it is", () => {
-    expect(mapText({ latitude: 10.123456789, longitude: 106.5, source: "Raft" })).toBe("10.12346, 106.50000");
+  it("says whose point the map shows: the raft, or the zone when the raft has none", () => {
+    expect(mapLabel({ latitude: 0, longitude: 0, source: "Raft" })).toBe("Vị trí bè");
     expect(mapLabel({ latitude: 0, longitude: 0, source: "Zone" })).toMatch(/^Vị trí vùng nuôi/);
   });
 

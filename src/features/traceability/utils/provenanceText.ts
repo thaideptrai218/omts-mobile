@@ -30,7 +30,4 @@ export function shellSize(p: ProvenanceProduct): string | null {
 export const certificationState = (c: ProvenanceCertification): Label =>
   c.state === "ExpiringSoon" ? { text: "Sắp hết hạn", tone: "warning" } : { text: "Còn hiệu lực", tone: "success" };
 
-/** Vị trí trên bản đồ dạng chữ, đủ để dán vào ứng dụng bản đồ: Mini App không được mở trang ngoài (CLAUDE.md mục 4). */
-export const mapText = (m: ProvenanceMapPoint) => `${m.latitude.toFixed(5)}, ${m.longitude.toFixed(5)}`;
-
 export const mapLabel = (m: ProvenanceMapPoint) => (m.source === "Raft" ? "Vị trí bè" : "Vị trí vùng nuôi (bè chưa có vị trí riêng)");

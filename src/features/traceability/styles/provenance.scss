@@ -119,34 +119,6 @@
   color: var(--ink-2);
 }
 
-// Vị trí: ghim, nhãn và tọa độ chép được vào ứng dụng bản đồ.
-.provenance-map {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 12px;
-  align-items: start;
-  margin-top: 8px;
-  padding: 12px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 12px;
-  color: var(--brand-text);
-}
-
-.provenance-map__label {
-  font-size: 1rem;
-  line-height: 1.5rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.provenance-map__coords {
-  font-size: 1.125rem;
-  line-height: 1.625rem;
-  font-weight: 600;
-  color: var(--ink);
-  user-select: all;
-}
-
 // Lưới ảnh hai cột, bấm để xem to.
 .provenance-photos__grid {
   display: grid;

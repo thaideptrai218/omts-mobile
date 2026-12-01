@@ -1,16 +1,15 @@
 import type { ProvenanceLot } from "@/features/traceability/models/PublicOrigin";
-import { Icon } from "zmp-ui";
-
 import { Badge } from "@/components/Badge/Badge";
+import { LocationPreview } from "@/components/LocationPreview/LocationPreview";
 import { date, num } from "@/utils/format";
 import { ProvenancePhotos } from "@/features/traceability/components/ProvenancePhotos/ProvenancePhotos";
-import { dayBadge, firstSeeding, mapLabel, mapText } from "@/features/traceability/utils/provenanceText";
+import { dayBadge, firstSeeding, mapLabel } from "@/features/traceability/utils/provenanceText";
 
 /**
  * Một lô của hóa đơn trên trang truy xuất, như bản web (SCR-ORIGIN-01, BR-ORIGIN-03, BR-ORIGIN-05). Lô đang công bố có:
  * - sản phẩm, ngày thu hoạch, số ngày nuôi, vùng và bè;
  * - hành trình: thả giống (giống, nhà cung cấp, mốc "Sau N ngày") rồi thu hoạch;
- * - vị trí bè (hoặc vùng) bằng tọa độ;
+ * - vị trí bè nuôi (hoặc vùng khi bè chưa có vị trí) trên bản đồ VIETMAP, kèm tọa độ;
  * - ảnh thu hoạch và ảnh bè.
  * Lô đã rút thông tin chỉ có ngày rút và lời nhắn của máy chủ, không bao giờ có lý do.
  */
@@ -87,15 +86,12 @@ export function ProvenanceLotCard({ lot }: { lot: ProvenanceLot }) {
         </li>
       </ol>
 
-      {origin.map && (
-        <div className="provenance-map">
-          <Icon icon="zi-location-solid" size={28} />
-          <div>
-            <p className="provenance-map__label">{mapLabel(origin.map)}</p>
-            <p className="provenance-map__coords">{mapText(origin.map)}</p>
-            <p className="provenance-muted">Dán tọa độ này vào ứng dụng bản đồ để xem đường đi.</p>
-          </div>
-        </div>
+      <h4 className="provenance-block-title">Vị trí bè nuôi</h4>
+      {origin.map ? (
+        <LocationPreview label={mapLabel(origin.map)} latitude={origin.map.latitude} longitude={origin.map.longitude}
+          note={`Bè ${origin.raftCode}, ${origin.zoneName}.`} />
+      ) : (
+        <p className="provenance-muted">Bè {origin.raftCode} chưa có vị trí trên bản đồ.</p>
       )}
 
       <ProvenancePhotos title="Ảnh thu hoạch" photos={origin.harvestPhotoUrls} alt={(i) => `Ảnh thu hoạch của lô ${lot.lotCode}, ảnh ${i}`} />
