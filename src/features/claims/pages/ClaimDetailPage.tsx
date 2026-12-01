@@ -1,10 +1,9 @@
-import type { TraderQualityClaimView } from "@/features/claims/models/QualityClaim";
+import type { ClaimMoveDraft, TraderQualityClaimView } from "@/features/claims/models/QualityClaim";
 import { useState } from "react";
-import { Button, Input, useNavigate, useParams, useSnackbar } from "zmp-ui";
+import { Button, useNavigate, useParams, useSnackbar } from "zmp-ui";
 
 import { Actions } from "@/components/Actions/Actions";
 import { Badge } from "@/components/Badge/Badge";
-import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
 import { Facts } from "@/components/Facts/Facts";
 import FormError from "@/components/FormError/FormError";
 import { Loadable } from "@/components/Loadable/Loadable";
@@ -15,15 +14,17 @@ import { errorText } from "@/utils/errorText";
 import { date, dateTime, money } from "@/utils/format";
 import { ClaimAnswer } from "@/features/claims/components/ClaimAnswer/ClaimAnswer";
 import { ClaimLines } from "@/features/claims/components/ClaimLines/ClaimLines";
+import { ClaimMoveSheet } from "@/features/claims/components/ClaimMoveSheet/ClaimMoveSheet";
 import { ClaimPhotos } from "@/features/claims/components/ClaimPhotos/ClaimPhotos";
+import { ClaimRounds } from "@/features/claims/components/ClaimRounds/ClaimRounds";
 import { ClaimsGate } from "@/features/claims/components/ClaimsGate/ClaimsGate";
-import { acceptOffer, CLAIM_LIMITS, declineOffer, myClaim } from "@/features/claims/services/claimService";
+import { acceptOffer, chooseReturn, declineOffer, myClaim, proposePriceCut } from "@/features/claims/services/claimService";
 import { CLAIM_STATUS, claimStatus, offerText } from "@/features/claims/utils/claimText";
 import "@/features/claims/styles/claims.scss";
 
 /**
- * Một khiếu nại của thương lái: trạng thái, phản hồi của HTX, nội dung và ảnh đã gửi. Màn mà thông báo MSG-CLAIM-02 mở ra.
- * HTX đề xuất trả hàng hoặc giảm giá thì thương lái đồng ý hoặc không đồng ý tại đây, một lần, kèm lời nhắn nếu muốn.
+ * Một khiếu nại của thương lái: trạng thái, phản hồi của HTX, các lần trao đổi, nội dung và ảnh đã gửi. Màn mà thông báo MSG-CLAIM-02 và MSG-CLAIM-08 mở ra.
+ * HTX chấp nhận thì thương lái chọn ở đây (BF-05.1): trả lại hàng, đồng ý gợi ý của HTX, đề nghị một mức giảm giá, hoặc không đồng ý.
  */
 export default function ClaimDetailPage() {
   return (
@@ -65,9 +66,10 @@ function MyClaimDetail() {
                 ]}
               />
               <ClaimAnswer claim={c} forTrader />
-              {c.statusId === CLAIM_STATUS.offerMade && c.offer && (
-                <OfferAnswer claim={c} onAnswered={(saved) => claim.setData(saved)} onStale={() => void claim.reload()} />
+              {c.statusId === CLAIM_STATUS.offerMade && (
+                <TraderMoves claim={c} onAnswered={(saved) => claim.setData(saved)} onStale={() => void claim.reload()} />
               )}
+              <ClaimRounds rounds={c.rounds} forTrader />
               <Section title="Nội dung đã gửi">
                 <div className="card claim-card">
                   <p className="claim-text">{c.description}</p>
@@ -85,77 +87,123 @@ function MyClaimDetail() {
   );
 }
 
+type Move = "accept" | "return" | "priceCut" | "decline";
+
+const SENT: Record<Move, string> = {
+  accept: "Đã gửi: bạn đồng ý gợi ý của HTX.",
+  return: "Đã gửi: bạn chọn trả lại hàng.",
+  priceCut: "Đã gửi đề nghị giảm giá cho HTX.",
+  decline: "Đã gửi: bạn không đồng ý.",
+};
+
 /**
- * Trả lời đề xuất của HTX: "Đồng ý" hoặc "Không đồng ý", hỏi lại trước khi gửi vì chỉ trả lời được một lần. Đồng ý chưa đổi hóa đơn hay
- * công nợ, HTX lập phiếu trả hàng hoặc giảm giá sau. Câu trả lời đã có (trả lời ở máy khác) thì server báo MSG-GEN-09 và màn tải lại.
+ * Lượt của thương lái (BF-05.1). HTX gợi ý giảm giá thì nút đầu là đồng ý mức đó; luôn chọn được trả lại toàn bộ hàng, đề nghị mức giảm của mình, hoặc
+ * không đồng ý. Mỗi bước hỏi lại trước khi gửi vì không sửa được; HTX đề nghị lại thì thương lái lại tới lượt. Lượt đã qua (trả lời ở máy khác) thì
+ * server báo MSG-GEN-09 và màn tải lại.
  */
-function OfferAnswer({ claim, onAnswered, onStale }: {
+function TraderMoves({ claim, onAnswered, onStale }: {
   claim: TraderQualityClaimView; onAnswered: (saved: TraderQualityClaimView) => void; onStale: () => void;
 }) {
   const { openSnackbar } = useSnackbar();
-  const [note, setNote] = useState("");
-  const [asking, setAsking] = useState<"accept" | "decline" | null>(null);
+  const [move, setMove] = useState<Move | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const offer = offerText(claim.offer!, claim.offerAmount);
+  const suggestion = claim.offer ? offerText(claim.offer, claim.offerAmount) : null;
+  const suggestsCut = claim.offer === "PriceCutWholeInvoice" && claim.offerAmount !== null;
+  const suggestsReturn = claim.offer === "ReturnAllGoods";
+  const code = claim.invoice.code;
 
-  const send = async () => {
-    if (!asking || busy) return;
+  const send = async (draft: ClaimMoveDraft): Promise<boolean> => {
+    if (!move || busy) return false;
     setBusy(true);
     setError("");
     try {
-      const body = { note: note.trim() || null };
-      const saved = asking === "accept" ? await acceptOffer(claim.id, body) : await declineOffer(claim.id, body);
-      openSnackbar({ text: asking === "accept" ? "Đã gửi: bạn đồng ý đề xuất của HTX." : "Đã gửi: bạn không đồng ý đề xuất của HTX.", type: "success", duration: 4000 });
-      setAsking(null);
+      const body = { note: draft.note };
+      const saved =
+        move === "priceCut" ? await proposePriceCut(claim.id, { amount: draft.amount ?? 0, note: draft.note })
+          : move === "accept" ? await acceptOffer(claim.id, body)
+            : move === "return" ? await chooseReturn(claim.id, body)
+              : await declineOffer(claim.id, body);
+      openSnackbar({ text: SENT[move], type: "success", duration: 4000 });
+      setMove(null);
       onAnswered(saved.claim);
+      return true;
     } catch (err) {
       setError(errorText(err));
-      setAsking(null);
+      setMove(null);
       onStale();
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
+  const sheet: Record<Move, { title: string; intro: string; confirm: string }> = {
+    accept: {
+      title: `Đồng ý: ${suggestion?.toLowerCase() ?? ""}?`,
+      intro: suggestsReturn
+        ? `Bạn mang toàn bộ hàng của hóa đơn ${code} về trả HTX; HTX xem hàng rồi lập phiếu trả hàng. Gửi rồi không đổi được.`
+        : `HTX sẽ ghi ${suggestion?.toLowerCase() ?? "mức giảm"} vào hóa đơn ${code} và gửi lại hóa đơn cho bạn. Gửi rồi không đổi được.`,
+      confirm: "Đồng ý",
+    },
+    return: {
+      title: "Trả lại toàn bộ hàng?",
+      intro: `Bạn mang toàn bộ hàng của hóa đơn ${code} về trả HTX. HTX xem hàng rồi lập phiếu trả hàng; công nợ đổi khi phiếu được lập. Gửi rồi không đổi được.`,
+      confirm: "Chọn trả hàng",
+    },
+    priceCut: {
+      title: suggestsCut ? "Đề nghị mức giảm khác" : "Đề nghị giảm giá",
+      intro: `Gõ số tiền bạn muốn HTX giảm cho cả hóa đơn ${code}. HTX sẽ đồng ý, hoặc đề nghị một mức khác để bạn chọn tiếp.`,
+      confirm: "Gửi đề nghị",
+    },
+    decline: {
+      title: "Không đồng ý?",
+      intro: "Khiếu nại kết thúc, hóa đơn và công nợ giữ nguyên. Sau đó bạn có thể gọi HTX hoặc gửi khiếu nại mới. Gửi rồi không đổi được.",
+      confirm: "Không đồng ý",
+    },
+  };
+  const open = move ? sheet[move] : null;
+
   return (
-    <Section title="Trả lời đề xuất">
+    <Section title="Bạn chọn cách xử lý">
       <div className="card form">
         <p className="form__intro">
-          HTX đề xuất: <strong>{offer}</strong>. Bạn đồng ý hay không? Chỉ trả lời được một lần.
+          {suggestion ? (
+            <>
+              HTX gợi ý: <strong>{suggestion}</strong>. Bạn có thể đồng ý, chọn trả hàng, hoặc đề nghị mức giảm của mình.
+            </>
+          ) : (
+            "HTX chấp nhận khiếu nại. Bạn chọn trả lại toàn bộ hàng, hoặc đề nghị HTX giảm giá cả hóa đơn."
+          )}
         </p>
-        <Input.TextArea
-          label="Lời nhắn cho HTX (không bắt buộc)"
-          placeholder="Ví dụ: tôi mang hàng về kho sáng mai"
-          value={note}
-          maxLength={CLAIM_LIMITS.note}
-          showCount
-          disabled={busy}
-          onChange={(e) => setNote(e.target.value)}
-        />
         <FormError text={error} />
         <Actions>
-          <Button fullWidth size="large" disabled={busy} onClick={() => setAsking("accept")}>
-            Đồng ý đề xuất
+          {suggestsCut && (
+            <Button fullWidth size="large" disabled={busy} onClick={() => setMove("accept")}>
+              Đồng ý giảm {money(claim.offerAmount ?? 0)}
+            </Button>
+          )}
+          <Button fullWidth size="large" variant={suggestsCut ? "secondary" : "primary"} disabled={busy} onClick={() => setMove(suggestsReturn ? "accept" : "return")}>
+            Trả lại toàn bộ hàng
           </Button>
-          <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setAsking("decline")}>
-            Không đồng ý
+          <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setMove("priceCut")}>
+            {suggestsCut ? "Đề nghị mức giảm khác" : "Đề nghị giảm giá"}
+          </Button>
+          <Button fullWidth size="large" variant="tertiary" type="danger" disabled={busy} onClick={() => setMove("decline")}>
+            Không đồng ý, kết thúc khiếu nại
           </Button>
         </Actions>
       </div>
-      <ConfirmSheet
-        visible={asking !== null}
-        title={asking === "accept" ? "Đồng ý đề xuất?" : "Không đồng ý đề xuất?"}
-        message={
-          asking === "accept"
-            ? `Bạn đồng ý: ${offer}. HTX sẽ lập phiếu trả hàng hoặc giảm giá cho hóa đơn ${claim.invoice.code}. Gửi rồi không đổi được.`
-            : `Bạn không đồng ý: ${offer}. Hóa đơn và công nợ giữ nguyên; sau đó bạn có thể gửi khiếu nại mới. Gửi rồi không đổi được.`
-        }
-        confirmText={asking === "accept" ? "Đồng ý" : "Không đồng ý"}
-        danger={asking === "decline"}
+      <ClaimMoveSheet
+        visible={open !== null}
+        title={open?.title ?? ""}
+        intro={open?.intro ?? ""}
+        confirmText={open?.confirm ?? ""}
+        danger={move === "decline"}
+        maxAmount={move === "priceCut" ? claim.invoiceTotal : null}
         busy={busy}
-        onClose={() => setAsking(null)}
-        onConfirm={() => void send()}
+        onClose={() => setMove(null)}
+        onConfirm={send}
       />
     </Section>
   );

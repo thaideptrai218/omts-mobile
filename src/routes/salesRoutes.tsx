@@ -31,4 +31,7 @@ export const ROUTES: ManageRoute[] = [
   { path: "/account/claims/:id", element: lazyPage(() => import("@/features/claims/pages/ClaimDetailPage")) },
   { path: "/manage/quality-claims", element: lazyPage(() => import("@/features/claims/pages/QualityClaimsPage")) },
   { path: "/manage/quality-claims/:id", element: lazyPage(() => import("@/features/claims/pages/QualityClaimDetailPage")) },
+  // BF-05.1: Chủ HTX thực hiện khiếu nại đã thống nhất, nhận hàng trả về hoặc ghi giảm giá vào hóa đơn.
+  { path: "/manage/quality-claims/:id/return", element: lazyPage(() => import("@/features/claims/pages/ClaimReturnPage")) },
+  { path: "/manage/quality-claims/:id/price-cut", element: lazyPage(() => import("@/features/claims/pages/ClaimPriceCutPage")) },
 ];

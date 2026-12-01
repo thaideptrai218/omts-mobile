@@ -1,7 +1,9 @@
 import type {
   AcceptQualityClaim,
   AnswerQualityClaimOffer,
+  ApproveQualityClaimPriceCut,
   InvoiceClaimBlock,
+  ProposeQualityClaimPriceCut,
   QualityClaimDraft,
   QualityClaimSaved,
   QualityClaimsPage,
@@ -63,6 +65,14 @@ export function claimDraftError(draft: QualityClaimDraft): string {
 export const acceptOffer = (id: string, body: AnswerQualityClaimOffer) =>
   api<QualityClaimSaved>(`/api/me/quality-claims/${id}/accept-offer`, { method: "POST", body });
 
+/** BF-05.1: thương lái chọn trả lại toàn bộ hàng (dù HTX gợi ý gì). HTX lập phiếu trả hàng khi nhận hàu về. */
+export const chooseReturn = (id: string, body: AnswerQualityClaimOffer) =>
+  api<QualityClaimSaved>(`/api/me/quality-claims/${id}/choose-return`, { method: "POST", body });
+
+/** BF-05.1: thương lái đề nghị giảm giá cả hóa đơn một số tiền; HTX đồng ý hoặc đề nghị mức khác. */
+export const proposePriceCut = (id: string, body: ProposeQualityClaimPriceCut) =>
+  api<QualityClaimSaved>(`/api/me/quality-claims/${id}/propose-price-cut`, { method: "POST", body });
+
 /** Thương lái không đồng ý đề xuất của HTX, kèm lời nhắn nếu có. Sau đó có thể gửi khiếu nại mới cho hóa đơn. */
 export const declineOffer = (id: string, body: AnswerQualityClaimOffer) =>
   api<QualityClaimSaved>(`/api/me/quality-claims/${id}/decline-offer`, { method: "POST", body });
@@ -101,6 +111,14 @@ export const getClaim = (id: string) => api<QualityClaimView>(`/api/quality-clai
 /** CLAIM-02.0 (chỉ Chủ HTX): MSG-CLAIM-03 khi hóa đơn đã hủy hoặc đã trả hàng, lúc đó vẫn từ chối được. */
 export const acceptClaim = (id: string, body: AcceptQualityClaim) =>
   api<QualityClaimView>(`/api/quality-claims/${id}/accept`, { method: "POST", body });
+
+/** BF-05.1 (chỉ Chủ HTX): đồng ý mức giảm thương lái đề nghị; sau đó ghi phiếu giảm giá vào hóa đơn. */
+export const approvePriceCut = (id: string, body: ApproveQualityClaimPriceCut) =>
+  api<QualityClaimView>(`/api/quality-claims/${id}/approve-price-cut`, { method: "POST", body });
+
+/** BF-05.1 (chỉ Chủ HTX): không đồng ý mức giảm, đề nghị mức khác, gợi ý trả hàng, hoặc để thương lái chọn lại (`offer` null). */
+export const counterOffer = (id: string, body: AcceptQualityClaim) =>
+  api<QualityClaimView>(`/api/quality-claims/${id}/counter-offer`, { method: "POST", body });
 
 /** CLAIM-02.1 (chỉ Chủ HTX): lý do bắt buộc. */
 export const rejectClaim = (id: string, body: RejectQualityClaim) =>

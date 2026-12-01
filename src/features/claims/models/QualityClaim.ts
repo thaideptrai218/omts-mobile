@@ -7,7 +7,25 @@ import type { Paged } from "@/models/Pagination";
 export type QualityClaimOffer = "ReturnAllGoods" | "PriceCutWholeInvoice";
 
 /** Bộ lọc trạng thái của danh sách khiếu nại (SCR-CLAIM-02). */
-export type QualityClaimStatusFilter = "all" | "awaiting" | "accepted" | "rejected";
+export type QualityClaimStatusFilter = "all" | "awaiting" | "priceCut" | "offerMade" | "accepted" | "rejected";
+
+/**
+ * Một bước trao đổi sau khi HTX chấp nhận khiếu nại (BF-05.1, chốt 01/12/2026): HTX chấp nhận (`Accepted`), thương lái chọn trả hàng (`ChoseReturn`),
+ * đề nghị giảm giá (`ProposedPriceCut`), đồng ý gợi ý của HTX (`AcceptedOffer`) hoặc không đồng ý (`Declined`); HTX đồng ý mức giảm (`ApprovedPriceCut`)
+ * hoặc đề nghị lại (`Countered`).
+ */
+export type QualityClaimStep = "Accepted" | "ChoseReturn" | "ProposedPriceCut" | "ApprovedPriceCut" | "Countered" | "AcceptedOffer" | "Declined";
+
+/** Một lượt trao đổi, theo thứ tự. `offer` null là HTX để thương lái tự chọn. */
+export type QualityClaimRound = {
+  sortOrder: number;
+  step: QualityClaimStep;
+  byTrader: boolean;
+  offer: QualityClaimOffer | null;
+  amount: number | null;
+  note: string | null;
+  at: string;
+};
 
 export type QualityClaimInvoiceRef = {
   id: string;
@@ -119,8 +137,21 @@ type QualityClaimBase = {
   offerAmount: number | null;
   /** Null khi chưa phản hồi. */
   response: QualityClaimResponse | null;
-  /** Câu trả lời của thương lái cho đề xuất; null khi chưa trả lời. */
+  /** Câu trả lời gần nhất của thương lái; null khi chưa trả lời. */
   answer: QualityClaimAnswer | null;
+  /** Các lượt trao đổi sau khi HTX chấp nhận (BF-05.1); bản cũ của backend không có. */
+  rounds?: QualityClaimRound[] | null;
+};
+
+/** Phiếu trả hàng hoặc phiếu giảm giá đã xử lý khiếu nại (khiếu nại "Đã xử lý"). `refundPart` là phần đã trả tiền ngay; 0 khi để Kế toán xử lý. */
+export type QualityClaimResolution = {
+  kind: "Return" | "PriceAdjustment";
+  id: string;
+  code: string;
+  amount: number;
+  debtPart: number;
+  refundPart: number;
+  voucherCode: string | null;
 };
 
 /** Khiếu nại như nhân viên HTX đọc (SCR-CLAIM-02). `rowVersion` gửi lại khi phản hồi. */
@@ -132,6 +163,8 @@ export type QualityClaimView = QualityClaimBase & {
   /** MSG-GEN-05 trong câu trả lời của lần phản hồi; null khi chỉ đọc. */
   message: string | null;
   messageCode: string | null;
+  /** Phiếu đã xử lý khiếu nại; null tới khi "Đã xử lý". */
+  resolution?: QualityClaimResolution | null;
 };
 
 /** Khiếu nại như thương lái của nó đọc: không có hồ sơ, vùng, giá, lần gửi tin hay phiên bản bản ghi. */
@@ -155,9 +188,25 @@ export type QualityClaimDraft = {
   photos: Blob[];
 };
 
-/** CLAIM-02.0: chọn phương án, lời nhắn không bắt buộc. */
+/**
+ * CLAIM-02.0: Chủ HTX chấp nhận; cũng là câu trả lời của Chủ HTX cho mức giảm thương lái đề nghị (`counter-offer`). `offer` null là để thương lái tự chọn;
+ * có `offer` là gợi ý. Giảm giá thì kèm `priceCutAmount` (lớn hơn 0, không quá tổng hóa đơn, đồng chẵn).
+ */
 export type AcceptQualityClaim = {
-  offer: QualityClaimOffer;
+  offer: QualityClaimOffer | null;
+  priceCutAmount: number | null;
+  note: string | null;
+  rowVersion: string;
+};
+
+/** BF-05.1: thương lái đề nghị giảm giá cả hóa đơn. */
+export type ProposeQualityClaimPriceCut = {
+  amount: number;
+  note: string | null;
+};
+
+/** BF-05.1: Chủ HTX đồng ý mức giảm thương lái đề nghị. */
+export type ApproveQualityClaimPriceCut = {
   note: string | null;
   rowVersion: string;
 };
@@ -181,4 +230,17 @@ export type RejectQualityClaim = {
 export type InvoiceClaimBlock = {
   reason: "returned" | "waiting";
   claimId: string;
+};
+
+/** Form của Chủ HTX khi chấp nhận hoặc trả lời mức giảm: gợi ý (null là để thương lái chọn), số tiền gõ khi gợi ý giảm giá, lời nhắn. */
+export type ClaimOfferDraft = {
+  offer: QualityClaimOffer | null;
+  amount: number | null;
+  note: string | null;
+};
+
+/** Form của một bước trao đổi: số tiền (chỉ khi đề nghị giảm giá) và lời nhắn. */
+export type ClaimMoveDraft = {
+  amount: number | null;
+  note: string | null;
 };

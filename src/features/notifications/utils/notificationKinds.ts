@@ -421,9 +421,45 @@ export const KINDS: Record<string, Kind> = {
       const call = ` Vui lòng gọi ${text(n, "cooperative_phone") || "HTX"}.`;
       const cut = amount(n, "offer_amount");
       const offer = text(n, "offer") === "ReturnAllGoods" ? "trả lại toàn bộ hàng" : cut ? `giảm giá ${money(cut)} cho cả hóa đơn` : "giảm giá cả hóa đơn";
+      // BF-05.1: không có gợi ý thì thương lái tự chọn trả hàng hay đề nghị giảm giá.
+      const what = text(n, "offer") ? `HTX gợi ý ${offer}` : "bạn chọn trả lại hàng hoặc đề nghị giảm giá";
       return text(n, "result") === "Accepted"
-        ? `${head} được chấp nhận, HTX đề xuất ${offer}.${tail("Lời nhắn", text(n, "note"))} Bấm để đồng ý hoặc không đồng ý.${call}`
+        ? `${head} được chấp nhận, ${what}.${tail("Lời nhắn", text(n, "note"))} Bấm để trả lời.${call}`
         : `${head} không được chấp nhận.${tail("Lý do", text(n, "note"))}${call}`;
+    },
+    icon: "zi-warning-circle",
+    tone: "neutral",
+    to: recordPage("/account/claims", "/account/claims"),
+  },
+  // MSG-CLAIM-07 (BF-05.1): thương lái chọn trả hàng, đề nghị giảm giá, đồng ý gợi ý hoặc không đồng ý; báo Chủ HTX.
+  QUALITY_CLAIM_TRADER_ANSWER: {
+    title: "Thương lái trả lời khiếu nại",
+    body: (n) => {
+      if (!has(n)) return `Thương lái đã trả lời khiếu nại ${n.relatedRecordCode ?? ""}. Bấm để xem.`;
+      const cut = amount(n, "offer_amount");
+      const step = text(n, "step");
+      const what = step === "ChoseReturn" ? "chọn trả lại toàn bộ hàng"
+        : step === "ProposedPriceCut" ? `đề nghị giảm ${cut ? money(cut) : "giá"} cho cả hóa đơn`
+          : step === "AcceptedOffer" ? (text(n, "offer") === "ReturnAllGoods" ? "đồng ý trả lại toàn bộ hàng" : `đồng ý giảm ${cut ? money(cut) : "giá"}`)
+            : "không đồng ý, khiếu nại kết thúc";
+      return `${customer(text(n, "customer_name"))} ${what} (khiếu nại ${text(n, "claim_code")}, hóa đơn ${text(n, "invoice_code")}).${tail("Lời nhắn", text(n, "note"))}`;
+    },
+    icon: "zi-warning-circle",
+    tone: "warning",
+    to: recordPage("/manage/quality-claims", "/manage/quality-claims"),
+  },
+  // MSG-CLAIM-08 (BF-05.1): HTX đồng ý mức giảm, hoặc đề nghị mức khác, gợi ý trả hàng, hay mời thương lái chọn lại; báo thương lái.
+  QUALITY_CLAIM_COOPERATIVE_ANSWER: {
+    title: "HTX trả lời mức giảm giá",
+    body: (n) => {
+      if (!has(n)) return "HTX đã trả lời đề nghị giảm giá của bạn. Bấm để xem.";
+      const cut = amount(n, "offer_amount");
+      const offer = text(n, "offer");
+      const what = text(n, "step") === "ApprovedPriceCut" ? `đồng ý giảm ${cut ? money(cut) : "giá"} cho cả hóa đơn`
+        : offer === "PriceCutWholeInvoice" ? `đề nghị lại: giảm ${cut ? money(cut) : "giá"} cho cả hóa đơn`
+          : offer === "ReturnAllGoods" ? "gợi ý trả lại toàn bộ hàng"
+            : "chưa đồng ý mức giảm, mời bạn chọn lại";
+      return `${text(n, "cooperative_short_name")} ${what} (hóa đơn ${text(n, "invoice_code")}).${tail("Lời nhắn", text(n, "note"))} Bấm để xem.`;
     },
     icon: "zi-warning-circle",
     tone: "neutral",
