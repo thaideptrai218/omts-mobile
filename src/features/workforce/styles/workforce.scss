@@ -98,3 +98,169 @@ body[zaui-theme="dark"] .native-picker__input {
   font-weight: 700;
   color: var(--warn);
 }
+
+/*
+ * Màn toàn màn của phiên điểm danh (người phụ trách): nằm trên mọi màn và thanh dưới, dưới sheet và hộp thoại của ZaUI.
+ * Chữ tính bằng rem để phóng theo "Chữ rất lớn"; mọi khối xếp một cột nên vẫn đọc được ở 320px.
+ */
+.session-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--ink);
+}
+
+.session-screen__bar {
+  flex: none;
+  padding: var(--top-clear) var(--capsule-space) 8px 12px;
+  background: var(--header-bg);
+  color: #fff;
+}
+
+.session-screen__back {
+  min-height: 3rem;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.session-screen__title {
+  padding: 0 8px;
+  font-size: 1.375rem;
+  line-height: 1.875rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.session-screen__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px 16px calc(24px + var(--bottom-safe));
+}
+
+.session-screen__code {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.session-screen__time {
+  display: grid;
+  gap: 4px;
+}
+
+/* Vòng đếm ngược vuông, rộng tối đa 22rem hoặc 90% bề ngang: ở 320px vẫn quét được. */
+.countdown-ring {
+  position: relative;
+  width: min(100%, 22rem);
+  aspect-ratio: 1;
+}
+
+.countdown-ring__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.countdown-ring__track,
+.countdown-ring__bar {
+  fill: none;
+  stroke-width: 4;
+}
+
+.countdown-ring__track {
+  stroke: var(--line);
+}
+
+.countdown-ring__bar {
+  stroke: var(--brand);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
+}
+
+.countdown-ring__bar--warn {
+  stroke: var(--danger);
+}
+
+.countdown-ring__body {
+  position: absolute;
+  inset: 8%;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: #102a38;
+}
+
+.countdown-ring__body img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Danh sách người đã quét, bị từ chối, chưa quét: mỗi người một khung, tên và chữ phụ xuống dòng khi dài. */
+.session-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-list__row {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.session-list__row--refused {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.session-list__name {
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+}
+
+.session-list__meta {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  color: var(--ink-2);
+}
+
+.session-list__row--refused .session-list__meta {
+  color: var(--danger);
+}
+
+/* Thẻ "Chấm công · Quét mã" và "Việc hôm nay" ở trang chủ nhân viên, và thẻ kết quả quét. */
+.today-work {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.scan-result__line {
+  font-size: 1.125rem;
+  line-height: 1.625rem;
+  font-weight: 700;
+}

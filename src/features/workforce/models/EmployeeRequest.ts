@@ -40,6 +40,8 @@ export type SubmitEmployeeRequest = {
   requestedTime?: string;
   reason: string;
   clientOperationId: string;
+  /** Yêu cầu gửi từ lần quét điểm danh bị từ chối của chính nhân viên: kèm bằng chứng để người duyệt xem. */
+  scanAttemptId?: string;
 };
 
 /**

@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+
+import { describeScanRefusal, needsManualReason, reasonFinished, refusedReasonText, scanSuccessLine } from "@/features/workforce/utils/attendanceScanText";
+import { ApiError } from "@/services/errors";
+import { routeForScan } from "@/utils/scanTargets";
+
+/** MSG-GEN-09 (mã cũ MSG61): lý do ở `reasonCode`, câu tiếng Việt ở `detail`. */
+const refused = (reasonCode: string, detail: string, extra: Record<string, unknown> = {}) => new ApiError(409, "MSG61", detail, { reasonCode, ...extra });
+const DRAFT = { type: "MissedCheckIn" as const, day: "2026-12-02", requestedTime: "06:15", scanAttemptId: "sa1", planId: "p", planCode: "KNL000123", reasonCode: "TOO_FAR", reasonPlaceholder: "Tôi có mặt. Lý do: ", distanceMeters: 820 };
+
+describe("describeScanRefusal", () => {
+  it("shows the server sentence with the distance for TOO_FAR and keeps the request draft", () => {
+    const r = describeScanRefusal(refused("TOO_FAR", "Bạn đang cách điểm điểm danh 820 m.", { distanceMeters: 820, allowedMeters: 150, scanAttemptId: "sa1", requestDraft: DRAFT }));
+    expect(r.text).toBe("Bạn đang cách điểm điểm danh 820 m.");
+    expect(r.distanceMeters).toBe(820);
+    expect(r.scanAttemptId).toBe("sa1");
+    expect(r.requestDraft?.reasonPlaceholder).toBe("Tôi có mặt. Lý do: ");
+  });
+
+  it("builds the distance sentence itself when an older server sends English", () => {
+    const r = describeScanRefusal(refused("TOO_FAR", "Too far", { distanceMeters: 1250 }));
+    expect(r.text).toContain("1,3 km");
+  });
+
+  it("asks to turn location on, offers the settings button and the request for LOCATION_REQUIRED", () => {
+    const r = describeScanRefusal(refused("LOCATION_REQUIRED", "x", { scanAttemptId: "sa1", requestDraft: DRAFT }));
+    expect(r.text).toContain("bật định vị");
+    expect(r.locationHelp).toBe(true);
+    expect(r.requestDraft).not.toBeNull();
+  });
+
+  it.each([
+    ["DEVICE_USED", "đã chấm công cho người khác"],
+    ["SESSION_CLOSED", "đã đóng hoặc đã hết giờ"],
+    ["STILL_CHECKED_IN", "chưa chấm công ra"],
+    ["WRONG_PLAN", "kế hoạch khác"],
+    ["OUTSIDE_CHECK_IN_WINDOW", "giờ vào ca"],
+    ["PLAN_NOT_LOCKED", "chốt lịch"],
+    ["PLAN_CLOSED", "đã hoàn thành hoặc đã hủy"],
+  ])("explains %s", (code, part) => {
+    const r = describeScanRefusal(refused(code, "English"));
+    expect(r.text).toContain(part);
+    expect(r.locationHelp).toBe(false);
+  });
+
+  it("explains an expired code, sent as MSG-LABOR-13 with reasonCode CODE_EXPIRED", () => {
+    const r = describeScanRefusal(new ApiError(400, "MSG-LABOR-13", "x", { field: "QR code", reasonCode: "CODE_EXPIRED", scanAttemptId: "sa2" }));
+    expect(r.text).toContain("hết hạn");
+    expect(r.scanAttemptId).toBe("sa2");
+  });
+
+  it("explains a person who is not on the plan and a missing device id", () => {
+    expect(describeScanRefusal(new ApiError(400, "MSG01", "x", { field: "Plan member" })).text).toContain("chưa được xác nhận trong kế hoạch");
+    expect(describeScanRefusal(new ApiError(400, "MSG01", "x", { field: "Device ID" })).text).toContain("điện thoại");
+  });
+
+  it("says the time is already recorded for a conflict without a reason", () => {
+    expect(describeScanRefusal(new ApiError(409, "MSG03", "x")).text).toContain("đã được ghi");
+  });
+
+  it("uses the general sentences for network failure and has no draft", () => {
+    const r = describeScanRefusal(new Error("boom"));
+    expect(r.requestDraft).toBeNull();
+    expect(r.text.length).toBeGreaterThan(0);
+  });
+
+  it("ignores a malformed request draft", () => {
+    expect(describeScanRefusal(refused("TOO_FAR", "Bạn đang cách 5 m", { requestDraft: { scanAttemptId: 5 } })).requestDraft).toBeNull();
+  });
+
+  it("names the four hour cap when a session cannot be extended", () => {
+    expect(describeScanRefusal(refused("SESSION_TOO_LONG", "x")).text).toContain("4 giờ");
+  });
+});
+
+describe("session texts for the person in charge", () => {
+  it("shows the server reason and falls back to an app sentence per code", () => {
+    expect(refusedReasonText({ reasonCode: "TOO_FAR", reason: "Quá xa điểm điểm danh" })).toBe("Quá xa điểm điểm danh");
+    expect(refusedReasonText({ reasonCode: "DEVICE_USED", reason: "Device used" })).toContain("Điện thoại");
+    expect(refusedReasonText({ reasonCode: "NEW_CODE", reason: "" })).toBe("Bị từ chối");
+  });
+  it("detects the server asking for a reason on a manual record", () => {
+    expect(needsManualReason(new ApiError(400, "MSG01", "x", { field: "Reason" }))).toBe(true);
+    expect(needsManualReason(new ApiError(400, "MSG01", "x", { field: "Other" }))).toBe(false);
+    expect(needsManualReason(new Error("x"))).toBe(false);
+  });
+});
+
+describe("scan success and request reason", () => {
+  it("writes the success line with and without a distance", () => {
+    expect(scanSuccessLine("KNL000123", "06:15", true, 35)).toBe("Vào ca lúc 06:15 ở kế hoạch KNL000123, cách điểm điểm danh 35 m.");
+    expect(scanSuccessLine("KNL000123", "11:00", false, null)).toBe("Ra ca lúc 11:00 ở kế hoạch KNL000123.");
+  });
+  it("needs the employee to write past the suggested start", () => {
+    expect(reasonFinished(DRAFT, "Tôi có mặt. Lý do: ")).toBe(false);
+    expect(reasonFinished(DRAFT, "")).toBe(false);
+    expect(reasonFinished(DRAFT, "Tôi có mặt. Lý do: điện thoại hết pin")).toBe(true);
+  });
+});
+
+describe("routeForScan for session codes", () => {
+  const hex = "0123456789abcdef0123456789abcdef";
+  const mac = "A".repeat(64);
+  it("recognises the session code and the older code without a session", () => {
+    expect(routeForScan(`OMTS-PLAN.${hex}.${hex}.IN.1790000000.${mac}`)).toContain("/account/attendance-scan?code=");
+    expect(routeForScan(`OMTS-PLAN.${hex}.OUT.1790000000.${mac}`)).toContain("/account/attendance-scan?code=");
+  });
+  it("does not treat a malformed code as an attendance code", () => {
+    expect(routeForScan(`OMTS-PLAN.${hex}.${hex}.SIDEWAYS.1790000000.${mac}`)).toBeNull();
+  });
+});

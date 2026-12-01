@@ -284,13 +284,31 @@ const PLAN_REASON: Record<string, string> = {
   CONFIRM_SHORT: "Kế hoạch còn thiếu người. Hãy xác nhận nếu vẫn muốn chốt lịch.",
   STILL_CHECKED_IN: "Bạn chưa chấm công ra ở kế hoạch trước. Quét mã ra ca của kế hoạch đó trước, hoặc báo người phụ trách.",
   WRONG_PLAN: "Mã này là của kế hoạch khác, không phải kế hoạch bạn đang làm. Hãy quét đúng mã của kế hoạch bạn đang làm, hoặc báo người phụ trách.",
+  // Điểm danh có kiểm tra vị trí: lần quét bị từ chối và phiên điểm danh của người phụ trách.
+  LOCATION_REQUIRED: "Chưa lấy được vị trí. Hãy bật định vị trên điện thoại, cho phép OMTS dùng vị trí rồi thử lại. Nếu vẫn không được, bạn gửi yêu cầu chấm công.",
+  TOO_FAR: "Bạn đang quá xa điểm điểm danh. Hãy đến gần nơi người phụ trách đang đứng rồi quét lại, hoặc gửi yêu cầu chấm công.",
+  DEVICE_USED: "Điện thoại này đã chấm công cho người khác trong lần mở mã này. Mỗi người quét bằng điện thoại của mình, hoặc gửi yêu cầu chấm công.",
+  SESSION_CLOSED: "Mã điểm danh này đã đóng hoặc đã hết giờ. Nhờ người phụ trách mở mã mới rồi quét lại, hoặc gửi yêu cầu chấm công.",
+  CODE_EXPIRED: "Mã QR đã hết hạn (mã tự đổi sau vài chục giây). Hãy quét lại mã đang hiện trên màn hình của người phụ trách.",
+  OUTSIDE_CHECK_IN_WINDOW: "Chưa đến giờ vào ca hoặc đã quá giờ cho phép. Hãy báo người phụ trách kế hoạch.",
+  NO_OPEN_SESSION: "Kế hoạch chưa có phiên điểm danh đang mở. Bấm Mở mã để mở phiên.",
+  SESSION_ALREADY_OPEN: "Phiên điểm danh này đang mở rồi. Mở lại màn mã QR để tiếp tục.",
+  SESSION_TOO_LONG: "Phiên điểm danh đã dài tới 4 giờ nên không gia hạn thêm được. Đóng phiên rồi mở phiên mới nếu còn cần.",
 };
 
 /** Có dấu tiếng Việt: máy chủ viết sẵn câu cho người dùng thì hiện nguyên văn, bản cũ còn gửi tiếng Anh thì dùng câu của app. */
 const VIETNAMESE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
 /** Lý do mà máy chủ viết sẵn câu tiếng Việt xưng "Bạn" kèm mã kế hoạch, giờ: hiện nguyên văn khi có. */
-const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN"]);
+const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN", "TOO_FAR"]);
+
+/** Lỗi MSG01 của điểm danh có câu riêng, theo tên trường của máy chủ. */
+const ATTENDANCE_FIELD_TEXT: Record<string, string> = {
+  "Plan member": "Bạn chưa được xác nhận trong kế hoạch này nên chưa chấm công được. Hãy báo người phụ trách kế hoạch.",
+  "Device ID": "Chưa nhận ra điện thoại của bạn. Hãy đóng rồi mở lại OMTS, sau đó quét lại.",
+  "Location token": "Zalo chưa xác nhận vị trí của bạn. Hãy bật định vị, cho phép OMTS dùng vị trí rồi thử lại.",
+  "Scan attempt": "Chỉ gửi yêu cầu từ lần quét bị từ chối của chính bạn, cùng ngày và cùng vào hay ra ca.",
+};
 
 /**
  * Chữ tiếng Việt cho từng mã lỗi backend (`UserMessages.cs`). Mã có tham số mà server chỉ đưa vào `detail`
@@ -298,11 +316,12 @@ const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN"]);
  */
 const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)> = {
   MSG01: (d) =>
-    d.field === "Cash account" && /payOS/i.test(String(d.hint ?? ""))
+    ATTENDANCE_FIELD_TEXT[String(d.field ?? "")] ??
+    (d.field === "Cash account" && /payOS/i.test(String(d.hint ?? ""))
       ? "HTX chưa cài tài khoản nhận tiền cho thanh toán trong app. Vui lòng báo HTX hoặc trả theo cách khác."
       : d.field === "LanePercent" && typeof d.laneNumber === "number" && typeof d.remainingPercent === "number"
         ? `Luống ${d.laneNumber} chỉ còn ${String(d.remainingPercent).replace(".", ",")}% có thể thu. Sửa phần trăm của luống này rồi lưu lại.`
-        : MESSAGES.MSG01(fieldName(d)),
+        : MESSAGES.MSG01(fieldName(d))),
   MSG02: MESSAGES.MSG02,
   MSG03: "Bản ghi này đã tồn tại. Hệ thống mở bản ghi có sẵn để bạn kiểm tra, không tạo bản sao.",
   MSG04: (d) => {
@@ -364,7 +383,9 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   "MSG-LABOR-04": (d) => `Kỳ lương chứa ngày này đã gửi duyệt hoặc đã chốt nên không thay đổi được.${d.lockedUntil ? ` Hãy chọn ngày sau ${date(String(d.lockedUntil))}.` : ""}`,
   "MSG-LABOR-06": "Có nhân viên đã được phân công bè khác trong ngày này và chưa vào ca. Hãy xác nhận chuyển sang bè mới rồi gửi lại.",
   "MSG-LABOR-07": "Nhân viên đã vào ca hôm nay nên không đổi hay gỡ phân công được. Muốn chuyển sang bè khác, dùng “Đổi việc cho đội”.",
-  "MSG-LABOR-13": "Không nhận ra mã QR này hoặc mã đã hết hạn. Nhờ người phụ trách mở mã điểm danh mới rồi quét lại, hoặc nhờ điểm danh hộ.",
+  "MSG-LABOR-13": (d) => d.reasonCode === "CODE_EXPIRED"
+    ? PLAN_REASON.CODE_EXPIRED
+    : "Không nhận ra mã QR này hoặc mã đã hết hạn. Nhờ người phụ trách mở mã điểm danh mới rồi quét lại, hoặc nhờ điểm danh hộ.",
   "MSG-LABOR-14": (d) => `Nhân viên này đã có giờ ${/check-out/i.test(String(d.detail ?? "")) ? "ra" : "vào"} hôm nay. Giờ đã ghi được giữ nguyên.`,
   "MSG-LABOR-16": "Không duyệt được yêu cầu này: kỳ lương của ngày đó đã gửi duyệt hoặc đã chốt, hoặc giờ vào và giờ ra sẽ không đúng thứ tự. Bạn có thể từ chối kèm lời nhắn.",
   "MSG-LABOR-25": (d) => `Lương ngày ${date(String(d.date ?? ""))} đã chốt. Bạn không gửi yêu cầu cho ngày này được.`,

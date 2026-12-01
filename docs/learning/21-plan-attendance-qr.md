@@ -42,3 +42,17 @@ Mã nguồn: `PlanAttendance` (khối điểm danh), `PlanAttendanceCode` (sheet
 - SRS cần ghi cách điểm danh mới thay LABOR-07 và cách ghi `PlanCode`.
 - Backend vẫn giữ API mã QR cá nhân cũ (`GET api/me/attendance-qr`) cho app nhân viên; mobile không gọi nữa.
 - Chưa thử trong Zalo: cần deploy backend và cấp quyền quét QR cho Mini App.
+
+## Cập nhật 02/12/2026: phiên điểm danh có kiểm tra vị trí (OMTS-223)
+
+Cần backend `feat/qr-attendance-location` (hợp đồng ở `omts-web/plans/261201-1640-qr-attendance-location/backend-contract.md`). Triển khai cùng lúc, vì mã QR cũ (không có phần phiên) hết dùng được.
+
+- **Người phụ trách**: nút đổi thành **Mở mã vào ca** / **Mở mã ra ca** (chỉ kế hoạch Đã chốt hoặc Đang làm, đúng ngày làm). Đã có phiên chưa đóng thì vào thẳng; chưa có thì hộp xác nhận giải thích
+  rồi mới xin vị trí của Zalo (`getLocation` + `getAccessToken`), máy chủ đổi token ra tọa độ và mở phiên. Màn QR toàn màn (`AttendanceSessionScreen`) hỏi `attendance-sessions/current` mỗi 5 giây:
+  mã đổi mỗi 30 giây có vòng đếm ngược, "Phiên còn mm:ss", **Gia hạn** (tới 4 giờ kể từ lúc mở), **Đóng phiên**, "Đã quét n/m", "Bị từ chối" kèm lý do và khoảng cách, "Chưa quét" kèm nút **Ghi tay**
+  (người từng bị từ chối thì bắt nhập lý do). Màn giữ sáng bằng `keepScreen` của SDK.
+- **Nhân viên**: trang chủ có ô **Chấm công · Quét mã** và thẻ **Việc hôm nay**. Quét xong màn "Đang kiểm tra vị trí…" lấy token vị trí rồi gửi `{ code, zaloAccessToken, locationToken, deviceId }`.
+  `deviceId` là UUID tạo một lần, giữ trong `nativeStorage` (dự phòng `localStorage`). Không lấy được vị trí thì vẫn gửi không kèm token: máy chủ ghi lại lần quét bị từ chối (`LOCATION_REQUIRED`)
+  để nhân viên gửi yêu cầu chấm công, và màn có nút mở cài đặt quyền vị trí của Zalo.
+- **Bị từ chối**: màn kết quả nói rõ lý do (quá xa kèm số mét, máy đã quét cho người khác, phiên đã đóng, mã hết hạn…) và nút **Gửi yêu cầu chấm công**: biểu mẫu điền sẵn từ `requestDraft`,
+  gửi `POST api/me/leave-requests` kèm `scanAttemptId`. Chữ cho từng `reasonCode` nằm ở `errorText.ts` (`PLAN_REASON`) và `attendanceScanText.ts`.

@@ -54,6 +54,9 @@ export type PlanAttendanceCode = {
   code: string;
   expiresAt: string;
   lifetimeSeconds: number;
+  /** Phiên điểm danh mà mã thuộc về; hết phiên là mã chết. Backend cũ không gửi. */
+  sessionId?: string;
+  sessionExpiresAt?: string;
 };
 
 /** Giờ vừa ghi khi nhân viên quét mã điểm danh, kèm MSG-GEN-05 (hoặc MSG-LABOR-12 khi ra ca mà chưa vào ca). */
@@ -64,6 +67,10 @@ export type AttendanceScanned = {
   at: string;
   message: string;
   messageCode: string;
+  /** Cảnh báo kèm theo, ví dụ "Thiếu 1 người". */
+  warning?: string | null;
+  /** Cách điểm điểm danh bao xa lúc quét, mét; null khi không có vị trí. */
+  distanceMeters?: number | null;
 };
 
 export type PlanMember = {

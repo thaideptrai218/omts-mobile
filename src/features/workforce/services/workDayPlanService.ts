@@ -1,5 +1,8 @@
 import type {
-  AttendanceScanned, CreateWorkDayPlan, DeadlineMinutes, OutsiderBody, PlanAttendanceAction, PlanAttendanceCode, PlanAvailability, PlanResponsible, WorkDayPlan,
+  AttendanceScanBody, AttendanceSession, AttendanceSessionLive, AttendanceSessionOpened, OpenAttendanceSession,
+} from "@/features/workforce/models/AttendanceSession";
+import type {
+  AttendanceScanned, CreateWorkDayPlan, DeadlineMinutes, OutsiderBody, PlanAttendanceAction, PlanAvailability, PlanResponsible, WorkDayPlan,
 } from "@/features/workforce/models/WorkDayPlan";
 import { api } from "@/services/httpClient";
 
@@ -8,14 +11,31 @@ const BASE = "/api/work-day-plans";
 /** Kế hoạch của các vùng người dùng được xem, từ ngày đến ngày; không có thành viên và người thuê ngoài. */
 export const workDayPlans = (from: string, to: string) => api<WorkDayPlan[]>(`${BASE}?from=${from}&to=${to}`);
 export const getWorkDayPlan = (id: string) => api<WorkDayPlan>(`${BASE}/${id}`);
-/** Mã QR điểm danh vào ca hoặc ra ca của kế hoạch: người phụ trách hoặc Chủ HTX, trong ngày làm; mã đổi sau `lifetimeSeconds`. */
-export const planAttendanceCode = (id: string, action: PlanAttendanceAction) =>
-  api<PlanAttendanceCode>(`${BASE}/${id}/attendance-code?action=${action}`);
-/** Người phụ trách điểm danh hộ (vào ca hoặc ra ca) một người đã xác nhận; máy chủ trả cả kế hoạch. */
-export const recordForMember = (id: string, memberId: string, action: PlanAttendanceAction) =>
-  api<WorkDayPlan>(`${BASE}/${id}/members/${memberId}/${action === "CheckIn" ? "check-in" : "check-out"}`, { method: "POST" });
-/** Nhân viên quét mã điểm danh: máy chủ ghi giờ vào hoặc giờ ra theo mã cho hồ sơ nhân viên gắn với tài khoản. */
-export const scanAttendance = (code: string) => api<AttendanceScanned>(`${BASE}/attendance-scans`, { method: "POST", body: { code } });
+/**
+ * Người phụ trách điểm danh hộ (vào ca hoặc ra ca) một người đã xác nhận; máy chủ trả cả kế hoạch. Người từng bị từ chối khi quét
+ * thì bắt buộc `reason` (400 field "Reason"); lý do được lưu kèm giờ.
+ */
+export const recordForMember = (id: string, memberId: string, action: PlanAttendanceAction, reason?: string) =>
+  api<WorkDayPlan>(`${BASE}/${id}/members/${memberId}/${action === "CheckIn" ? "check-in" : "check-out"}`, { method: "POST", body: reason ? { reason } : undefined });
+/**
+ * Nhân viên quét mã điểm danh: máy chủ kiểm tra mã, phiên, vị trí và máy rồi ghi giờ vào hoặc giờ ra cho hồ sơ nhân viên gắn với tài khoản.
+ * Lần quét bị từ chối cũng được máy chủ ghi lại (xem `scanAttemptId` trong lỗi).
+ */
+export const scanAttendance = (body: AttendanceScanBody) => api<AttendanceScanned>(`${BASE}/attendance-scans`, { method: "POST", body });
+
+// Phiên điểm danh (người phụ trách hoặc Chủ HTX; kế hoạch đã chốt hoặc đang làm, đúng ngày làm).
+/** Mở phiên và nhận mã đầu tiên; đã có phiên mở thì 409 SESSION_ALREADY_OPEN. */
+export const openAttendanceSession = (planId: string, body: OpenAttendanceSession) =>
+  api<AttendanceSessionOpened>(`${BASE}/${planId}/attendance-sessions`, { method: "POST", body });
+/** Phiên chưa đóng của chiều này kèm mã mới, người đã quét và lần bị từ chối; 404 khi kế hoạch chưa có phiên. */
+export const currentAttendanceSession = (planId: string, action: PlanAttendanceAction) =>
+  api<AttendanceSessionLive>(`${BASE}/${planId}/attendance-sessions/current?action=${action}`);
+/** Thêm thời gian của cài đặt (mặc định 15 phút); 409 SESSION_TOO_LONG khi phiên sẽ dài quá 4 giờ kể từ lúc mở. */
+export const extendAttendanceSession = (planId: string, sessionId: string) =>
+  api<AttendanceSession>(`${BASE}/${planId}/attendance-sessions/${sessionId}/extend`, { method: "POST" });
+/** Đóng phiên ngay: các mã cũ chết ngay. Gọi lại không đổi gì. */
+export const closeAttendanceSession = (planId: string, sessionId: string) =>
+  api<AttendanceSession>(`${BASE}/${planId}/attendance-sessions/${sessionId}/close`, { method: "POST" });
 export const planResponsibles = (zoneId: string) => api<PlanResponsible[]>(`${BASE}/responsibles?zoneId=${zoneId}`);
 
 /** Tối đa 200 người mỗi lần hỏi. */

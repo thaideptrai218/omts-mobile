@@ -17,8 +17,11 @@ export function originTokenFrom(text: string): string | null {
   return ORIGIN_TOKEN.test(token) ? token : null;
 }
 
-/** Mã QR điểm danh vào ca hoặc ra ca do người phụ trách kế hoạch ngày làm tạo (quyết định 29/11/2026); máy chủ kiểm tra chữ ký và hạn. */
-const PLAN_ATTENDANCE_CODE = /^OMTS-PLAN\.[0-9a-f]{32}\.(IN|OUT)\.\d+\.[0-9A-F]{64}$/;
+/**
+ * Mã QR điểm danh vào ca hoặc ra ca của phiên điểm danh do người phụ trách kế hoạch ngày làm mở: `OMTS-PLAN.{kế hoạch}.{phiên}.{IN|OUT}.{hạn}.{chữ ký}`.
+ * Máy chủ kiểm tra chữ ký, phiên và hạn; app chỉ nhận ra dạng mã. Mã cũ chưa có phần phiên vẫn được nhận ra để máy chủ báo mã không dùng được.
+ */
+const PLAN_ATTENDANCE_CODE = /^OMTS-PLAN\.[0-9a-f]{32}(\.[0-9a-f]{32})?\.(IN|OUT)\.\d+\.[0-9A-F]{64}$/;
 
 /** Đường dẫn trong app cho nội dung vừa quét, hoặc null khi mã không thuộc OMTS. */
 export function routeForScan(content: string): string | null {
