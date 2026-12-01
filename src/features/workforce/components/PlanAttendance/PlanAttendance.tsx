@@ -9,6 +9,7 @@ import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
 import FormError from "@/components/FormError/FormError";
 import { Section } from "@/components/Section/Section";
 import { AttendanceMarkSheet } from "@/features/workforce/components/AttendanceMarkSheet/AttendanceMarkSheet";
+import { LockPlanSheet } from "@/features/workforce/components/LockPlanSheet/LockPlanSheet";
 import { AttendanceSessionScreen } from "@/features/workforce/components/AttendanceSessionScreen/AttendanceSessionScreen";
 import NativePicker from "@/features/workforce/components/NativePicker/NativePicker";
 import { useManualRecord } from "@/features/workforce/hooks/useManualRecord";
@@ -16,7 +17,7 @@ import { currentAttendanceSession, openAttendanceSession } from "@/features/work
 import { crewStart } from "@/features/workforce/services/workforceService";
 import { canOpenSession } from "@/features/workforce/utils/attendanceSession";
 import { attendanceStatus, clock } from "@/features/workforce/utils/workText";
-import { attendanceOpen, isConfirmed, isOpenPlan } from "@/features/workforce/utils/workPlanText";
+import { askResponsibleText, attendanceOpen, canLockPlan, isConfirmed, isOpenPlan, type PlanLockRequest, planLockRequestOf } from "@/features/workforce/utils/workPlanText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { isApiError } from "@/services/errors";
 import { NotInZalo, openZaloPermissionSetting, zaloAccessToken, zaloLocationTokenOrNull } from "@/services/zaloService";
@@ -54,6 +55,8 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [locationHelp, setLocationHelp] = useState(false);
+  // Máy chủ từ chối mở phiên vì kế hoạch chưa chốt (bản kế hoạch trên màn đã cũ): mời chốt lịch ngay.
+  const [lockAsk, setLockAsk] = useState<PlanLockRequest | null>(null);
   const [starting, setStarting] = useState(false);
   const [startTime, setStartTime] = useState("");
   const [reason, setReason] = useState("");
@@ -83,7 +86,9 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
     try {
       setShown({ action, live: await currentAttendanceSession(plan.id, action) });
     } catch (e) {
-      if (isApiError(e) && e.status === 404) setAsking(action);
+      const lock = planLockRequestOf(e);
+      if (lock) setLockAsk(lock);
+      else if (isApiError(e) && e.status === 404) setAsking(action);
       else setError(errorText(e));
     } finally { setBusy(false); }
   };
@@ -101,6 +106,8 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
       setShown({ action, live: { ...opened, scanned: [], refused: [] } });
       void onRefresh();
     } catch (e) {
+      const lock = planLockRequestOf(e);
+      if (lock) { setAsking(null); setLockAsk(lock); return; }
       if (isApiError(e) && e.details.reasonCode === "SESSION_ALREADY_OPEN") {
         try { setShown({ action, live: await currentAttendanceSession(plan.id, action) }); setAsking(null); return; } catch { /* hiện lỗi bên dưới */ }
       }
@@ -146,6 +153,8 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
         {locationHelp && <Button fullWidth size="large" variant="secondary" onClick={() => void openZaloPermissionSetting()}>Mở cài đặt quyền vị trí</Button>}
       </>}
       onClose={() => { if (!busy) { setAsking(null); setError(""); setLocationHelp(false); } }} onConfirm={() => void open()} />
+    <LockPlanSheet request={lockAsk} canLock={canLockPlan(plan)} askText={askResponsibleText(plan)} onClose={() => setLockAsk(null)}
+      onLocked={(code) => { setLockAsk(null); void onRefresh(); openSnackbar({ text: `Đã chốt lịch ${code}. Bấm Mở mã để mở phiên điểm danh.`, type: "success", duration: 5000 }); }} />
     {shown && createPortal(<AttendanceSessionScreen plan={plan} action={shown.action} initial={shown.live} onPlan={onPlan} onRefresh={onRefresh} onClose={() => setShown(null)} />, document.body)}
     <Sheet visible={starting} onClose={() => { if (!busy) setStarting(false); }} autoHeight mask handler title="Bắt đầu cả tổ">
       <div className="sheet-form form workforce-sheet">
