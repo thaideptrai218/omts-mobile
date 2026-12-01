@@ -15,7 +15,7 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 
 ## 0. Kiến trúc mã nguồn
 
-- **Không có test runner.** Kiểm tra bằng `npm run lint` + `npm run typecheck` (CI chạy đúng hai lệnh này),
+- **Test chỉ cho logic thuần.** Vitest (`npm test`, file `*.test.ts` cạnh mã, không dựng React hay SDK Zalo) kiểm hàng đợi lưu lồng và ghép lồng theo số. Kiểm tra bằng `npm run lint` + `npm run typecheck` + `npm test` (CI chạy cả ba),
   rồi chạy thử bằng `npm start` hoặc trong Zalo. ESLint chỉ quét `src/**/*.{ts,tsx}`.
 - Vite chạy với `root: ./src`, alias `@` trỏ vào `src`; `npm run build` xuất ra `www/`.
   `src/app.ts` là entry bắt buộc của Zalo CLI, import `src/main.tsx`. Main gán `app-config.json`

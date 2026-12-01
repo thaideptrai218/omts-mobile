@@ -5,7 +5,7 @@ import type { Paged } from "@/models/Pagination";
  * xong bấm "Hoàn tất" để lô lấy tổng kg các lồng. Hợp đồng theo `api/harvest-lots/{id}/cages` và `api/harvest-lots/{id}/weigh` của backend.
  */
 
-/** Một lồng đã cân, theo thứ tự cân. `number` là số cấp lúc cân; lồng đã xóa để lại khoảng trống, nên màn hình hiện thứ tự trong danh sách. */
+/** Một lồng đã cân. `number` là lồng thứ mấy trên phiếu cân (1 … `cageSlots`); xóa một lồng thì số đó trống lại để cân lại. */
 export type LotCage = {
   id: string;
   number: number;
@@ -26,7 +26,7 @@ export type LotCageProduct = {
   weighedKg: number | null;
 };
 
-/** Một lồng thương lái tự cân bên cạnh HTX (chốt 24/11/2026, OMTS-227), theo thứ tự cân; số của HTX mới là số chính thức. */
+/** Một lồng thương lái tự cân bên cạnh HTX (chốt 24/11/2026, OMTS-227); lồng số N đối chiếu với lồng số N của HTX, số của HTX mới là số chính thức. */
 export type LotTraderCage = {
   id: string;
   number: number;
@@ -47,6 +47,8 @@ export type LotWeighingAgreement = {
  * `agreement` null khi chưa đồng ý, hoặc thỏa thuận cũ không còn khớp lần hoàn tất hiện tại. `canAgree` chỉ có ở phía thương lái.
  */
 export type LotWeighingSheet = {
+  /** Số lồng phải cân: phiếu cân có đúng Lồng 1 … `cageSlots` ở mỗi bên, không có lồng thứ `cageSlots + 1`. */
+  cageSlots: number;
   lotId: string;
   lotCode: string;
   statusId: number;
@@ -72,10 +74,63 @@ export type LotWeighingSheet = {
   canAgree: boolean;
 };
 
-/** Cân thêm một lồng. Không gửi sản phẩm: server lấy loại hàu của lô. `clientOperationId` giữ nguyên khi gửi lại sau lỗi mạng để không cân trùng. */
+
+/**
+ * Phiếu cân đúng như server trả. Bản cũ của server chưa có `cageSlots`; service điền số lồng từ số lồng lúc thu trước khi đưa cho màn hình.
+ */
+export type LotWeighingSheetResponse = Omit<LotWeighingSheet, "cageSlots"> & { cageSlots?: number | null };
+
+/**
+ * Cân một lồng. Không gửi sản phẩm: server lấy loại hàu của lô. `number` là lồng đang cân (1 … `cageSlots`); bỏ trống thì server lấy lồng trống
+ * thấp nhất. `clientOperationId` giữ nguyên khi gửi lại sau lỗi mạng để server không cân trùng.
+ */
 export type AddLotCage = {
   kg: number;
+  number?: number;
   clientOperationId: string;
+};
+
+/** Phiếu cân của bên nào: nhân viên HTX (`api/harvest-lots/{id}/cages`) hay thương lái (`api/me/weighings/{id}/cages`). */
+export type WeighingSide = "cooperative" | "trader";
+
+/**
+ * Một thao tác ghi lồng chưa lưu xong: thêm lồng, sửa kg hoặc xóa một lồng. Mọi thao tác ghi của một phiếu cân đi qua cùng một hàng đợi nên server nhận
+ * theo đúng thứ tự người dùng làm. `lotId` nằm ngay trong thao tác để không bao giờ gửi nhầm sang lô khác. Mã `operationId` giữ nguyên qua các lần gửi lại.
+ */
+export type PendingCage = {
+  operationId: string;
+  lotId: string;
+  kind: "add" | "update" | "remove";
+  /** Lồng cần sửa hoặc xóa; null khi thêm lồng. */
+  cageId: string | null;
+  /** Lồng thứ mấy: lồng đang cân (thêm), hoặc lồng đang sửa/xóa. */
+  number: number;
+  /** kg của lồng (thêm, sửa); khi xóa là kg của lồng bị xóa, chỉ để hiện. */
+  kg: number;
+  /** Chỉ khi thêm: gửi `number` đã chọn. Lồng đó bị server từ chối thì thành false: server tự lấy lồng trống thấp nhất, giữ nguyên mã thao tác. */
+  fixedNumber: boolean;
+  status: "saving" | "failed";
+  /** Lý do lỗi bằng tiếng Việt khi `status` là "failed". */
+  error: string;
+  /** Lỗi do không nhận được câu trả lời (mất mạng, quá giờ, lỗi máy chủ): lồng có thể đã lưu rồi. Gửi lại cùng mã thì server không cân trùng. */
+  uncertain: boolean;
+};
+
+/** Thao tác người dùng vừa làm, trước khi vào hàng đợi. */
+export type NewCageWrite = Pick<PendingCage, "lotId" | "kind" | "cageId" | "number" | "kg">;
+
+/** Kết quả phân loại một lỗi khi ghi lồng. */
+export type CageWriteFailure = { text: string; uncertain: boolean; numberRejected: boolean; notFound: boolean };
+
+/** Một lồng trên bảng đối chiếu: id để mở sửa, `number` là lồng thứ mấy, kg đã cân. */
+export type CompareCage = { id: string; number: number; kg: number };
+
+/** Một dòng của bảng đối chiếu: lồng số N của HTX cạnh lồng số N của thương lái; `note` rỗng khi khớp hoặc cả hai bên chưa cân. */
+export type CagePair = {
+  number: number;
+  cooperative: CompareCage | null;
+  trader: CompareCage | null;
+  note: string;
 };
 
 export type UpdateLotCage = {

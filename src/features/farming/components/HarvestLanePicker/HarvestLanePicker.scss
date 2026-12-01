@@ -41,10 +41,3 @@
   opacity: 0.55;
 }
 
-// Phần trăm và "Thu hết" của từng luống đã chọn, tách nhau bằng đường kẻ mảnh.
-.lane-share {
-  display: grid;
-  gap: 4px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line-strong);
-}

@@ -148,6 +148,12 @@ button.weighing-compare__row:active {
   font-weight: 800;
 }
 
+/* Hàng tổng nằm trên cùng, trên tiêu đề cột: không có đường kẻ phía trên, đường kẻ đậm nằm dưới nó. */
+.weighing-compare__row--first {
+  border-top: 0;
+  border-bottom: 2px solid var(--line-strong);
+}
+
 .weighing-compare__cage {
   font-weight: 700;
 }

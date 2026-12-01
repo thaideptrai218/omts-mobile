@@ -184,15 +184,14 @@ export type HarvestCrewMember = { id: string; code: string | null; name: string;
 export type HarvestCrewSuggestions = { raftId: string; raftCode: string; date: string; employees: HarvestCrewMember[] };
 
 /**
- * Form ghi nhận thu một bè theo kế hoạch: luống thu (ít nhất một), phần trăm thu thêm của từng luống (trống thì backend tự tính khi luống thu hết),
- * luống thu hết, số lồng bắt buộc, kg ước tính, người thu và ảnh (0 đến 3) không bắt buộc.
+ * Form ghi nhận thu một bè theo kế hoạch: luống thu (ít nhất một), luống thu hết (chọn luống là "Thu hết" sẵn; bỏ dấu khi luống còn hàu, backend tự ghi
+ * phần thu khi luống thu hết), số lồng nguyên bắt buộc (lồng vơi vẫn tính là 1 lồng), người thu và ảnh (0 đến 3) không bắt buộc. Không có phần trăm
+ * từng luống và không có kg ước tính: kg thật là số cân từng lồng.
  */
 export type PlanHarvestDraft = {
   lanes: number[];
   finished: number[];
-  percents: Record<number, string>;
   cageCount: string;
-  estimatedKg: string;
   crew: string[];
   photos: Blob[];
 };

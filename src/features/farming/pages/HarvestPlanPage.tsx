@@ -10,6 +10,7 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
 import { PLAN_STATUS, getHarvestPlan, skipPlanLanes, stepHarvestPlan, unskipPlanLanes, vnDayTime } from "@/features/farming/services/harvestPlanService";
+import { plannedCagesHint } from "@/features/farming/utils/plannedCages";
 import { executorText, laneSummary, lineLabel, planStatusLabel, progressText } from "@/features/farming/utils/harvestPlanText";
 import { workPlansPath } from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
@@ -168,7 +169,7 @@ function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; l
       <p className="form__hint">
         {[
           line.expectedProduct?.name,
-          line.expectedCageCount !== null ? `dự kiến ${num(line.expectedCageCount, "lồng")}` : null,
+          plannedCagesHint(line.expectedCageCount) !== null ? `dự kiến khoảng ${num(plannedCagesHint(line.expectedCageCount), "lồng")}` : null,
           ...laneSummary(line),
         ].filter(Boolean).join(" · ")}
       </p>
@@ -189,7 +190,7 @@ function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; l
       {line.lot && (
         <>
           <p className="form__hint">
-            Lô {line.lot.lotCode} · {num(line.lot.cageCount, "lồng")} · ước {num(line.lot.estimatedKg, "kg")} · thu lúc {dateTime(line.lot.harvestedAt)}
+            Lô {line.lot.lotCode} · {num(line.lot.cageCount, "lồng")} · thu lúc {dateTime(line.lot.harvestedAt)}
           </p>
           <Button fullWidth size="large" onClick={() => navigate(`/manage/weighings/${line.lot!.id}`)}>
             Cân lô này

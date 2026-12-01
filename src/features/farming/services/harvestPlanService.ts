@@ -153,33 +153,14 @@ export function laneBlockReason(lane: RaftHarvestLane, line: HarvestPlanLine): s
   return lane.canHarvest ? null : (lane.reasonCode && REASON_TEXT[lane.reasonCode]) || "chưa thu được lúc này.";
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
-/** Phần trăm của luống còn thu được: 100 trừ phần các lô trước đã thu. */
-export const remainingPercent = (lane: RaftHarvestLane) => Math.min(100, Math.max(0, round2(100 - (lane.harvestedPercent ?? 0))));
-
 /** Số cho ô nhập: dấu phẩy thập phân như người dùng gõ. */
 export const numberInput = (n: number) => String(n).replace(".", ",");
 
-/** Lỗi của form ghi nhận thu, bằng tiếng Việt; rỗng khi hợp lệ. `remaining` là phần trăm còn thu được của từng luống. */
-export function planHarvestError(draft: PlanHarvestDraft, remaining: Record<number, number>): string {
+/** Lỗi của form ghi nhận thu, bằng tiếng Việt; rỗng khi hợp lệ. */
+export function planHarvestError(draft: PlanHarvestDraft): string {
   if (draft.lanes.length === 0) return "Chọn ít nhất một luống thu trong chuyến này.";
-  for (const lane of draft.lanes) {
-    const text = (draft.percents[lane] ?? "").trim();
-    if (!text) continue;
-    const percent = parseNumber(text);
-    if (percent === null || percent <= 0 || percent > 100 || Math.abs(Math.round(percent * 100) - percent * 100) > 1e-6)
-      return `Phần trăm của luống ${lane} phải lớn hơn 0 và tối đa 100, tối đa 2 chữ số thập phân.`;
-    const left = remaining[lane];
-    if (left !== undefined && left > 0 && percent > left) return `Luống ${lane} chỉ còn ${numberInput(left)}% có thể thu.`;
-  }
   const cages = parseNumber(draft.cageCount);
-  if (cages === null || cages <= 0 || cages > HARVEST_LIMITS.maxCages || Math.abs(Math.round(cages * 100) - cages * 100) > 1e-6)
-    return "Nhập số lồng đã thu lớn hơn 0, tối đa 2 chữ số thập phân (0,5 là nửa lồng).";
-  if (draft.estimatedKg.trim()) {
-    const kg = parseNumber(draft.estimatedKg);
-    if (kg === null || kg <= 0) return "Khối lượng ước tính phải lớn hơn 0, hoặc để trống.";
-  }
+  if (cages === null || cages <= 0 || cages > HARVEST_LIMITS.maxCages || !Number.isInteger(cages)) return "Nhập số lồng nguyên; lồng vơi vẫn tính là 1 lồng.";
   if (draft.photos.length > HARVEST_LIMITS.photos) return `Tối đa ${HARVEST_LIMITS.photos} ảnh.`;
   if (draft.photos.some((p) => p.size > HARVEST_LIMITS.photoBytes)) return "Mỗi ảnh tối đa 10 MB. Bỏ ảnh quá lớn rồi chụp lại.";
   return "";
@@ -187,24 +168,16 @@ export function planHarvestError(draft: PlanHarvestDraft, remaining: Record<numb
 
 /**
  * Ghi nhận thu một bè theo dòng kế hoạch (`POST api/rafts/{raftId}/harvest-lots` có `harvestPlanLineId`), như bản web: luống thu lặp `laneNumbers`,
- * luống thu hết lặp `finishedLaneNumbers`, phần trăm từng luống là một chuỗi JSON `lanePercents` ({"1":100}); sản phẩm theo chu kỳ nuôi của bè; lô mới
- * ở trạng thái "Chờ cân". Dòng có kế hoạch ngày làm thì gửi `workDayPlanId` và người thu lấy theo kế hoạch đó (không gửi `crew`). Số dùng dấu chấm thập phân.
+ * luống thu hết lặp `finishedLaneNumbers` (backend tự ghi phần thu của luống thu hết; luống không thu hết thì không ghi phần trăm); sản phẩm theo chu kỳ
+ * nuôi của bè; lô mới ở trạng thái "Chờ cân". Chỉ gửi số lồng nguyên, không gửi kg ước tính: kg thật là số cân từng lồng. Dòng có kế hoạch ngày làm thì gửi
+ * `workDayPlanId` và người thu lấy theo kế hoạch đó (không gửi `crew`).
  */
 export function recordPlanHarvest(line: HarvestPlanLine, draft: PlanHarvestDraft) {
   const form = new FormData();
   form.append("harvestPlanLineId", line.id);
   draft.lanes.forEach((lane) => form.append("laneNumbers", String(lane)));
   draft.finished.filter((lane) => draft.lanes.includes(lane)).forEach((lane) => form.append("finishedLaneNumbers", String(lane)));
-  const percents = Object.fromEntries(
-    draft.lanes.flatMap((lane) => {
-      const percent = parseNumber(draft.percents[lane] ?? "");
-      return percent === null ? [] : [[String(lane), percent]];
-    }),
-  );
-  if (Object.keys(percents).length) form.append("lanePercents", JSON.stringify(percents));
   form.append("cageCount", String(parseNumber(draft.cageCount)));
-  const kg = draft.estimatedKg.trim() ? parseNumber(draft.estimatedKg) : null;
-  if (kg !== null) form.append("estimatedKg", String(kg));
   if (line.workPlan) form.append("workDayPlanId", line.workPlan.id);
   else draft.crew.forEach((id) => form.append("crew", id));
   draft.photos.forEach((photo) => appendPhoto(form, "photos", photo));
