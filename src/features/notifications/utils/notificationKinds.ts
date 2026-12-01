@@ -344,6 +344,28 @@ export const KINDS: Record<string, Kind> = {
     tone: "success",
     to: page("/manage/weighings"),
   },
+  // Số cân gửi qua lại giữa HTX và thương lái (chốt 02/12/2026): server gửi sẵn cả câu tiếng Việt trong `text`, không thêm mã MSG mới.
+  HARVEST_WEIGHING_SENT: {
+    title: "HTX gửi số cân",
+    body: (n) => text(n, "text") || `HTX đã gửi số cân lô ${n.relatedRecordCode ?? ""}. Mời bạn xem và đồng ý, hoặc báo lồng cân sai.`,
+    icon: "zi-note",
+    tone: "warning",
+    to: recordPage("/account/weighings", "/account/weighings"),
+  },
+  HARVEST_WEIGHING_DISPUTED: {
+    title: "Thương lái báo lồng cân sai",
+    body: (n) => text(n, "text") || `Thương lái báo lồng cân sai ở lô ${n.relatedRecordCode ?? ""}. Mời HTX cân lại hoặc giữ số kèm lý do.`,
+    icon: "zi-warning",
+    tone: "warning",
+    to: recordPage("/manage/weighings", "/manage/weighings"),
+  },
+  HARVEST_WEIGHING_AGREED: {
+    title: "Thương lái đồng ý số cân",
+    body: (n) => text(n, "text") || `Thương lái đã đồng ý số cân lô ${n.relatedRecordCode ?? ""}.`,
+    icon: "zi-check-circle",
+    tone: "success",
+    to: recordPage("/manage/weighings", "/manage/weighings"),
+  },
   HARVEST_LOT_AUTO_CLOSE_WARNING: {
     title: "Lô hàu sắp tự đóng",
     body: (n) => has(n)

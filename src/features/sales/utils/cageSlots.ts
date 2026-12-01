@@ -1,15 +1,17 @@
 import type { CagePair, CompareCage, LotWeighingSheet, LotWeighingSheetResponse } from "@/features/sales/models/LotWeighing";
 
+import { disputeFields } from "@/features/sales/utils/weighingDisputes";
 import { num } from "@/utils/format";
 
 /**
  * Số lồng của phiếu cân. Server mới trả `cageSlots`; bản cũ chưa có thì lấy số lồng lúc thu làm tròn lên (lô cũ có nửa lồng vẫn cân một lồng đầy),
- * không ít hơn số lồng đã có trên phiếu.
+ * không ít hơn số lồng đã có trên phiếu. Các trường của luồng báo sai mà server cũ chưa gửi được điền cùng lúc (`disputeFields`).
  */
 export function withCageSlots(sheet: LotWeighingSheetResponse): LotWeighingSheet {
-  if (typeof sheet.cageSlots === "number" && sheet.cageSlots >= 0) return { ...sheet, cageSlots: sheet.cageSlots };
+  const disputes = disputeFields(sheet);
+  if (typeof sheet.cageSlots === "number" && sheet.cageSlots >= 0) return { ...sheet, ...disputes, cageSlots: sheet.cageSlots };
   const highest = Math.max(0, ...sheet.cages.map((c) => c.number), ...sheet.traderCages.map((c) => c.number));
-  return { ...sheet, cageSlots: Math.max(Math.ceil(sheet.harvestedCages), highest) };
+  return { ...sheet, ...disputes, cageSlots: Math.max(Math.ceil(sheet.harvestedCages), highest) };
 }
 
 /** Lồng trống thấp nhất trong 1 … `cageSlots` mà chưa có số nào trong `used`; null khi đã đủ. Giống cách server chọn khi không gửi `number`. */

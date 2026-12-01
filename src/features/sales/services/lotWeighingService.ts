@@ -1,8 +1,9 @@
 import type {
-  AddLotCage, AgreeLotWeighing, CompleteLotWeighing, LotWeighed, LotWeighingSheetResponse, TraderWeighingPage, UpdateLotCage, WeighingLotPage,
+  AddLotCage, AgreeLotWeighing, CompleteLotWeighing, DisputeLotWeighing, LotWeighed, LotWeighingSheetResponse, TraderWeighingPage, UpdateLotCage, WeighingLotPage,
 } from "@/features/sales/models/LotWeighing";
 
 import { withCageSlots } from "@/features/sales/utils/cageSlots";
+import { sortTraderRows } from "@/features/sales/utils/weighingDisputes";
 import { api } from "@/services/httpClient";
 import { parseNumber } from "@/utils/format";
 
@@ -22,11 +23,15 @@ export const updateCage = (lotId: string, cageId: string, body: UpdateLotCage) =
 
 export const removeCage = (lotId: string, cageId: string) => sheetApi(`/api/harvest-lots/${lotId}/cages/${cageId}`, { method: "DELETE" });
 
-/** "Hoàn tất": lô lấy tổng kg các lồng; server quyết định kg cân của lô. */
+/**
+ * "Hoàn tất": lô lấy tổng kg các lồng; server quyết định kg cân của lô. Lô có thương lái thì đây là gửi số cân cho thương lái; sau khi thương lái báo lồng
+ * sai, gửi kèm `answers` (lý do giữ số) để gửi lại.
+ */
 export const completeWeighing = (lotId: string, body: CompleteLotWeighing) => api<LotWeighed>(`/api/harvest-lots/${lotId}/weigh`, { method: "POST", body });
 
-/** Phiếu cân của thương lái đang đăng nhập (chốt 24/11/2026, OMTS-227): chỉ lô của đơn của mình, mới thu trước. */
-export const myWeighingLots = (page: number) => api<TraderWeighingPage>(`/api/me/weighings?page=${page}&pageSize=20`);
+/** Phiếu cân của thương lái đang đăng nhập (chốt 24/11/2026, OMTS-227): chỉ lô của đơn của mình, mới thu trước; lô HTX đang chờ mình lên đầu trang. */
+export const myWeighingLots = (page: number) =>
+  api<TraderWeighingPage>(`/api/me/weighings?page=${page}&pageSize=20`).then((result) => ({ ...result, items: sortTraderRows(result.items) }));
 
 export const myWeighingSheet = (lotId: string) => sheetApi(`/api/me/weighings/${lotId}`);
 
@@ -40,6 +45,9 @@ export const removeMyCage = (lotId: string, cageId: string) => sheetApi(`/api/me
 
 /** "Đồng ý số cân": thương lái đồng ý theo số HTX đã hoàn tất; chưa đồng ý thì HTX không lập được hóa đơn cho lô. */
 export const agreeWeighing = (lotId: string, body: AgreeLotWeighing) => sheetApi(`/api/me/weighings/${lotId}/agree`, { method: "POST", body });
+
+/** "Báo lồng cân sai" (chốt 02/12/2026): các lồng sai kèm số kg thương lái cân được và ghi chú; HTX cân lại hoặc giữ số rồi gửi lại. */
+export const disputeWeighing = (lotId: string, body: DisputeLotWeighing) => sheetApi(`/api/me/weighings/${lotId}/dispute`, { method: "POST", body });
 
 /** Kg của một lồng gõ vào: số lớn hơn 0, tối đa 3 chữ số thập phân; null khi sai. */
 export function cageKg(text: string): number | null {

@@ -33,6 +33,15 @@ describe("errorText for work-day plan reasons", () => {
     expect(errorText(business("STILL_CHECKED_IN", "Still"))).toContain("chưa chấm công ra");
   });
 
+  it("names the cages of a weighing report in Vietnamese", () => {
+    const invalid = (field: string) => errorText(new ApiError(400, "MSG01", "Invalid", { field }));
+    expect(invalid("Cage 3 kg")).toContain("Số kg của lồng 3");
+    expect(invalid("Cage 3 note")).toContain("Ghi chú của lồng 3");
+    expect(invalid("Cage 3 answer")).toContain("Lý do giữ số của lồng 3");
+    expect(invalid("Cage 3")).toContain("Lồng 3 (chỉ chọn lồng HTX đã cân)");
+    expect(invalid("Cages")).toContain("Danh sách lồng");
+  });
+
   it("says the purchase request must be accepted before its lot is weighed", () => {
     const detail = "Yêu cầu mua YCM000012 chưa được nhận đơn. Chủ HTX nhận đơn trước rồi mới cân lô L-B01-0212.";
     expect(errorText(business("REQUEST_NOT_ACCEPTED", detail, { requestCode: "YCM000012" }))).toBe(detail);
