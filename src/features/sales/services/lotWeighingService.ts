@@ -1,18 +1,20 @@
 import type {
-  AddLotCage, AgreeLotWeighing, CompleteLotWeighing, DisputeLotWeighing, LotWeighed, LotWeighingSheetResponse, TraderWeighingPage, UpdateLotCage, WeighingLotPage,
+  AddLotCage, AgreeLotWeighing, CompleteLotWeighing, DisputeLotWeighing, LotWeighed, LotWeighingSheetResponse, TraderWeighingPage, UpdateLotCage, WeighingLotFilter,
+  WeighingLotPage,
 } from "@/features/sales/models/LotWeighing";
 
 import { withCageSlots } from "@/features/sales/utils/cageSlots";
 import { sortTraderRows } from "@/features/sales/utils/weighingDisputes";
 import { api } from "@/services/httpClient";
-import { parseNumber } from "@/utils/format";
 
 /** Gọi API trả phiếu cân và điền `cageSlots` cho bản server cũ chưa có. */
 const sheetApi = (path: string, options?: Parameters<typeof api>[1]) => api<LotWeighingSheetResponse>(path, options).then(withCageSlots);
 
-/** Lô chờ cân (`weighed=false`) hoặc lô đã cân, mới thu trước; backend tự lọc theo vùng của người dùng. */
-export const listWeighingLots = (weighed: boolean, page: number) =>
-  api<WeighingLotPage>(`/api/harvest-lots?weighed=${weighed}&sort=harvestedAt&sortDir=desc&page=${page}&pageSize=20`);
+const LOT_FILTER_QUERY: Record<WeighingLotFilter, string> = { waiting: "weighed=false", disputed: "disputed=true", weighed: "weighed=true" };
+
+/** Lô chờ cân, lô thương lái báo sai còn chờ HTX trả lời, hoặc lô đã cân; mới thu trước; backend tự lọc theo vùng của người dùng. */
+export const listWeighingLots = (filter: WeighingLotFilter, page: number) =>
+  api<WeighingLotPage>(`/api/harvest-lots?${LOT_FILTER_QUERY[filter]}&sort=harvestedAt&sortDir=desc&page=${page}&pageSize=20`);
 
 export const weighingSheet = (lotId: string) => sheetApi(`/api/harvest-lots/${lotId}/cages`);
 
@@ -48,12 +50,6 @@ export const agreeWeighing = (lotId: string, body: AgreeLotWeighing) => sheetApi
 
 /** "Báo lồng cân sai" (chốt 02/12/2026): các lồng sai kèm số kg thương lái cân được và ghi chú; HTX cân lại hoặc giữ số rồi gửi lại. */
 export const disputeWeighing = (lotId: string, body: DisputeLotWeighing) => sheetApi(`/api/me/weighings/${lotId}/dispute`, { method: "POST", body });
-
-/** Kg của một lồng gõ vào: số lớn hơn 0, tối đa 3 chữ số thập phân; null khi sai. */
-export function cageKg(text: string): number | null {
-  const kg = parseNumber(text);
-  return kg !== null && kg > 0 && Math.round(kg * 1000) === kg * 1000 ? kg : null;
-}
 
 /** Mã một lần gửi lồng, giữ nguyên khi gửi lại sau lỗi mạng để server không cân trùng. Webview cũ có thể chưa có `crypto.randomUUID`. */
 export function newOperationId(): string {

@@ -12,6 +12,9 @@ const LOT_STATUS: Record<number, Label> = {
   2903: { text: "Đã đóng", tone: "neutral" },
 };
 
+/** Lô đã đóng: phiếu cân không đổi nữa. */
+export const isLotClosed = (statusId: number) => statusId === 2903;
+
 /** Chữ tiếng Việt cho trạng thái lô; mã lạ thì dịch theo tên trạng thái qua bảng chung. */
 export function lotStatusLabel(statusId: number, status: string): Label {
   return LOT_STATUS[statusId] ?? statusLabel(status);

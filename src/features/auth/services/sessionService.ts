@@ -4,6 +4,7 @@ import { getDefaultStore } from "jotai";
 import { ACCESS_TOKEN_SKEW_MS } from "@/constants/env";
 
 import { clearQueues } from "@/features/sales/utils/cageSaveQueue";
+import { clearKeptNotes } from "@/features/sales/utils/keptNotes";
 import { ApiError, NetworkError } from "@/services/errors";
 import { rawRequest, setAuthProvider } from "@/services/httpClient";
 import { permissionsAtom, sessionAtom, sessionExpiredAtom } from "@/features/auth/state/authAtoms";
@@ -73,6 +74,7 @@ export function patchSession(patch: Partial<AuthTokens>) {
 /** Xóa phiên trên máy và mọi dữ liệu bảo vệ đang giữ trong bộ nhớ (quyền). */
 export function clearSession() {
   clearQueues();
+  clearKeptNotes();
   store.set(sessionAtom, null);
   store.set(permissionsAtom, null);
   removeKey(SESSION_KEY);

@@ -7,7 +7,8 @@ import { num } from "@/utils/format";
 /*
  * Số cân gửi qua lại giữa HTX và thương lái (chốt 02/12/2026): HTX hoàn tất phiếu cân là gửi cho thương lái; thương lái đồng ý, hoặc báo lồng cân sai kèm
  * số kg của mình và ghi chú; HTX cân lại hoặc giữ số kèm lý do rồi gửi lại, cho tới khi thương lái đồng ý. Lồng vừa bị báo sai, hoặc vừa được HTX trả lời,
- * đổi màu và nằm trên cùng phiếu cân, kèm một dòng chữ (không chỉ dựa vào màu).
+ * đổi màu và nằm trên cùng phiếu cân, kèm một dòng chữ (không chỉ dựa vào màu). Thương lái báo được cả lồng HTX bỏ trống: kg của HTX lúc báo là 0, HTX cân
+ * bổ sung hoặc ghi lý do không cân.
  */
 
 /** Số kg tính theo gam để so, tránh sai số của số thập phân (kg có tối đa 3 chữ số sau dấu phẩy). */
@@ -48,11 +49,17 @@ export const openDisputes = (sheet: Pick<LotWeighingSheet, "stage" | "disputes">
 /** "Thương lái: 45 kg · Lồng này cân thiếu". */
 export const traderClaimText = (d: LotCageDispute) => `Thương lái: ${num(d.traderKg, "kg")}${d.traderNote ? ` · ${d.traderNote}` : ""}`;
 
-/** "HTX cân lại: 48,5 → 46 kg" hoặc "HTX giữ 48,5 kg: lý do"; chuỗi rỗng khi HTX chưa trả lời. */
+/** Số kg của HTX lúc thương lái báo: 0 là HTX chưa cân lồng đó. */
+export const reportedKgText = (d: LotCageDispute) => (d.cooperativeKg > 0 ? num(d.cooperativeKg, "kg") : "chưa cân");
+
+/** "HTX cân lại: 48,5 → 46 kg", "HTX cân bổ sung: 46 kg", "HTX giữ 48,5 kg: lý do", "HTX không cân lồng này: lý do"; chuỗi rỗng khi HTX chưa trả lời. */
 export function answerText(d: LotCageDispute): string {
   if (!d.answer) return "";
-  if (d.answer.kind === "Kept") return `HTX giữ ${num(d.answer.kg, "kg")}${d.answer.note ? `: ${d.answer.note}` : ""}`;
-  return `HTX cân lại: ${num(d.cooperativeKg)} → ${num(d.answer.kg, "kg")}${d.answer.note ? ` · ${d.answer.note}` : ""}`;
+  const { kind, kg, note } = d.answer;
+  const reason = note ? `: ${note}` : "";
+  if (kg <= 0) return `${d.cooperativeKg > 0 ? "HTX bỏ lồng này" : "HTX không cân lồng này"}${reason}`;
+  if (kind === "Kept") return `HTX giữ ${num(kg, "kg")}${reason}`;
+  return `${d.cooperativeKg > 0 ? `HTX cân lại: ${num(d.cooperativeKg)} → ${num(kg, "kg")}` : `HTX cân bổ sung: ${num(kg, "kg")}`}${note ? ` · ${note}` : ""}`;
 }
 
 /**
@@ -79,11 +86,46 @@ export const highlightedFirst = <T extends { number: number }>(items: T[], marks
   [...items].sort((a, b) => Number(marks.has(b.number)) - Number(marks.has(a.number)) || a.number - b.number);
 
 /**
- * HTX trả lời một lồng bị báo sai: cân lại (kg hiện tại khác kg lúc bị báo) hoặc giữ số (kg không đổi, phải có lý do). Lồng đã bị xóa khỏi phiếu
- * thì chưa trả lời: phải cân lại lồng đó.
+ * HTX trả lời một lồng bị báo sai, theo số đang có trên phiếu (`currentKg` null: lồng không có trên phiếu): cân lại hay cân bổ sung (kg khác lúc bị báo),
+ * hoặc có lý do (giữ số, không cân, bỏ lồng). Giống cách server tính.
  */
 export function disputeAnswer(d: LotCageDispute, currentKg: number | null, keptNote: string): "reweighed" | "kept" | "open" {
-  if (currentKg === null) return "open";
-  if (grams(currentKg) !== grams(d.cooperativeKg)) return "reweighed";
+  if (currentKg !== null && grams(currentKg) !== grams(d.cooperativeKg)) return "reweighed";
   return keptNote.trim() ? "kept" : "open";
+}
+
+/** Câu trả lời đang có cho một lồng bị báo sai, hiện trên phiếu của HTX trước khi gửi lại. */
+export function answerStateText(d: LotCageDispute, currentKg: number | null, keptNote: string): string {
+  const reported = d.cooperativeKg > 0;
+  switch (disputeAnswer(d, currentKg, keptNote)) {
+    case "reweighed":
+      return `${reported ? "Đã cân lại" : "Đã cân bổ sung"}: ${num(currentKg, "kg")}`;
+    case "kept":
+      return `${currentKg !== null ? "Giữ số" : reported ? "Bỏ lồng này" : "Không cân"}: ${keptNote.trim()}`;
+    default:
+      return currentKg !== null ? "Chưa trả lời" : reported ? "Lồng đã xóa khỏi phiếu: cân lại, hoặc ghi lý do bỏ" : "Chưa cân, chưa có lý do";
+  }
+}
+
+/** Chữ của việc trả lời bằng lý do: giữ số lồng đã cân, không cân lồng còn trống, hay bỏ lồng đã xóa khỏi phiếu. */
+export function keepLabel(d: LotCageDispute, currentKg: number | null): string {
+  if (currentKg !== null) return "Giữ số";
+  return d.cooperativeKg > 0 ? "Bỏ lồng" : "Không cân";
+}
+
+/** Lồng thương lái báo sai được: lồng trong số đã thu (kể cả HTX bỏ trống), và lồng thừa mà một trong hai bên đã cân. Giống cách server cho báo. */
+export function reportableNumbers(sheet: Pick<LotWeighingSheet, "cageSlots" | "cages" | "traderCages">): number[] {
+  const numbers = new Set([
+    ...Array.from({ length: sheet.cageSlots }, (_, i) => i + 1), ...sheet.cages.map((c) => c.number), ...sheet.traderCages.map((c) => c.number),
+  ]);
+  return [...numbers].sort((a, b) => a - b);
+}
+
+/** Lồng chọn sẵn khi mở "Báo lồng cân sai": thương lái đã cân mà HTX bỏ trống, hoặc hai bên lệch kg. */
+export function suggestedReports(sheet: Pick<LotWeighingSheet, "cages" | "traderCages">): number[] {
+  const ours = new Map(sheet.cages.map((c) => [c.number, c.kg]));
+  return sheet.traderCages
+    .filter((c) => !ours.has(c.number) || grams(ours.get(c.number)!) !== grams(c.kg))
+    .map((c) => c.number)
+    .sort((a, b) => a - b);
 }

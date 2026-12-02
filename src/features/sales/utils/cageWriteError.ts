@@ -6,7 +6,7 @@ import { errorText } from "@/utils/errorText";
 /**
  * Phân loại lỗi khi ghi một lồng. `uncertain`: không nhận được câu trả lời của server (mất mạng, quá giờ, lỗi 5xx) nên lồng có thể đã lưu;
  * gửi lại cùng mã thao tác thì server nhận ra và không cân trùng. `notFound`: server trả 404, lồng không còn trên phiếu cân. `numberRejected`: server từ chối số lồng đã chọn (400, trường `Number`,
- * ví dụ máy khác vừa cân lồng đó) nên gửi lại không kèm số để server tự lấy lồng trống thấp nhất.
+ * máy khác vừa cân lồng đó).
  */
 export function classifyCageError(error: unknown): CageWriteFailure {
   const text = errorText(error);
