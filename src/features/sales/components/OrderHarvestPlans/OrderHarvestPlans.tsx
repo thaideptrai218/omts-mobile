@@ -7,15 +7,8 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
-import { planStatusLabel, progressText } from "@/features/farming/utils/harvestPlanText";
+import { listStaffingText, planStatusLabel, progressText } from "@/features/farming/utils/harvestPlanText";
 import { dateTime } from "@/utils/format";
-
-/** Người của kế hoạch: "đủ người 5/5" hoặc "chưa đủ người 2/5". */
-function staffingText(p: HarvestPlanListItem): string | null {
-  if (!p.staffing) return null;
-  const present = p.staffing.confirmed + p.staffing.external;
-  return `${p.staffing.ready ? "đủ người" : "chưa đủ người"} ${present}/${p.staffing.requiredPeople ?? "?"}`;
-}
 
 /**
  * Kế hoạch thu hoạch (KHT) của đơn mà yêu cầu mua tạo ra, như bản web: bè, người thu đủ chưa, tiến độ; bấm để mở kế hoạch (mời người, chốt, ghi nhận thu).
@@ -32,7 +25,7 @@ export default function OrderHarvestPlans({ salesOrderId, salesOrderCode, plans,
           page.items.length === 0 ? (
             canCreate ? (
               <div className="card form">
-                <p className="form__hint">Chưa có kế hoạch thu hoạch cho đơn {salesOrderCode ?? ""}. Lập kế hoạch: chọn bè, số lồng, số người cần; mời đủ người rồi mới nhận đơn.</p>
+                <p className="form__hint">Chưa có kế hoạch thu hoạch cho đơn {salesOrderCode ?? ""}. Gắn đơn vào chuyến thu hoạch có sẵn hoặc lập kế hoạch mới; mời đủ người rồi mới nhận đơn.</p>
                 <Button fullWidth size="large" onClick={() => navigate(`/manage/harvest-plans/new?order=${encodeURIComponent(salesOrderId)}`)}>
                   Lập kế hoạch thu hoạch
                 </Button>
@@ -48,7 +41,7 @@ export default function OrderHarvestPlans({ salesOrderId, salesOrderCode, plans,
                   <Row
                     key={p.id}
                     title={`${p.code} · ${dateTime(p.plannedAt)}`}
-                    meta={[`Bè ${p.raftCodes.join(", ")}`, staffingText(p), progressText(p.progress)].filter(Boolean).join(" · ")}
+                    meta={[`Bè ${p.raftCodes.join(", ")}`, listStaffingText(p), progressText(p.progress)].filter(Boolean).join(" · ")}
                     badge={<Badge text={status.text} tone={status.tone} />}
                     onClick={() => navigate(`/manage/harvest-plans/${p.id}`)}
                   />

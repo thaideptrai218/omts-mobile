@@ -1,7 +1,8 @@
-import type { HarvestPlanExecutor, HarvestPlanLine, HarvestPlanProgress } from "@/features/farming/models/HarvestPlan";
+import type { HarvestPlanExecutor, HarvestPlanLine, HarvestPlanLineDraft, HarvestPlanListItem, HarvestPlanProgress } from "@/features/farming/models/HarvestPlan";
 import type { Label } from "@/models/UI";
 
 import { PLAN_STATUS } from "@/features/farming/services/harvestPlanService";
+import { newOperationId } from "@/utils/operationId";
 
 /** Trạng thái kế hoạch theo mã (backend chỉ trả tên tiếng Anh). */
 const STATUS: Record<number, Label> = {
@@ -19,6 +20,12 @@ export function planStatusLabel(statusId: number): Label {
 }
 
 export const executorText = (executor: HarvestPlanExecutor) => (executor === "Owner" ? "Chủ HTX tự thu" : "Quản lý vùng thu");
+
+/** Người của kế hoạch: "đủ người 5/5" hoặc "chưa đủ người 2/5"; null khi kế hoạch cũ không có số người. */
+export function listStaffingText(p: HarvestPlanListItem): string | null {
+  if (!p.staffing) return null;
+  return `${p.staffing.ready ? "đủ người" : "chưa đủ người"} ${p.staffing.confirmed + p.staffing.external}/${p.staffing.requiredPeople ?? "?"}`;
+}
 
 /** "1/2 bè đã xong" cùng số luống đã thu và không thu. */
 export function progressText(p: HarvestPlanProgress): string {
@@ -48,3 +55,6 @@ export function lineLabel(line: HarvestPlanLine): Label {
   if (line.state === "Skipped") return { text: "Không thu bè này", tone: "neutral" };
   return { text: "Chờ thu", tone: "warning" };
 }
+
+/** Dòng bè trống của form. */
+export const newHarvestLineDraft = (): HarvestPlanLineDraft => ({ key: newOperationId(), raftId: "", cages: "", typed: false, people: "1", responsible: "" });

@@ -10,15 +10,20 @@ import type {
   HarvestPlanSaved,
   HarvestPlanStep,
   HarvestPlansToHarvest,
+  OrderForPlan,
   PlanDayTime,
   PlanHarvestDraft,
   PlanHarvestSaved,
+  PlanOrderNeeds,
   RaftHarvestLane,
   RaftHarvestLanes,
   SaveHarvestPlan,
+  UpdateHarvestPlan,
 } from "@/features/farming/models/HarvestPlan";
 import type { Paged } from "@/models/Pagination";
 
+import { harvestLinesError, MAX_PLAN_CAGES, newHarvestLine } from "@/features/farming/utils/harvestLines";
+import { ApiError } from "@/services/errors";
 import { api } from "@/services/httpClient";
 import { parseNumber } from "@/utils/format";
 import { appendPhoto } from "@/utils/imageFile";
@@ -27,7 +32,7 @@ import { appendPhoto } from "@/utils/imageFile";
 export const PLAN_STATUS = { draft: 4201, assigned: 4202, harvesting: 4203, completed: 4204, cancelled: 4205, received: 4206, handedOver: 4207 } as const;
 
 /** Tối đa 3 ảnh tại bè, mỗi ảnh 10 MB; ảnh không bắt buộc (chốt 26/11/2026). */
-export const HARVEST_LIMITS = { photos: 3, photoBytes: 10 * 1024 * 1024, maxCages: 100000 } as const;
+export const HARVEST_LIMITS = { photos: 3, photoBytes: 10 * 1024 * 1024, maxCages: MAX_PLAN_CAGES } as const;
 
 /** Kế hoạch người dùng đang thực hiện được: đã giao, đã nhận hoặc đang thu, trong các vùng người đó được ghi thu hoạch. */
 export const assignedHarvestPlans = () => api<HarvestPlansToHarvest>("/api/harvest-plans/assigned");
@@ -62,48 +67,62 @@ export function vnDayTime(iso: string): PlanDayTime {
 /** Mẫu kế hoạch mới từ một đơn: giờ nhận hàng và số lồng của từng sản phẩm. 409 khi đơn đã xong hoặc đã hủy. */
 export const harvestPlanOrderDraft = (orderId: string) => api<HarvestPlanOrderDraft>(`/api/harvest-plans/order-draft/${orderId}`);
 
+/** Đơn để lập hay gắn vào kế hoạch, kèm kế hoạch chưa hủy đơn đang có. */
+export async function orderForPlan(orderId: string): Promise<OrderForPlan> {
+  const [draft, plans] = await Promise.all([harvestPlanOrderDraft(orderId), harvestPlansOfOrder(orderId)]);
+  const plan = plans.items.find((p) => p.statusId !== PLAN_STATUS.cancelled);
+  return { draft, planId: plan?.id ?? null, planCode: plan?.code ?? null };
+}
+
+/** Mã trạng thái đơn hàng của backend: phiếu tạm và đang giao thì còn quy ra lồng được; đã hủy thì không cần thu. */
+const ORDER_OPEN = [4401, 4402];
+const ORDER_CANCELLED = 4404;
+
+/** Cần thu của các đơn đang gắn với kế hoạch (chỉ Chủ HTX). Đơn đã hủy không tính; đơn đã hoàn thành, kể cả vừa hoàn thành lúc đang đọc (409), ghi vào `closed`. */
+export async function planOrderNeeds(plan: HarvestPlan): Promise<PlanOrderNeeds> {
+  const orders = plan.orders.filter((o) => o.statusId !== ORDER_CANCELLED);
+  const drafts = await Promise.all(orders.map(async (order) => {
+    if (!ORDER_OPEN.includes(order.statusId)) return order.code;
+    try {
+      return await harvestPlanOrderDraft(order.id);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) return order.code;
+      throw error;
+    }
+  }));
+  return { drafts: drafts.filter((d) => typeof d !== "string"), closed: drafts.filter((d) => typeof d === "string") };
+}
+
 /** Các bè lập kế hoạch thu được, mọi vùng. */
 export const eligibleRafts = () => api<EligibleRafts>("/api/harvest-plans/eligible-rafts");
 
 /** Lưu kế hoạch mới (Phiếu tạm); backend tạo kế hoạch ngày làm cho từng bè để mời người. */
 export const createHarvestPlan = (body: SaveHarvestPlan) => api<HarvestPlanSaved>("/api/harvest-plans", { method: "POST", body });
 
+/** Sửa kế hoạch đang mở (thay toàn bộ); 409 MSG06 khi máy khác vừa sửa, MSG-PLAN-03 khi bè vừa ghi lô. */
+export const updateHarvestPlan = (id: string, body: UpdateHarvestPlan) => api<HarvestPlanSaved>(`/api/harvest-plans/${id}`, { method: "PUT", body });
+
+/** Các chuyến thu hoạch còn mở (phiếu tạm, đã chốt, đang thu) để gắn thêm đơn. */
+export const openHarvestPlans = () => listHarvestPlans([PLAN_STATUS.draft, PLAN_STATUS.assigned, PLAN_STATUS.harvesting]);
+
 /** Bè chọn được cho đơn: nuôi một sản phẩm của đơn (không biết sản phẩm của đơn thì bè nào cũng được). */
 export const raftFitsOrder = (raft: EligibleRaft, productIds: string[]) => productIds.length === 0 || (!!raft.product && productIds.includes(raft.product.id));
-
-/** Số lồng tối đa 2 chữ số thập phân, lớn hơn 0 (0,5 là nửa lồng). */
-const cagesOk = (n: number) => n > 0 && n <= HARVEST_LIMITS.maxCages && Math.abs(Math.round(n * 100) - n * 100) < 1e-6;
 
 /** Lỗi của form lập kế hoạch, theo câu của bản web; rỗng khi hợp lệ. Số lồng dự kiến để trống được. */
 export function harvestPlanFormError(day: string, time: string, lines: HarvestPlanLineDraft[]): string {
   if (!day || !time) return "Chọn ngày và giờ dự kiến thu.";
   if (lines.length === 0) return "Thêm ít nhất một bè.";
-  for (const [i, line] of lines.entries()) {
-    if (!line.raftId) return `Bè ${i + 1}: chọn bè.`;
-    if (lines.findIndex((l) => l.raftId === line.raftId) !== i) return `Bè ${i + 1}: bè đã có ở dòng khác của kế hoạch.`;
-    const cages = line.cages.trim() ? parseNumber(line.cages) : null;
-    if (line.cages.trim() && (cages === null || !cagesOk(cages))) return `Bè ${i + 1}: lồng dự kiến phải lớn hơn 0 và có tối đa 2 số lẻ (được nhập 0,5).`;
-    const people = parseNumber(line.people);
-    if (people === null || !Number.isInteger(people) || people < 1 || people > 500) return `Bè ${i + 1}: số người cần phải từ 1 đến 500.`;
-  }
-  return "";
+  return harvestLinesError(lines);
 }
 
 /** Thân `POST api/harvest-plans` từ form: giờ theo giờ HTX (+07:00), dòng không kèm luống, người phụ trách để trống thì backend chọn Quản lý vùng. */
-export function harvestPlanBody(orderId: string, day: string, time: string, note: string, lines: HarvestPlanLineDraft[]): SaveHarvestPlan {
+export function harvestPlanBody(orderIds: string[], day: string, time: string, note: string, lines: HarvestPlanLineDraft[]): SaveHarvestPlan {
   return {
     code: null,
     plannedAt: `${day}T${time}:00+07:00`,
     note: note.trim() || null,
-    salesOrderIds: [orderId],
-    lines: lines.map((l) => ({
-      raftId: l.raftId,
-      laneNumbers: [],
-      expectedCageCount: l.cages.trim() ? parseNumber(l.cages) : null,
-      note: null,
-      requiredPeople: parseNumber(l.people) ?? 1,
-      ...(l.responsible ? { responsibleAccountId: l.responsible } : {}),
-    })),
+    salesOrderIds: orderIds,
+    lines: lines.map((l) => newHarvestLine(l)),
   };
 }
 
