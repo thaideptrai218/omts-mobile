@@ -1,7 +1,15 @@
-import type { CagePair, CompareCage, LotWeighingSheet, LotWeighingSheetResponse } from "@/features/sales/models/LotWeighing";
+import type {
+  CageGap, CageGridRow, CompareCage, LotWeighingSheet, LotWeighingSheetResponse, PendingCage, WeighingSide,
+} from "@/features/sales/models/LotWeighing";
 
-import { disputeFields } from "@/features/sales/utils/weighingDisputes";
-import { num } from "@/utils/format";
+import { disputeFields, highlightedFirst } from "@/features/sales/utils/weighingDisputes";
+import { num, parseNumber } from "@/utils/format";
+
+/** Số lồng lớn nhất server nhận trên một phiếu cân. */
+export const MAX_CAGES = 1000;
+
+/** Số lồng liệt kê tối đa trong một câu báo thiếu, thừa; nhiều hơn thì thêm dấu "…". */
+const NUMBERS_NAMED = 10;
 
 /**
  * Số lồng của phiếu cân. Server mới trả `cageSlots`; bản cũ chưa có thì lấy số lồng lúc thu làm tròn lên (lô cũ có nửa lồng vẫn cân một lồng đầy),
@@ -14,15 +22,50 @@ export function withCageSlots(sheet: LotWeighingSheetResponse): LotWeighingSheet
   return { ...sheet, ...disputes, cageSlots: Math.max(Math.ceil(sheet.harvestedCages), highest) };
 }
 
-/** Lồng trống thấp nhất trong 1 … `cageSlots` mà chưa có số nào trong `used`; null khi đã đủ. Giống cách server chọn khi không gửi `number`. */
-export function nextSlot(cageSlots: number, used: Iterable<number>): number | null {
-  const taken = new Set(used);
-  for (let slot = 1; slot <= cageSlots; slot++) if (!taken.has(slot)) return slot;
-  return null;
-}
-
 /** Số kg tính theo gam để so hai bên, tránh sai số của số thập phân (kg có tối đa 3 chữ số sau dấu phẩy). */
 const grams = (kg: number) => Math.round(kg * 1000);
+
+/** Hai số kg bằng nhau tới từng gam. */
+export const sameKg = (a: number, b: number) => grams(a) === grams(b);
+
+/** Kg của một lồng gõ vào: số lớn hơn 0, tối đa 3 chữ số thập phân; null khi sai. */
+export function cageKg(text: string): number | null {
+  const kg = parseNumber(text);
+  return kg !== null && kg > 0 && Math.abs(grams(kg) - kg * 1000) < 1e-6 ? kg : null;
+}
+
+/** "48,5" để điền ô kg: dấu phẩy thập phân như người dùng gõ. */
+export const kgText = (kg: number) => String(kg).replace(".", ",");
+
+/**
+ * Chữ gõ vào ô kg của lồng: chỉ giữ chữ số và dấu phẩy. Bàn phím tiếng Anh chỉ có dấu chấm, nên dấu chấm là phần thập phân: một lồng không bao giờ tới
+ * nghìn kg, đọc "48.125" thành 48125 kg là sai.
+ */
+export const kgInput = (text: string) => text.replace(/\./g, ",").replace(/[^\d,]/g, "");
+
+/** Lồng trong số đã thu mà HTX chưa cân, và lồng HTX cân nhiều hơn số đã thu. */
+export function cageGap(cages: { number: number }[], cageSlots: number): CageGap {
+  const weighed = new Set(cages.map((c) => c.number));
+  const missing = Array.from({ length: cageSlots }, (_, i) => i + 1).filter((n) => !weighed.has(n));
+  return { missing, extra: [...weighed].filter((n) => n > cageSlots).sort((a, b) => a - b) };
+}
+
+const numbersText = (numbers: number[]) => numbers.slice(0, NUMBERS_NAMED).join(", ") + (numbers.length > NUMBERS_NAMED ? "…" : "");
+
+/** "Thiếu 2 lồng (3, 7) · Thừa 1 lồng (21)"; chuỗi rỗng khi đủ đúng số lồng đã thu. */
+export function gapText({ missing, extra }: CageGap): string {
+  return [
+    missing.length > 0 ? `Thiếu ${num(missing.length, "lồng")} (${numbersText(missing)})` : "",
+    extra.length > 0 ? `Thừa ${num(extra.length, "lồng")} (${numbersText(extra)})` : "",
+  ].filter(Boolean).join(" · ");
+}
+
+/** Số của lồng thừa kế tiếp: thấp nhất trên `cageSlots` mà chưa có dòng nào; null khi phiếu cân đã đầy. */
+export function nextExtra(cageSlots: number, shown: Iterable<number>): number | null {
+  const taken = new Set(shown);
+  for (let number = cageSlots + 1; number <= MAX_CAGES; number++) if (!taken.has(number)) return number;
+  return null;
+}
 
 /** "lệch 1,5 kg" giữa số HTX và số thương lái; chuỗi rỗng khi khớp. */
 export function kgGap(cooperative: number, trader: number): string {
@@ -31,27 +74,38 @@ export function kgGap(cooperative: number, trader: number): string {
 }
 
 /**
- * Ghép lồng HTX với lồng thương lái theo SỐ LỒNG (không theo thứ tự cân), cho các lồng 1 … max(cageSlots, số lồng lớn nhất đã có).
- * Chỉ dòng của lồng một bên chưa cân hoặc hai bên lệch kg mới có `note`; lồng cả hai bên chưa cân thì không báo gì.
+ * Các dòng của lưới phiếu cân (chốt 02/12/2026): mở sẵn một dòng cho từng lồng đã thu (1 … `cageSlots`), thêm lồng thừa đã có ở một trong hai bên, đang lưu, hoặc
+ * người cân vừa thêm (`opened`). Lồng số N của hai bên đặt cạnh nhau theo SỐ LỒNG, không theo thứ tự cân. Dòng có `marks` nằm trên cùng. Hai bên lệch kg thì luôn báo;
+ * một bên chưa cân thì chỉ báo khi HTX đã gửi số cân (đang cân dở thì thiếu là bình thường) và bên đó có cân lồng khác (thương lái không cân cùng thì không báo từng dòng).
  */
-export function pairByNumber(cages: CompareCage[], traderCages: CompareCage[], cageSlots: number): CagePair[] {
-  const ours = new Map(cages.map((c) => [c.number, c]));
-  const theirs = new Map(traderCages.map((c) => [c.number, c]));
-  const last = Math.max(cageSlots, ...ours.keys(), ...theirs.keys());
-  const pairs: CagePair[] = [];
-  for (let number = 1; number <= last; number++) {
-    const cooperative = ours.get(number) ?? null;
-    const trader = theirs.get(number) ?? null;
-    let note = "";
-    if (cooperative && !trader) note = "Thương lái chưa cân lồng này";
-    else if (!cooperative && trader) note = "HTX chưa cân lồng này";
-    else if (cooperative && trader) note = kgGap(cooperative.kg, trader.kg);
-    pairs.push({ number, cooperative, trader, note });
-  }
-  return pairs;
-}
+export function gridRows({ sheet, side, pending, opened, marks }: {
+  sheet: Pick<LotWeighingSheet, "cageSlots" | "cages" | "traderCages" | "traderName" | "stage">;
+  side: WeighingSide;
+  pending: readonly PendingCage[];
+  opened: number[];
+  marks: Map<number, string>;
+}): CageGridRow[] {
+  const paired = side === "trader" || sheet.traderName !== null;
+  const byNumber = (cages: CompareCage[]) => new Map(cages.map((c) => [c.number, c]));
+  const own = byNumber(side === "trader" ? sheet.traderCages : sheet.cages);
+  const other = byNumber(!paired ? [] : side === "trader" ? sheet.cages : sheet.traderCages);
+  const writes = new Map(pending.map((p) => [p.number, p]));
+  const numbers = new Set([
+    ...Array.from({ length: sheet.cageSlots }, (_, i) => i + 1), ...own.keys(), ...other.keys(), ...writes.keys(), ...marks.keys(), ...opened,
+  ]);
+  const reportMissing = paired && sheet.stage !== null && sheet.stage !== "Weighing" && own.size > 0 && other.size > 0;
+  const [me, them] = side === "trader" ? ["Bạn", "HTX"] : ["HTX", "Thương lái"];
 
-/** Các lồng vừa cân xong gần nhất (mặc định 3) hiện dưới ô nhập: lồng cân sau cùng trước. */
-export function lastWeighed<T extends { number: number; weighedAt: string }>(cages: T[], count = 3): T[] {
-  return [...cages].sort((a, b) => Date.parse(b.weighedAt) - Date.parse(a.weighedAt) || b.number - a.number).slice(0, count);
+  const rows = [...numbers].sort((a, b) => a - b).map((number): CageGridRow => {
+    const mine = own.get(number) ?? null;
+    const theirs = other.get(number) ?? null;
+    const write = writes.get(number) ?? null;
+    const kg = write && write.kind !== "remove" ? write.kg : mine?.kg ?? null;
+    let note = "";
+    if (kg !== null && theirs) note = kgGap(kg, theirs.kg);
+    else if (reportMissing && kg !== null) note = `${them} chưa cân lồng này`;
+    else if (reportMissing && theirs) note = `${me} chưa cân lồng này`;
+    return { number, own: mine, other: theirs, kg, write, extra: number > sheet.cageSlots, note, mark: marks.get(number) ?? "" };
+  });
+  return highlightedFirst(rows, marks);
 }

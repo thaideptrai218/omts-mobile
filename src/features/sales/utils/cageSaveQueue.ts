@@ -4,11 +4,12 @@ import type { CageWriteFailure, LotWeighingSheet, NewCageWrite, PendingCage } fr
 export type CageQueueListener = {
   onChange: (items: readonly PendingCage[]) => void;
   onSaved: (sheet: LotWeighingSheet) => void;
-  /** Phiếu cân trên màn hình đã cũ (một lần xóa đã xong từ trước): tải lại. */
+  /** Phiếu cân trên màn hình đã cũ (một lần xóa đã xong từ trước, hoặc lồng vừa được máy khác cân): tải lại. */
   onStale: () => void;
-  /** Lồng gửi lại không kèm số đã được lưu vào lồng khác lồng đã chọn (lồng đã chọn bị máy khác cân mất). */
-  onMoved: (from: number, to: number) => void;
 };
+
+/** Lồng đã chọn bị server từ chối số: máy khác vừa cân lồng đó. Không tự chuyển sang lồng khác: ô nào gõ số nào phải đúng lồng đó. */
+const NUMBER_TAKEN = "Lồng này vừa được máy khác cân. Bỏ dòng này, rồi sửa số ở ô của lồng nếu cần.";
 
 /**
  * Hàng đợi ghi lồng của một phiếu cân: người cân gõ lồng kế tiếp ngay, không đợi lồng trước lưu xong. Thêm lồng, sửa kg và xóa lồng đều đi qua
@@ -17,7 +18,7 @@ export type CageQueueListener = {
  * nên server không cân trùng. Thao tác lỗi không chặn các thao tác sau; nó nằm lại hàng với trạng thái "failed" cho tới khi gửi lại hoặc bỏ.
  * Hàng đợi sống ngoài màn hình (xem `queueFor`): rời phiếu cân thì các thao tác còn lại vẫn được gửi nốt, mở lại phiếu cân thì thấy lại dòng chưa lưu.
  * Lồng thêm lỗi mà chưa biết server đã lưu chưa (`uncertain`) không bỏ được, chỉ gửi lại: gửi lại cùng mã thì server không cân trùng, còn bỏ đi
- * thì có thể làm mất một lồng đã lưu khỏi hàng mà người cân không biết.
+ * thì có thể làm mất một lồng đã lưu khỏi hàng mà người cân không biết. Lồng thêm luôn gửi đúng số của ô đã gõ.
  */
 export class CageSaveQueue {
   private items: PendingCage[] = [];
@@ -25,8 +26,6 @@ export class CageSaveQueue {
   private listener: CageQueueListener | null = null;
   /** Lồng đã xóa xong qua hàng đợi này: sửa lồng đó mà server báo không thấy là hậu quả của chính lần xóa. */
   private readonly removed = new Set<string>();
-  /** Số các lồng trên phiếu cân lần cuối hàng đợi biết, để biết lồng gửi lại không kèm số rơi vào lồng nào. */
-  private lastNumbers: Set<number> | null = null;
   private cancelled = false;
 
   constructor(
@@ -34,14 +33,7 @@ export class CageSaveQueue {
     private readonly classify: (error: unknown) => CageWriteFailure,
     private readonly newId: () => string,
     private readonly onDispose: () => void = () => undefined,
-    /** Số các lồng của bên này trên một phiếu cân. */
-    private readonly numbersOf: (sheet: LotWeighingSheet) => number[] = () => [],
   ) {}
-
-  /** Phiếu cân màn hình đang có (tải lần đầu, tải lại): làm mốc để nhận ra lồng nào vừa được lưu. */
-  observe(sheet: LotWeighingSheet) {
-    this.lastNumbers = new Set(this.numbersOf(sheet));
-  }
 
   /** Đăng xuất: bỏ hết thao tác, không gửi thêm gì (token đã bị xóa) và không báo màn hình. */
   clear() {
@@ -67,7 +59,7 @@ export class CageSaveQueue {
   /** Đưa một thao tác vào hàng và bắt đầu gửi nếu hàng đang rảnh. Trả về mã thao tác. */
   enqueue(write: NewCageWrite): string {
     const operationId = this.newId();
-    this.items = [...this.items, { ...write, operationId, fixedNumber: true, status: "saving", error: "", uncertain: false }];
+    this.items = [...this.items, { ...write, operationId, status: "saving", error: "", uncertain: false }];
     this.changed();
     void this.drain();
     return operationId;
@@ -109,16 +101,11 @@ export class CageSaveQueue {
         try {
           const sheet = await this.send(current);
           if (this.cancelled) return;
-          const before = this.lastNumbers;
-          const after = this.numbersOf(sheet);
-          this.lastNumbers = new Set(after);
-          const landed = current.kind === "add" && !current.fixedNumber && before ? after.filter((n) => !before.has(n)) : [];
           this.items = this.items.filter((i) => i.operationId !== current.operationId);
           if (current.kind === "remove" && current.cageId) this.removed.add(current.cageId);
           // Hai cập nhật cùng một lượt (React gộp lại) nên lồng chuyển từ "đang lưu" sang phiếu cân mà không nhấp nháy.
           this.changed();
           this.listener?.onSaved(sheet);
-          if (landed.length === 1 && landed[0] !== current.number) this.listener?.onMoved(current.number, landed[0]);
         } catch (error) {
           if (this.cancelled) return;
           const failure = this.classify(error);
@@ -133,9 +120,9 @@ export class CageSaveQueue {
           } else if (gone && current.kind === "update") {
             this.patch(current.operationId, { status: "failed", error: "Lồng này không còn trên phiếu cân", uncertain: false });
             this.changed();
-          } else if (current.kind === "add" && current.fixedNumber && failure.numberRejected) {
-            // Lồng đã chọn bị lấy mất (máy khác vừa cân): gửi lại một lần không kèm số, server lấy lồng trống thấp nhất.
-            this.patch(current.operationId, { fixedNumber: false });
+          } else if (current.kind === "add" && failure.numberRejected) {
+            this.patch(current.operationId, { status: "failed", error: NUMBER_TAKEN, uncertain: false });
+            this.listener?.onStale();
           } else {
             this.patch(current.operationId, { status: "failed", error: failure.text, uncertain: failure.uncertain });
           }

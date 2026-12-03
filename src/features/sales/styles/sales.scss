@@ -92,110 +92,172 @@
   color: var(--ink-2);
 }
 
+/* Thiếu, thừa lồng so với số thực tế đã thu: chữ đậm màu cảnh báo, luôn ghi rõ lồng nào. */
+.weighing-total__warning {
+  color: var(--warn);
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+}
+
+.sheet-form .weighing-total__warning {
+  margin-bottom: 8px;
+}
+
 /*
- * Đối chiếu số cân HTX và thương lái: ba cột, dòng lệch có nền vàng nhạt kèm nhãn chữ "lệch … kg" ở dòng dưới. Mỗi dòng là một
- * lưới riêng nên cột lồng phải có bề rộng cố định (3rem vừa chữ "Lồng") để các dòng thẳng cột; hai cột số minmax(0, 1fr) chia đều
- * phần còn lại. Đơn vị nằm ở tiêu đề cột nên ô chỉ có con số; số không bao giờ bị bẻ giữa chừng.
+ * Lưới ô cân: mỗi lồng một dòng có sẵn ô kg, cạnh số của bên kia. Mỗi dòng là một lưới riêng nên cột lồng phải có bề rộng cố định (3rem vừa chữ "Lồng") để các
+ * dòng thẳng cột; hai cột số minmax(0, …) chia phần còn lại. Đơn vị nằm ở tiêu đề cột nên ô chỉ có con số; số không bao giờ bị bẻ giữa chừng.
  */
-.weighing-compare {
+.cage-grid-block {
+  display: grid;
+  gap: 12px;
   margin-bottom: 12px;
+}
+
+.cage-grid__failures {
+  display: grid;
+  gap: 8px;
+}
+
+.cage-grid {
   border: 1.5px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
   overflow: hidden;
 }
 
-.weighing-compare__row {
+.cage-grid__row {
   display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: 3rem minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 4px 8px;
   align-items: center;
-  width: 100%;
   min-height: 3rem;
-  padding: 8px 12px;
-  border: 0;
+  padding: 6px 12px;
   border-top: 1px solid var(--line-soft);
-  background: transparent;
   color: var(--ink);
-  font: inherit;
   font-size: 1.0625rem;
   line-height: 1.5rem;
-  text-align: left;
   box-sizing: border-box;
 }
 
-button.weighing-compare__row {
-  cursor: pointer;
+.cage-grid--single .cage-grid__row {
+  grid-template-columns: 3rem minmax(0, 1fr);
 }
 
-button.weighing-compare__row:active {
-  background: var(--area-soft);
-}
-
-.weighing-compare__row--head {
+.cage-grid__row--head {
   border-top: 0;
   color: var(--ink-2);
   font-size: 1rem;
   font-weight: 700;
 }
 
-.weighing-compare__row--gap {
+.cage-grid__row--gap {
   background: var(--warn-soft);
 }
 
-.weighing-compare__row--total {
-  border-top: 2px solid var(--line-strong);
+/*
+ * Lồng vừa bị báo sai, hoặc vừa được HTX trả lời (chốt 02/12/2026): nền xanh nhạt, vạch đậm bên trái và dòng chữ giải thích, khác hẳn nền vàng của
+ * dòng lệch; luôn nằm trên cùng lưới.
+ */
+.cage-grid__row--flag {
+  background: var(--brand-soft);
+  box-shadow: inset 6px 0 0 var(--brand);
+}
+
+/* Hai số tổng nằm trên cùng, mỗi số một dòng trọn chiều ngang: chỉ xuống dòng sau nhãn, số và "kg" luôn đi liền nhau. */
+.cage-grid__totals {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 2px solid var(--line-strong);
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
   font-weight: 800;
 }
 
-/* Hàng tổng nằm trên cùng, trên tiêu đề cột: không có đường kẻ phía trên, đường kẻ đậm nằm dưới nó. */
-.weighing-compare__row--first {
-  border-top: 0;
-  border-bottom: 2px solid var(--line-strong);
+.cage-grid__total {
+  font-variant-numeric: tabular-nums;
 }
 
-.weighing-compare__cage {
+.cage-grid__cage {
   font-weight: 700;
 }
 
 /* Số kg của một lồng: chữ số cùng bề rộng để các dòng thẳng cột, không xuống dòng giữa con số. */
-.weighing-compare__kg {
+.cage-grid__kg {
   font-variant-numeric: tabular-nums;
   overflow-wrap: normal;
   white-space: nowrap;
 }
 
-/* Hai số tổng, mỗi số một dòng trọn chiều ngang: chỉ xuống dòng sau nhãn, số và "kg" luôn đi liền nhau. */
-.weighing-compare__total {
-  grid-column: 1 / -1;
+/* Ô kg gõ thẳng trên lưới: cao 56px để chạm bằng tay ướt, chữ lớn hơn 16px để iOS không tự phóng màn hình. */
+.cage-grid__input {
+  width: 100%;
+  height: 3.5rem;
+  min-height: 56px;
+  padding: 0 10px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
 }
 
-.weighing-compare__note {
+.cage-grid__input:focus {
+  border-color: var(--brand);
+  outline: 2px solid var(--brand);
+  outline-offset: 0;
+}
+
+.cage-grid__input[aria-invalid="true"] {
+  border-color: var(--warn);
+}
+
+.cage-grid__input:read-only {
+  border-style: dashed;
+  color: var(--ink-2);
+}
+
+.cage-grid__note,
+.cage-grid__flag,
+.cage-grid__hint,
+.cage-grid__retry {
   grid-column: 1 / -1;
-  color: var(--warn);
   font-size: 1rem;
+  line-height: 1.5rem;
   font-weight: 700;
 }
 
-.weighing-compare__note--ok {
+.cage-grid__note {
+  color: var(--warn);
+}
+
+.cage-grid__note--ok {
   color: var(--ok);
 }
 
-/*
- * Lồng vừa bị báo sai, hoặc vừa được HTX trả lời (chốt 02/12/2026): nền xanh nhạt, vạch đậm bên trái và dòng chữ giải thích, khác hẳn nền vàng của
- * dòng lệch; luôn nằm trên cùng bảng.
- */
-.weighing-compare__row--flag {
-  background: var(--brand-soft);
-  box-shadow: inset 6px 0 0 var(--brand);
+.cage-grid__flag {
+  color: var(--brand-text);
 }
 
-.weighing-compare__flag {
-  grid-column: 1 / -1;
-  color: var(--brand-text);
-  font-size: 1rem;
-  font-weight: 700;
+.cage-grid__hint {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.cage-grid__retry {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--danger);
+  font-family: inherit;
+  text-align: left;
 }
 
 /* Các lồng thương lái báo sai trên phiếu của HTX: mỗi lồng một thẻ, kèm hai nút Cân lại và Giữ số. */

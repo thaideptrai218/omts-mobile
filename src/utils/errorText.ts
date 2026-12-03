@@ -243,8 +243,8 @@ const SERVER_FIELD: Record<string, string> = {
   Action: "Thao tác",
   "Record type": "Loại bản ghi",
   "Record code": "Mã bản ghi",
-  // Cân từng lồng: lồng đã cân rồi hoặc ngoài số lồng của lô; đã cân đủ lồng.
-  Number: "Số lồng (chọn lồng chưa cân trong các lồng của lô)",
+  // Cân từng lồng: lồng đã cân rồi; đã cân đủ lồng.
+  Number: "Số lồng (lồng này đã được cân)",
   Cages: "Danh sách lồng (chưa có lồng nào, có lồng bị trùng, hoặc lô đã cân đủ lồng)",
 };
 
@@ -259,9 +259,9 @@ function fieldName(d: ProblemDetails): string {
     const [, number, part] = cage;
     if (part === "kg") return `Số kg của lồng ${number} (lớn hơn 0, tối đa 3 số sau dấu phẩy)`;
     if (part === "note") return `Ghi chú của lồng ${number} (tối đa 500 ký tự)`;
-    if (part === "answer") return `Lý do giữ số của lồng ${number}`;
+    if (part === "answer") return `Lý do giữ số hoặc không cân của lồng ${number}`;
     if (part === "product") return `Loại hàu của lồng ${number}`;
-    return `Lồng ${number} (chỉ chọn lồng HTX đã cân)`;
+    return `Lồng ${number} (không có trên phiếu cân)`;
   }
   if (/^Allocation \d+$/.test(field)) return "Số tiền trừ vào hóa đơn";
   return SERVER_FIELD[field] ?? "Thông tin đã nhập";
