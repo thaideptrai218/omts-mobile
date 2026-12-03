@@ -58,7 +58,7 @@ export const FEATURES = {
   portWeighing: {
     title: "Cân tại cảng",
     icon: "zi-inbox",
-    description: "Cân từng lồng của lô vừa thu cho đơn, mỗi lồng lưu ngay, xong bấm Hoàn tất để chốt tổng kg của lô.",
+    description: "Cân từng lồng của lô vừa thu cho đơn, mỗi lồng lưu ngay, xong bấm Hoàn tất để lấy tổng kg của phiếu; thương lái khớp và đồng ý rồi thì chốt phiếu.",
   },
   salesOrders: {
     title: "Yêu cầu mua",
@@ -114,7 +114,7 @@ export const FEATURES = {
   weighSlips: {
     title: "Phiếu cân",
     icon: "zi-file",
-    description: "Cân từng lồng cùng HTX ở cảng, đối chiếu với số HTX và đồng ý số cân để HTX lập hóa đơn.",
+    description: "Cân từng lồng cùng HTX ở cảng, khớp từng lồng rồi đồng ý số cân để HTX chốt và lập hóa đơn.",
   },
   myInvoices: {
     title: "Hóa đơn của tôi",

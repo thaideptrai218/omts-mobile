@@ -3,16 +3,16 @@ import { useState } from "react";
 import { dropKeptNotes, keptNotesOf, setKeptNote } from "@/features/sales/utils/keptNotes";
 
 /** Lý do giữ số của lần báo sai hiện tại (xem `keptNotes`): rời phiếu cân rồi quay lại vẫn còn, gửi lại xong thì xóa. */
-export function useKeptNotes(lotId: string, round: number | null) {
+export function useKeptNotes(sheetId: string, round: number | null) {
   const [, rerender] = useState(0);
   return {
-    notes: keptNotesOf(lotId, round),
+    notes: keptNotesOf(sheetId, round),
     keep: (cageNumber: number, note: string) => {
-      setKeptNote(lotId, round, cageNumber, note);
+      setKeptNote(sheetId, round, cageNumber, note);
       rerender((n) => n + 1);
     },
     drop: () => {
-      dropKeptNotes(lotId);
+      dropKeptNotes(sheetId);
       rerender((n) => n + 1);
     },
   };

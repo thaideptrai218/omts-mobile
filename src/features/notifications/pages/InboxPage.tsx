@@ -8,11 +8,11 @@ import { Empty } from "@/components/Empty/Empty";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/features/notifications/services/inboxService";
-import { kindOf, notificationTarget } from "@/features/notifications/utils/notificationKinds";
+import { canReadNotice, kindOf, notificationTarget } from "@/features/notifications/utils/notificationKinds";
 import { errorText } from "@/utils/errorText";
 
 import { unreadCountAtom } from "@/features/notifications/state/inboxAtoms";
-import { sessionAtom } from "@/features/auth/state/authAtoms";
+import { permissionsAtom, sessionAtom } from "@/features/auth/state/authAtoms";
 
 function timeOf(value: string) {
   const at = new Date(value);
@@ -25,6 +25,7 @@ function timeOf(value: string) {
 function NotificationsPage() {
   const navigate = useNavigate();
   const session = useAtomValue(sessionAtom);
+  const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
   const [items, setItems] = useState<NotificationView[] | null>(null);
   const [unread, setUnread] = useAtom(unreadCountAtom);
   const [error, setError] = useState("");
@@ -54,7 +55,7 @@ function NotificationsPage() {
       setUnread((count) => Math.max(0, count - 1));
       void markNotificationRead(n.id).catch(() => undefined);
     }
-    const to = notificationTarget(n);
+    const to = notificationTarget(n, owner);
     if (to) navigate(to);
     else setShown(n);
   };
@@ -98,16 +99,17 @@ function NotificationsPage() {
         />
       ) : (
         <Loadable data={items} error="" reload={() => void load()}>
-          {(list) =>
-            list.length === 0 ? (
-              <Empty icon="zi-notif-off" title="Chưa có thông báo" />
-            ) : (
+          {(all) => {
+            const list = all.filter((n) => canReadNotice(n, owner));
+            return (
               <div className="form">
+                {/* Số chưa đọc của server tính cả thông báo không hiện: danh sách trống vẫn có nút để xóa số trên chuông. */}
                 {unread > 0 && (
                   <Button fullWidth size="large" variant="secondary" onClick={() => setConfirmReadAll(true)}>
                     Đánh dấu đã đọc tất cả
                   </Button>
                 )}
+                {list.length === 0 && <Empty icon="zi-notif-off" title="Chưa có thông báo" />}
                 <ul className="list">
                   {list.map((n) => {
                     const kind = kindOf(n);
@@ -129,8 +131,8 @@ function NotificationsPage() {
                   })}
                 </ul>
               </div>
-            )
-          }
+            );
+          }}
         </Loadable>
       )}
 

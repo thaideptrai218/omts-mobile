@@ -32,5 +32,6 @@ export const ROUTES: ManageRoute[] = [
   { path: "/manage/harvest-plans", element: lazyPage(() => import("@/features/farming/pages/HarvestPlansPage")) },
   { path: "/manage/harvest-plans/new", element: lazyPage(() => import("@/features/farming/pages/HarvestPlanNewPage")) },
   { path: "/manage/harvest-plans/:id", element: lazyPage(() => import("@/features/farming/pages/HarvestPlanPage")) },
+  { path: "/manage/harvest-plans/:id/orders", element: lazyPage(() => import("@/features/farming/pages/HarvestPlanOrdersPage")) },
   { path: "/manage/harvest-plans/:id/lines/:lineId", element: lazyPage(() => import("@/features/farming/pages/HarvestRecordPage")) },
 ];

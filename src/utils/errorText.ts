@@ -245,7 +245,22 @@ const SERVER_FIELD: Record<string, string> = {
   "Record code": "Mã bản ghi",
   // Cân từng lồng: lồng đã cân rồi; đã cân đủ lồng.
   Number: "Số lồng (lồng này đã được cân)",
-  Cages: "Danh sách lồng (chưa có lồng nào, có lồng bị trùng, hoặc lô đã cân đủ lồng)",
+  Cages: "Danh sách lồng (chưa có lồng nào, có lồng bị trùng, hoặc phiếu đã đầy)",
+  // Phiếu cân: đơn gắn vào phiếu phải còn mở hoặc thuộc kế hoạch của lô; phiếu nhận lồng chuyển.
+  "Sales order": "Đơn hàng (đơn đã đóng hoặc đã hủy thì không gắn được)",
+  "Target sheet": "Phiếu nhận lồng",
+  // Kế hoạch thu hoạch: đơn mới thêm phải còn mở.
+  "Sales orders": "Đơn hàng của kế hoạch (đơn đã đóng hoặc đã hủy thì không thêm được; tối đa 20 đơn)",
+};
+
+/** Phần của một dòng bè trong kế hoạch thu hoạch. */
+const PLAN_LINE_PART: Record<string, string> = {
+  raft: "bè (bè đã ngừng sử dụng thì không thêm được)",
+  lanes: "luống",
+  cages: "số lồng dự kiến",
+  note: "ghi chú (tối đa 500 ký tự)",
+  responsible: "người phụ trách (Chủ HTX hoặc Quản lý vùng của bè)",
+  "required people": "số người cần (từ 1 đến 500)",
 };
 
 /** Tên trường của MSG01, kể cả trường đánh số theo dòng ("Line 3 quantity", "Allocation 2"). */
@@ -253,6 +268,9 @@ function fieldName(d: ProblemDetails): string {
   const field = String(d.field ?? "");
   const line = /^Line (\d+) (item|quantity)$/.exec(field);
   if (line) return `Dòng ${line[1]}: ${line[2] === "item" ? "vật tư" : "số lượng"}`;
+  // Dòng bè của kế hoạch thu hoạch, đánh số theo thứ tự trong kế hoạch.
+  const planLine = /^Line (\d+) (raft|lanes|cages|note|responsible|required people)$/.exec(field);
+  if (planLine) return `Bè thứ ${planLine[1]} của kế hoạch: ${PLAN_LINE_PART[planLine[2]]}`;
   // Lồng của phiếu cân, lồng thương lái báo sai và lý do HTX giữ số (chốt 02/12/2026).
   const cage = /^Cage (\d+)(?: (kg|note|answer|product))?$/.exec(field);
   if (cage) {
@@ -310,8 +328,40 @@ const PLAN_REASON: Record<string, string> = {
 /** Có dấu tiếng Việt: máy chủ viết sẵn câu cho người dùng thì hiện nguyên văn, bản cũ còn gửi tiếng Anh thì dùng câu của app. */
 const VIETNAMESE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
-/** Lý do mà máy chủ viết sẵn câu tiếng Việt kèm mã kế hoạch, tên ca hoặc giờ: hiện nguyên văn khi có. */
-const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN", "TOO_FAR", "OUTSIDE_CHECK_IN_WINDOW"]);
+/**
+ * Phiếu cân của lô (chốt 03/12/2026, OMTS-223): máy chủ thường viết sẵn câu tiếng Việt có mã phiếu và hiện nguyên văn; đây là câu của app khi máy chủ không gửi câu tiếng Việt.
+ */
+const WEIGHING_REASON: Record<string, string | ((d: ProblemDetails) => string)> = {
+  SEVERAL_WEIGHING_SHEETS: "Lô có nhiều phiếu cân, hãy chọn phiếu.",
+  SHEET_INVOICED: "Phiếu cân đã có hóa đơn nên không thay đổi được.",
+  LOT_CAGES_FULL: "Lô đã cân đủ số lồng đã thu.",
+  CAGE_MOVE_REFUSED: "Phiếu đã hoàn tất nên chỉ Chủ HTX chuyển được lồng.",
+  OWNER_ONLY: "Chỉ Chủ HTX làm được việc này.",
+  SHEET_HAS_WEIGHING: "Phiếu đã có lồng hoặc số cân nên không xóa được.",
+  LAST_SHEET: "Lô phải còn ít nhất một phiếu cân.",
+  LOT_HAS_SEVERAL_LINES: "Lô nhiều sản phẩm chỉ có một phiếu cân.",
+  // Đơn từ yêu cầu mua chưa nhận đơn thì phiếu cân của đơn chưa cân được (chốt 02/12/2026).
+  REQUEST_NOT_ACCEPTED: (d) => `Yêu cầu mua ${String(d.requestCode ?? "")} chưa được nhận đơn. Chủ HTX nhận đơn trước rồi mới cân.`,
+  PLAN_ORDER_INVOICED: "Đơn đã có hóa đơn trong kế hoạch nên không gỡ được.",
+  WEIGHING_NOT_AGREED: (d) => `Thương lái chưa đồng ý số cân${d.sheetCode ? ` của phiếu ${String(d.sheetCode)}` : d.lotCode ? ` của lô ${String(d.lotCode)}` : ""}.`,
+  // Khớp từng lồng rồi chốt phiếu (chốt 03/12/2026).
+  TRADER_NOT_FINISHED: "Bạn chưa nhập đủ các lồng HTX đã cân.",
+  CAGES_NOT_MATCHING: (d) => `Còn lồng chưa khớp giữa hai bên${Array.isArray(d.cageNumbers) && d.cageNumbers.length > 0 ? `: ${d.cageNumbers.map(String).join(", ")}` : ""}.`,
+  WEIGHING_NOT_COMPLETED: "Hãy hoàn tất phiếu cân trước khi chốt.",
+  WEIGHING_LOCKED: "Phiếu cân đã chốt, cần mở lại mới sửa được.",
+  WEIGHING_NOT_CLOSED: "Phiếu cân chưa chốt.",
+  NO_TRADER: "Phiếu không có thương lái nên không cần chốt.",
+  LOT_FOR_ANOTHER_ORDER: "Kg đang giữ cho đơn khác.",
+};
+
+/** Lý do mà máy chủ viết sẵn câu tiếng Việt kèm mã kế hoạch, tên ca, giờ hoặc mã phiếu cân: hiện nguyên văn khi có. */
+const SERVER_SENTENCE_REASONS = new Set(["CANNOT_ACCEPT", "STILL_CHECKED_IN", "TOO_FAR", "OUTSIDE_CHECK_IN_WINDOW", ...Object.keys(WEIGHING_REASON)]);
+
+/** Câu của app cho một lý do của phiếu cân; undefined khi lý do không thuộc phiếu cân. */
+function weighingReason(d: ProblemDetails): string | undefined {
+  const reason = WEIGHING_REASON[String(d.reasonCode ?? "")];
+  return typeof reason === "function" ? reason(d) : reason;
+}
 
 /** Lỗi MSG01 của điểm danh có câu riêng, theo tên trường của máy chủ. */
 const ATTENDANCE_FIELD_TEXT: Record<string, string> = {
@@ -333,7 +383,7 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
       : d.field === "LanePercent" && typeof d.laneNumber === "number" && typeof d.remainingPercent === "number"
         ? `Luống ${d.laneNumber} chỉ còn ${String(d.remainingPercent).replace(".", ",")}% có thể thu. Sửa phần trăm của luống này rồi lưu lại.`
         : MESSAGES.MSG01(fieldName(d))),
-  MSG02: MESSAGES.MSG02,
+  MSG02: (d) => weighingReason(d) ?? MESSAGES.MSG02,
   MSG03: "Bản ghi này đã tồn tại. Hệ thống mở bản ghi có sẵn để bạn kiểm tra, không tạo bản sao.",
   MSG04: (d) => {
     const detail = String(d.detail ?? "");
@@ -369,13 +419,10 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
     if (sentence && VIETNAMESE.test(detail)) return detail;
     const planReason = PLAN_REASON[reasonCode];
     if (planReason) return planReason;
-    // Lô của đơn từ yêu cầu mua chưa nhận đơn thì chưa cân được (chốt 02/12/2026); máy chủ gửi sẵn câu tiếng Việt có mã yêu cầu và mã lô.
-    if (reasonCode === "REQUEST_NOT_ACCEPTED") {
-      return VIETNAMESE.test(detail) ? detail : `Yêu cầu mua ${String(d.requestCode ?? "")} chưa được nhận đơn. Chủ HTX nhận đơn trước rồi mới cân.`;
-    }
+    const weighing = weighingReason(d);
+    if (weighing) return weighing;
     const jobName = (d.parameters as { job_name?: unknown } | undefined)?.job_name;
     if (typeof jobName === "string") return `Chưa có loại việc “${jobName}” đang dùng. Chủ HTX cần thêm loại việc này rồi mới xác nhận người được.`;
-    if (d.reasonCode === "WEIGHING_NOT_AGREED") return `Thương lái chưa đồng ý số cân của lô ${String(d.lotCode ?? "")}, nên chưa lập hóa đơn được.`;
     if (d.cycleId) return "Ngày này thuộc chu kỳ nuôi đã đóng nên không ghi hay sửa được. Hãy chọn ngày khác.";
     if (/under a quality claim/i.test(detail)) return "Hóa đơn này đang có khiếu nại chờ HTX trả lời.";
     if (/^Sales invoice .* is returned/i.test(detail)) return "Hóa đơn này đã trả hàng nên không gửi khiếu nại được.";

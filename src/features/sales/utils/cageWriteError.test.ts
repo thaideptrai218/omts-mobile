@@ -18,8 +18,10 @@ describe("classifyCageError", () => {
     expect(classifyCageError(new ApiError(409, "MSG61", "x"))).toMatchObject({ notFound: false });
   });
 
-  it("treats a clear rejection as certain", () => {
-    expect(classifyCageError(new ApiError(409, "MSG61", "x"))).toMatchObject({ uncertain: false, numberRejected: false });
+  it("treats a clear rejection as certain, and a 409 as a sheet to read again", () => {
+    expect(classifyCageError(new ApiError(409, "MSG61", "x"))).toMatchObject({ uncertain: false, numberRejected: false, refused: true });
+    expect(classifyCageError(new ApiError(400, "MSG01", "x"))).toMatchObject({ refused: false });
+    expect(classifyCageError(new NetworkError())).toMatchObject({ refused: false });
   });
 
   it("detects a rejected cage number (400, field Number) but not other fields", () => {

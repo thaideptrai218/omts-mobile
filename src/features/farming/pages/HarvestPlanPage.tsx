@@ -1,4 +1,5 @@
 import type { HarvestPlan, HarvestPlanLine, HarvestPlanStep } from "@/features/farming/models/HarvestPlan";
+import { useAtomValue } from "jotai";
 import { useState } from "react";
 import { Button, Input, Sheet, useNavigate, useParams } from "zmp-ui";
 
@@ -9,8 +10,11 @@ import FormError from "@/components/FormError/FormError";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
+import { HarvestPlanTotals } from "@/features/farming/components/HarvestPlanTotals/HarvestPlanTotals";
 import { PLAN_STATUS, getHarvestPlan, skipPlanLanes, stepHarvestPlan, unskipPlanLanes, vnDayTime } from "@/features/farming/services/harvestPlanService";
 import { plannedCagesHint } from "@/features/farming/utils/plannedCages";
+import { lineNeedsLock } from "@/features/farming/utils/harvestTrip";
 import { executorText, laneSummary, lineLabel, planStatusLabel, progressText } from "@/features/farming/utils/harvestPlanText";
 import { workPlansPath } from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
@@ -55,14 +59,15 @@ function weighPath(p: HarvestPlan): string | null {
 }
 
 /**
- * Một kế hoạch thu hoạch: tiến độ, các đơn được phục vụ và từng bè. Bè chờ thu có nút "Ghi nhận thu hoạch"; bè đã thu hiện lô và nút
- * "Cân lô này" sang phiếu cân của lô. Mỗi bè có kế hoạch ngày làm riêng để mời người; mọi bè đủ người thì Chủ HTX bấm "Chốt kế hoạch" (chỉ hiện khi
- * backend cho phép). Kế hoạch tự hoàn thành khi mọi bè xong, lúc đó có nút "Cân ngay" ở cuối trang.
+ * Một kế hoạch thu hoạch: tiến độ, các đơn được phục vụ và từng bè. Bè chờ thu có nút "Ghi nhận thu hoạch"; bè đã thu hiện lô; Chủ HTX có nút
+ * "Cân lô này" sang phiếu cân của lô (phiếu cân chỉ Chủ HTX xem). Mỗi bè có kế hoạch ngày làm riêng để mời người; mọi bè đủ người thì Chủ HTX bấm "Chốt kế hoạch" (chỉ hiện khi
+ * backend cho phép). Chủ HTX thấy cần thu theo tổng các đơn và gắn thêm đơn được khi kế hoạch còn mở. Kế hoạch tự hoàn thành khi mọi bè xong, lúc đó Chủ HTX có nút "Cân ngay" ở cuối trang.
  */
 export default function HarvestPlanPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const plan = useLoad(() => getHarvestPlan(id), [id]);
+  const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
   const { busy, run } = useAction();
   const [asking, setAsking] = useState<HarvestPlanStep | null>(null);
   const [skipping, setSkipping] = useState<HarvestPlanLine | null>(null);
@@ -75,7 +80,7 @@ export default function HarvestPlanPage() {
   };
 
   const steps = (p: HarvestPlan) => (Object.keys(STEPS) as HarvestPlanStep[]).filter((s) => p.allowedActions.includes(ACTION_OF[s]));
-  const weigh = plan.data ? weighPath(plan.data) : null;
+  const weigh = plan.data && owner ? weighPath(plan.data) : null;
 
   return (
     <ManagePage
@@ -119,10 +124,20 @@ export default function HarvestPlanPage() {
                 <p className="form__hint">Phiếu tạm: mời đủ người cho từng bè (nút ở mỗi bè bên dưới) rồi bấm "Chốt kế hoạch". Chốt xong mới đi thu được.</p>
               )}
               {waitingReceive && <p className="form__hint">Bấm "Nhận kế hoạch" ở cuối trang rồi mới ghi nhận thu được từng bè.</p>}
+              {owner && p.allowedActions.includes("Edit") && (
+                <>
+                  <HarvestPlanTotals plan={p} />
+                  <div className="form block">
+                    <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => navigate(`/manage/harvest-plans/${p.id}/orders`)}>
+                      Gắn thêm đơn
+                    </Button>
+                  </div>
+                </>
+              )}
               <Section title="Các bè cần thu">
                 <div className="form">
                   {p.lines.map((line) => (
-                    <LineCard key={line.id} plan={p} line={line} busy={busy} onSkip={() => setSkipping(line)}
+                    <LineCard key={line.id} plan={p} line={line} owner={owner} busy={busy} onSkip={() => setSkipping(line)}
                       onUnskip={async () => {
                         const lanes = line.lanes.filter((l) => l.state === "Skipped").map((l) => l.laneNumber);
                         const next = await run(() => unskipPlanLanes(p.id, line.id, lanes), "Đã đưa các luống trở lại kế hoạch.");
@@ -150,7 +165,7 @@ function staffingText(present: number, required: number | null, ready: boolean, 
 }
 
 /** Một bè của kế hoạch: luống, sản phẩm, số lồng dự kiến, người thu (kế hoạch ngày làm của bè), lô đã thu và các nút của bè. */
-function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; line: HarvestPlanLine; busy: boolean; onSkip: () => void; onUnskip: () => void }) {
+function LineCard({ plan, line, owner, busy, onSkip, onUnskip }: { plan: HarvestPlan; line: HarvestPlanLine; owner: boolean; busy: boolean; onSkip: () => void; onUnskip: () => void }) {
   const navigate = useNavigate();
   const label = lineLabel(line);
   const open = line.state === "Open";
@@ -185,6 +200,12 @@ function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; l
           </Button>
         </>
       )}
+      {plan.statusId !== PLAN_STATUS.draft && lineNeedsLock(line) && (
+        <div>
+          <Badge text="Chưa chốt lịch" tone="warning" />
+          <p className="form__hint">Lịch của bè chưa chốt (bè thêm sau): mời đủ người rồi chốt lịch trước khi ghi nhận thu.</p>
+        </div>
+      )}
       {skipped.length > 0 && skipped[0].skipReason && <p className="form__hint">Lý do không thu: {skipped[0].skipReason}</p>}
       {early && <p className="form__hint">Hàu của bè dự kiến đủ ngày thu từ {date(early)}. Thu sớm hơn vẫn được, hãy kiểm tra hàu trước.</p>}
       {line.lot && (
@@ -192,9 +213,11 @@ function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; l
           <p className="form__hint">
             Lô {line.lot.lotCode} · {num(line.lot.cageCount, "lồng")} · thu lúc {dateTime(line.lot.harvestedAt)}
           </p>
-          <Button fullWidth size="large" onClick={() => navigate(`/manage/weighings/${line.lot!.id}`)}>
-            Cân lô này
-          </Button>
+          {owner && (
+            <Button fullWidth size="large" onClick={() => navigate(`/manage/weighings/${line.lot!.id}`)}>
+              Cân lô này
+            </Button>
+          )}
         </>
       )}
       {canHarvest && (hasPlanned || line.lanes.length === 0) && (

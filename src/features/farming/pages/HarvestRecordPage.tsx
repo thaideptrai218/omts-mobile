@@ -1,5 +1,6 @@
 import type { HarvestPlan, HarvestPlanLine, PlanHarvestDraft, PlanHarvestSaved } from "@/features/farming/models/HarvestPlan";
 import type { PlanLockRequest } from "@/features/workforce/utils/workPlanText";
+import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 import { Button, useNavigate, useParams, useSnackbar } from "zmp-ui";
 
@@ -10,6 +11,7 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { NumberInput } from "@/components/NumberInput/NumberInput";
 import { Section } from "@/components/Section/Section";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { HarvestLanePicker } from "@/features/farming/components/HarvestLanePicker/HarvestLanePicker";
 import {
   crewSuggestions, getHarvestPlan, HARVEST_LIMITS, PLAN_STATUS, planHarvestError, raftHarvestLanes, recordPlanHarvest,
@@ -30,7 +32,7 @@ import "@/features/farming/pages/HarvestPlan.scss";
  * Ghi nhận thu một bè theo kế hoạch, như bản web: chọn luống thu trong chuyến này (ít nhất một), mỗi luống "Thu hết" bật sẵn (bỏ dấu khi luống còn hàu), số lồng
  * nguyên đã thu (bắt buộc, để trống ban đầu; lồng vơi vẫn tính là 1 lồng) và ảnh tại bè (không bắt buộc). Không nhập kg ước tính hay phần trăm từng luống. Người thu
  * lấy theo kế hoạch ngày làm của dòng; dòng của kế hoạch cũ chưa có kế hoạch ngày làm thì chọn người như trước. Sản phẩm theo chu kỳ nuôi của bè.
- * Lưu xong, lô "Chờ cân" đi thẳng sang phiếu cân từng lồng.
+ * Lưu xong, Chủ HTX đi thẳng sang phiếu cân từng lồng của lô "Chờ cân"; người khác về kế hoạch.
  */
 export default function HarvestRecordPage() {
   const { id = "", lineId = "" } = useParams();
@@ -49,7 +51,7 @@ export default function HarvestRecordPage() {
               <Empty
                 icon="zi-info-circle"
                 title={line.lot ? `Bè ${line.raftCode} đã có lô ${line.lot.lotCode}` : `Bè ${line.raftCode} chưa ghi nhận thu được`}
-                text={line.lot ? "Mỗi bè trong kế hoạch ghi một lô. Mở kế hoạch để cân lô đó." : notReadyText(p, line)}
+                text={line.lot ? "Mỗi bè trong kế hoạch ghi một lô." : notReadyText(p, line)}
               />
             );
           }
@@ -255,21 +257,24 @@ function NewPhoto({ photo, disabled, onRemove }: { photo: Blob; disabled: boolea
   );
 }
 
-/** Lô vừa ghi: đi thẳng sang cân từng lồng, hoặc quay lại kế hoạch để thu bè khác. */
+/** Lô vừa ghi: Chủ HTX đi thẳng sang cân từng lồng (phiếu cân chỉ Chủ HTX xem), hoặc quay lại kế hoạch để thu bè khác. */
 function SavedLot({ saved, plan }: { saved: PlanHarvestSaved; plan: HarvestPlan }) {
   const navigate = useNavigate();
+  const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
   return (
     <div className="form">
       <Empty
         icon="zi-check-circle"
         title={`Đã ghi lô ${saved.lot.lotCode}`}
-        text={`${num(saved.lot.cageCount, "lồng")}. Lô đang chờ cân: cân từng lồng ở cảng rồi bấm Hoàn tất.`}
+        text={`${num(saved.lot.cageCount, "lồng")}. ${owner ? "Lô đang chờ cân: cân từng lồng ở cảng rồi bấm Hoàn tất." : "Lô đang chờ Chủ HTX cân ở cảng."}`}
       />
-      <Button fullWidth size="large" onClick={() => navigate(`/manage/weighings/${saved.lot.id}`, { replace: true })}>
-        Cân lô này ngay
-      </Button>
+      {owner && (
+        <Button fullWidth size="large" onClick={() => navigate(`/manage/weighings/${saved.lot.id}`, { replace: true })}>
+          Cân lô này ngay
+        </Button>
+      )}
       {/* Lùi về màn kế hoạch đã mở trước đó; màn đó tải lại nên thấy ngay bè vừa thu. */}
-      <Button fullWidth size="large" variant="secondary" onClick={() => navigate(-1)}>
+      <Button fullWidth size="large" variant={owner ? "secondary" : undefined} onClick={() => navigate(-1)}>
         Về kế hoạch {plan.code}
       </Button>
     </div>

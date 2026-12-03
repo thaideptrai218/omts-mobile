@@ -1,10 +1,10 @@
-import type { CageWriteFailure, LotWeighingSheet, NewCageWrite, PendingCage } from "@/features/sales/models/LotWeighing";
+import type { CageWriteFailure, NewCageWrite, PendingCage, WeighingSheetView } from "@/features/sales/models/LotWeighing";
 
 /** Màn hình đang xem hàng đợi: nhận danh sách chưa lưu xong và phiếu cân mới sau mỗi lần server trả lời. */
 export type CageQueueListener = {
   onChange: (items: readonly PendingCage[]) => void;
-  onSaved: (sheet: LotWeighingSheet) => void;
-  /** Phiếu cân trên màn hình đã cũ (một lần xóa đã xong từ trước, hoặc lồng vừa được máy khác cân): tải lại. */
+  onSaved: (sheet: WeighingSheetView) => void;
+  /** Phiếu cân trên màn hình đã cũ (một lần xóa đã xong từ trước, lồng vừa được máy khác cân, hoặc server từ chối vì phiếu hay lô đã khác): tải lại. */
   onStale: () => void;
 };
 
@@ -29,7 +29,7 @@ export class CageSaveQueue {
   private cancelled = false;
 
   constructor(
-    private readonly send: (write: PendingCage) => Promise<LotWeighingSheet>,
+    private readonly send: (write: PendingCage) => Promise<WeighingSheetView>,
     private readonly classify: (error: unknown) => CageWriteFailure,
     private readonly newId: () => string,
     private readonly onDispose: () => void = () => undefined,
@@ -125,6 +125,7 @@ export class CageSaveQueue {
             this.listener?.onStale();
           } else {
             this.patch(current.operationId, { status: "failed", error: failure.text, uncertain: failure.uncertain });
+            if (failure.refused) this.listener?.onStale();
           }
           this.changed();
         }
@@ -144,7 +145,7 @@ export function clearQueues() {
   registry.clear();
 }
 
-/** Hàng đợi đang sống của một phiếu cân (khóa `${bên}:${lotId}`), nếu có. */
+/** Hàng đợi đang sống của một phiếu cân (khóa `${bên}:${sheetId}`), nếu có. */
 export const peekQueue = (key: string): CageSaveQueue | undefined => registry.get(key);
 
 /**

@@ -1,4 +1,4 @@
-import type { DisputeCage, LotWeighingSheet } from "@/features/sales/models/LotWeighing";
+import type { DisputeCage, WeighingSheetView } from "@/features/sales/models/LotWeighing";
 import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Input, Sheet } from "zmp-ui";
 
@@ -15,7 +15,7 @@ const NOTE_MAX = 500;
 type Choice = { kg: string; note: string };
 
 /**
- * Thương lái báo lồng cân sai (chốt 02/12/2026): chọn một hay nhiều lồng, kể cả lồng HTX chưa cân, mỗi lồng gửi số kg mình cân được (điền sẵn từ lồng cùng số mình
+ * Thương lái báo lồng cân sai (chốt 02/12/2026): chọn một hay nhiều lồng mà một trong hai bên đã cân (kể cả lồng chỉ mình cân), mỗi lồng gửi số kg mình cân được (điền sẵn từ lồng cùng số mình
  * đã cân, sửa được, bắt buộc) và ghi chú (không bắt buộc). Lồng hai bên lệch, hoặc bạn đã cân mà HTX bỏ trống, được chọn sẵn và nằm trên cùng; bỏ chọn được. Bấm "Gửi cho HTX" thì trang mở
  * bước xác nhận rồi mới gửi. `session` đổi mỗi lần thương lái bấm "Báo lồng cân sai": chỉ lúc đó mới chọn sẵn lại; ẩn sheet để xác nhận rồi quay lại
  * sửa thì giữ nguyên lựa chọn đang làm.
@@ -23,7 +23,7 @@ type Choice = { kg: string; note: string };
 export function DisputeCagesSheet({ visible, session, sheet, busy, onClose, onSubmit }: {
   visible: boolean;
   session: number;
-  sheet: LotWeighingSheet;
+  sheet: WeighingSheetView;
   busy: boolean;
   onClose: () => void;
   onSubmit: (cages: DisputeCage[]) => void;
@@ -90,7 +90,7 @@ export function DisputeCagesSheet({ visible, session, sheet, busy, onClose, onSu
             <div key={number} className="dispute-pick">
               <Checkbox className="dispute-pick__check" value={number} checked={!!entry} disabled={busy}
                 onChange={(e) => toggle(number, e.target.checked)}>
-                Lồng {number}: HTX {ours.has(number) ? num(ours.get(number), "kg") : "chưa cân"}{own !== undefined ? `, bạn ${num(own, "kg")}` : ", bạn chưa cân"}
+                Lồng {number}: HTX {!ours.has(number) ? "chưa cân" : ours.get(number) === null ? "đã cân" : num(ours.get(number), "kg")}{own !== undefined ? `, bạn ${num(own, "kg")}` : ", bạn chưa cân"}
               </Checkbox>
               {entry && (
                 <div className="dispute-pick__fields">

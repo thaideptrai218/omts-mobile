@@ -25,12 +25,12 @@ export const ROLES: Record<RoleKey, Role> = {
   zoneManager: {
     key: "zoneManager",
     label: "Quản lý vùng",
-    actions: ["water", "purchases", "suppliers", "workPlans", "assignments", "attendance", "myWork", "cycles", "seeding", "cultivationLog", "harvestPlans", "portWeighing", "materialUsage", "inputUses", "customers", "claims", "lotTrace", "trace"],
+    actions: ["water", "purchases", "suppliers", "workPlans", "assignments", "attendance", "myWork", "cycles", "seeding", "cultivationLog", "harvestPlans", "materialUsage", "inputUses", "customers", "claims", "lotTrace", "trace"],
   },
   staff: {
     key: "staff",
     label: "Nhân viên",
-    actions: ["myWork", "schedule", "water", "purchases", "suppliers", "assignments", "attendance", "cultivationLog", "portWeighing"],
+    actions: ["myWork", "schedule", "water", "purchases", "suppliers", "assignments", "attendance", "cultivationLog"],
   },
   accountant: {
     key: "accountant",

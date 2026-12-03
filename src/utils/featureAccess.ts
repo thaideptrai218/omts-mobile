@@ -20,8 +20,8 @@ export const FEATURE_ACCESS: Record<FeatureKey, Access> = {
   assignments: { functions: ["WORK_ASSIGNMENTS"] },
   attendance: { functions: ["ATTENDANCE"] },
   schedule: { functions: ["WORK_ASSIGNMENTS", "ATTENDANCE"] },
-  // Cân từng lồng (`api/harvest-lots/{id}/cages`) cần quyền sửa lô thu hoạch trong vùng (HarvestLots Edit), như việc cân lô.
-  portWeighing: { functions: ["HARVEST_LOTS"] },
+  // Phiếu cân chỉ Chủ HTX xem và cân (chốt 03/12/2026); thương lái có màn riêng (`weighSlips`).
+  portWeighing: { owner: true },
   // Kế hoạch thu hoạch: Chủ HTX và Quản lý vùng xem (HARVEST_PLANS View); ghi nhận thu cần thêm quyền ghi thu hoạch của vùng.
   harvestPlans: { functions: ["HARVEST_PLANS"] },
   salesOrders: { functions: ["PURCHASE_REQUESTS"] },

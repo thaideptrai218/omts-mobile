@@ -62,6 +62,7 @@ export type HarvestPlanLine = {
 export type HarvestLineWorkPlan = {
   id: string;
   code: string;
+  /** Staffing (chưa đủ người), Ready (đủ người), Locked (đã chốt lịch), InProgress, Completed, Cancelled. */
   status: string;
   requiredPeople: number;
   present: number;
@@ -172,11 +173,61 @@ export type SaveHarvestPlanLine = {
 /** Tạo kế hoạch (`POST api/harvest-plans`): mã để trống thì backend cấp KHT tiếp theo. */
 export type SaveHarvestPlan = { code: null; plannedAt: string; note: string | null; salesOrderIds: string[]; lines: SaveHarvestPlanLine[] };
 
+/** Một dòng đang có gửi lại khi sửa kế hoạch: luống rỗng, số người và người phụ trách null là giữ nguyên. */
+export type KeptHarvestPlanLine = {
+  id: string;
+  raftId: string;
+  laneNumbers: number[];
+  expectedCageCount: number | null;
+  note: string | null;
+  requiredPeople: null;
+  responsibleAccountId: null;
+};
+
+/**
+ * Sửa kế hoạch (`PUT api/harvest-plans/{id}`), thay toàn bộ: dòng không gửi lại là bị gỡ. `plannedAt` gửi lại đúng chuỗi server trả khi không dời lịch; dòng đã có lô hoặc đã bỏ luống
+ * phải y nguyên.
+ */
+export type UpdateHarvestPlan = {
+  code: string;
+  plannedAt: string;
+  note: string | null;
+  salesOrderIds: string[];
+  lines: (KeptHarvestPlanLine | SaveHarvestPlanLine)[];
+  rowVersion: string;
+};
+
 /** Ngày ("2026-11-30") và giờ ("07:00") theo giờ HTX. */
 export type PlanDayTime = { day: string; time: string };
 
 /** Một dòng trên form lập kế hoạch: chữ người dùng gõ, kiểm tra lúc lưu. */
-export type HarvestPlanLineDraft = { key: string; raftId: string; cages: string; people: string; responsible: string };
+export type HarvestPlanLineDraft = {
+  key: string;
+  raftId: string;
+  cages: string;
+  /** Người dùng đã tự gõ số lồng; chưa gõ thì ô lấy số gợi ý. */
+  typed: boolean;
+  people: string;
+  responsible: string;
+};
+
+/** Cần thu của một sản phẩm, cộng mọi đơn: số lồng (null khi có đơn không quy ra lồng được) và số lượng đặt bằng chữ. */
+export type ProductNeed = { productId: string; productName: string; cages: number | null; quantity: string };
+
+/** Phần kế hoạch lo được cho một sản phẩm: lồng đã thu, tổng (đã thu cộng dự kiến của bè chưa thu); `unknown` là có bè chưa ghi số dự kiến. */
+export type PlanProvided = { harvested: number; total: number; unknown: boolean };
+
+/** Một ô số lồng của form: chữ đã gõ (null là chưa gõ) và có nhận số gợi ý không. */
+export type CageRow = { key: string; productId: string | null; typed: string | null; suggest: boolean };
+
+/** Cần thu của các đơn đang gắn với kế hoạch. `closed` là mã các đơn đã hoàn thành, backend không quy ra lồng nữa nên không biết tổng. */
+export type PlanOrderNeeds = { drafts: HarvestPlanOrderDraft[]; closed: string[] };
+
+/** Đơn chọn để lập hay gắn vào kế hoạch; `planCode` là kế hoạch chưa hủy đang có của đơn (mỗi đơn chỉ một kế hoạch). */
+export type OrderForPlan = { draft: HarvestPlanOrderDraft; planId: string | null; planCode: string | null };
+
+/** Người đang phụ trách một chuyến, để chọn người khác cho kế hoạch mới. */
+export type BusyLeads = { planCode: string; people: HarvestPlanPerson[] };
 
 /** Nhân viên được phân công làm ở bè trong ngày, gợi ý làm người thu (`GET api/rafts/{id}/crew-suggestions`). */
 export type HarvestCrewMember = { id: string; code: string | null; name: string; attendance: string | null };
