@@ -1,7 +1,7 @@
 import type { NotificationView } from "@/features/notifications/models/Notification";
 import { describe, expect, it } from "vitest";
 
-import { kindOf, notificationTarget } from "@/features/notifications/utils/notificationKinds";
+import { canReadNotice, kindOf, notificationTarget } from "@/features/notifications/utils/notificationKinds";
 
 const notice = (type: string, over: Partial<NotificationView> = {}): NotificationView => ({
   id: "n1",
@@ -45,6 +45,14 @@ describe("the weighing sent back and forth between the cooperative and the trade
       expect(kindOf(n).body(n)).toBe("HTX chốt hộ phiếu L-B01-0212-P1. Lý do: hết pin.");
       expect(kindOf(lot(type)).body(lot(type))).toContain("L-B01-0212");
     }
+  });
+
+  it("keeps the notices of the cooperative's sheets from anyone but the Owner, also the old ones", () => {
+    for (const type of ["HARVEST_WEIGHING_DISPUTED", "HARVEST_WEIGHING_AGREED"]) {
+      expect(canReadNotice(lot(type), true)).toBe(true);
+      expect(canReadNotice(lot(type), false)).toBe(false);
+    }
+    for (const type of ["HARVEST_WEIGHING_SENT", "HARVEST_WEIGHING_CLOSED", "HARVEST_WEIGHING_REOPENED", "HARVEST_LOT_RECORDED"]) expect(canReadNotice(lot(type), false)).toBe(true);
   });
 
   it("does not open the cooperative's sheets for anyone but the Owner", () => {

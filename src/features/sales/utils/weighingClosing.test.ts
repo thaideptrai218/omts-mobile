@@ -1,7 +1,7 @@
 import type { TraderWeighingRow, WeighingSheetView } from "@/features/sales/models/LotWeighing";
 import { describe, expect, it } from "vitest";
 
-import { isRowClosed, lockClosed, mismatchLines, missingByTrader, needsClosing, rowNeedsClosing } from "@/features/sales/utils/weighingClosing";
+import { lockClosed, mismatchLines, missingByTrader, needsClosing, rowNeedsClosing } from "@/features/sales/utils/weighingClosing";
 import { rowStage, sortTraderRows } from "@/features/sales/utils/weighingDisputes";
 
 const cages = (...numbers: number[]) => numbers.map((number) => ({ id: `c${number}`, number, productId: null, kg: 40 as number | null, weighedAt: "" }));
@@ -27,14 +27,10 @@ describe("which sheets are closed", () => {
     expect(lockClosed(old)).toBe(old);
   });
 
-  it("reads the flag of a list row, or its closing", () => {
-    expect(isRowClosed({ closed: true })).toBe(true);
-    expect(isRowClosed({ closure: { closedAt: "2026-12-03T10:00:00+07:00" } })).toBe(true);
-    expect(isRowClosed({ closed: false, closure: null })).toBe(false);
-    expect(isRowClosed({})).toBe(false);
+  it("knows from the flag of a list row whether the server closes sheets", () => {
     expect(rowNeedsClosing({})).toBe(false);
     expect(rowNeedsClosing({ closed: false })).toBe(true);
-    expect(rowNeedsClosing({ closure: null })).toBe(true);
+    expect(rowNeedsClosing({ closed: true })).toBe(true);
   });
 
   it("does not put a closed sheet among those waiting for the trader", () => {

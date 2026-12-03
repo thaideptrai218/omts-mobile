@@ -88,9 +88,8 @@ describe("who a sheet is for and where it stands", () => {
     expect(sheetState(free("P2", { completed: true })).text).toBe("Đã hoàn tất");
     // Server có cờ chốt: đồng ý xong còn chờ Chủ HTX chốt; phiếu đã chốt thì hết việc, kể cả chốt hộ khi đang bị báo sai.
     expect(text({ completed: true, agreed: true, stage: "Agreed", closed: false })).toBe("Thương lái đã đồng ý, chờ bạn chốt");
-    expect(text({ completed: true, agreed: true, stage: "Agreed", closure: null })).toBe("Thương lái đã đồng ý, chờ bạn chốt");
     expect(text({ completed: true, agreed: true, stage: "Agreed", closed: true })).toBe("Đã chốt");
-    expect(text({ completed: true, stage: "AwaitingCooperative", closure: { closedAt: "2026-12-03T10:00:00+07:00", onBehalfReason: "hết pin" } })).toBe("Đã chốt hộ");
+    expect(text({ completed: true, stage: "AwaitingCooperative", closed: true })).toBe("Đã chốt");
     expect(text({ completed: true, agreed: true, closed: true, invoiced: true })).toBe("Đã có hóa đơn");
     expect(sheetState(free("P2", { completed: true, closed: false })).text).toBe("Đã hoàn tất");
   });

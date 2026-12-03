@@ -21,13 +21,8 @@ export const lockClosed = (sheet: WeighingSheetView): WeighingSheetView =>
     ? { ...sheet, canEdit: false, canChangeOrder: false, canMoveCages: false, canAgree: false, canDispute: false, needsAgreement: false, stage: sheet.stage === null ? null : "Agreed" }
     : sheet;
 
-type Closable = Pick<WeighingSheetRow | TraderWeighingRow, "closed" | "closure">;
-
-/** Dòng của danh sách phiếu đã chốt. */
-export const isRowClosed = (row: Closable): boolean => row.closed === true || !!row.closure;
-
 /** Server có gửi cờ đã chốt trong danh sách: phiếu đồng ý xong còn chờ Chủ HTX chốt. */
-export const rowNeedsClosing = (row: Closable): boolean => row.closed !== undefined || row.closure !== undefined;
+export const rowNeedsClosing = (row: Pick<WeighingSheetRow | TraderWeighingRow, "closed">): boolean => row.closed !== undefined;
 
 /** Lồng HTX đã cân mà thương lái chưa nhập: còn thiếu thì thương lái chưa thấy kg của HTX. */
 export function missingByTrader(sheet: Pick<WeighingSheetView, "cages" | "traderCages">): number[] {

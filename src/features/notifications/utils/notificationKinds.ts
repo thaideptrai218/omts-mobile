@@ -344,8 +344,9 @@ export const KINDS: Record<string, Kind> = {
     tone: "success",
     to: page("/manage/weighings"),
   },
-  // Số cân gửi qua lại giữa HTX và thương lái (chốt 02/12/2026): server gửi sẵn cả câu tiếng Việt trong `text`, không thêm mã MSG mới. `relatedRecordId` của số cân gửi thương lái
-  // là id phiếu cân; của báo lồng sai và đồng ý (gửi HTX) là id lô, mở danh sách phiếu của lô.
+  // Số cân gửi qua lại giữa HTX và thương lái (chốt 02/12/2026): server gửi sẵn cả câu tiếng Việt trong `text`, không thêm mã MSG mới. `relatedRecordId` của thông báo gửi thương lái
+  // (gửi số cân, chốt, mở lại) là id phiếu cân; của báo lồng sai và đồng ý (gửi Chủ HTX) là id lô, mở danh sách phiếu của lô. `relatedRecordType` đều là HarvestLot và
+  // `relatedRecordCode` đều là mã lô, nên chỉ phân biệt được theo loại thông báo.
   HARVEST_WEIGHING_SENT: {
     title: "HTX gửi số cân",
     body: (n) => text(n, "text") || `HTX đã gửi số cân lô ${n.relatedRecordCode ?? ""}. Mời bạn đối chiếu từng lồng rồi đồng ý.`,
@@ -370,14 +371,14 @@ export const KINDS: Record<string, Kind> = {
   // Chốt và mở lại phiếu cân (chốt 03/12/2026): gửi thương lái, câu của máy chủ kèm lý do nếu chốt hộ hoặc mở lại; mở đúng phiếu của thương lái.
   HARVEST_WEIGHING_CLOSED: {
     title: "HTX chốt phiếu cân",
-    body: (n) => text(n, "text") || `HTX đã chốt phiếu cân ${n.relatedRecordCode ?? ""}. Bấm để xem.`,
+    body: (n) => text(n, "text") || `HTX đã chốt phiếu cân lô ${n.relatedRecordCode ?? ""}. Bấm để xem.`,
     icon: "zi-check-circle",
     tone: "success",
     to: recordPage("/account/weighings", "/account/weighings"),
   },
   HARVEST_WEIGHING_REOPENED: {
     title: "HTX mở lại phiếu cân",
-    body: (n) => text(n, "text") || `HTX đã mở lại phiếu cân ${n.relatedRecordCode ?? ""}. Mời bạn đối chiếu và đồng ý lại.`,
+    body: (n) => text(n, "text") || `HTX đã mở lại phiếu cân lô ${n.relatedRecordCode ?? ""}. Mời bạn đối chiếu và đồng ý lại.`,
     icon: "zi-warning",
     tone: "warning",
     to: recordPage("/account/weighings", "/account/weighings"),
@@ -522,6 +523,12 @@ export const KINDS: Record<string, Kind> = {
 export const OTHER: Kind = { title: "Thông báo mới", body: () => "Bạn có một thông báo mới từ HTX.", icon: "zi-notif", tone: "neutral" };
 
 export const kindOf = (n: N) => KINDS[n.type] ?? OTHER;
+
+/** Thông báo phiếu cân chỉ dành cho Chủ HTX (chốt 03/12/2026). */
+const OWNER_ONLY_TYPES = ["HARVEST_WEIGHING_DISPUTED", "HARVEST_WEIGHING_AGREED"];
+
+/** Thông báo người này được đọc. Server bản cũ gửi thông báo phiếu cân cho cả Quản lý vùng và giữ lại thông báo đã gửi, nên app không hiện chúng cho ai ngoài Chủ HTX. */
+export const canReadNotice = (n: N, owner: boolean): boolean => owner || !OWNER_ONLY_TYPES.includes(n.type);
 
 /**
  * Màn mở ra khi bấm thông báo; null khi loại này chưa có màn trên điện thoại. Phiếu cân phía HTX chỉ Chủ HTX xem được (chốt 03/12/2026): người khác nhận thông báo cân

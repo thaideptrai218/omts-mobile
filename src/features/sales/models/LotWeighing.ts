@@ -187,9 +187,8 @@ export type WeighingSheetRow = {
   rowVersion: string;
   orderKg: number | null;
   weighedByName: string | null;
-  /** Phiếu đã chốt; server bản cũ chưa gửi. Tên cờ trong danh sách chưa chốt với backend nên nhận cả `closure`. */
+  /** Phiếu đã chốt; server bản cũ chưa gửi. Danh sách chỉ có cờ này, giờ chốt và lý do chốt hộ (`closure`) nằm ở chi tiết phiếu. */
   closed?: boolean;
-  closure?: WeighingClosure | null;
 };
 
 /** Các phiếu cân của một lô (`GET api/harvest-lots/{lotId}/sheets`) và số đếm của cả lô. Mọi phiếu cộng lại không cân quá `harvestedCages` lồng. */
@@ -401,9 +400,8 @@ export type TraderWeighingRow = {
   needsAgreement: boolean;
   invoiced: boolean;
   stage: WeighingStage | null;
-  /** Như `WeighingSheetRow`. */
+  /** Như `WeighingSheetRow`. Phiếu đã chốt thì `agreed` cũng true, kể cả khi chốt hộ: luôn xét `closed` trước. */
   closed?: boolean;
-  closure?: WeighingClosure | null;
 };
 
 export type TraderWeighingPage = Paged<TraderWeighingRow>;

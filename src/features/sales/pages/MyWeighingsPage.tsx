@@ -7,7 +7,7 @@ import { ManagePage } from "@/components/ManagePage/ManagePage";
 import PagedList from "@/components/PagedList/PagedList";
 import { Row } from "@/components/Row/Row";
 import { myWeighings } from "@/features/sales/services/lotWeighingService";
-import { isRowClosed, rowNeedsClosing } from "@/features/sales/utils/weighingClosing";
+import { rowNeedsClosing } from "@/features/sales/utils/weighingClosing";
 import { rowStage } from "@/features/sales/utils/weighingDisputes";
 import { usePaged } from "@/hooks/usePaged";
 import { dateTime, num } from "@/utils/format";
@@ -15,7 +15,7 @@ import { dateTime, num } from "@/utils/format";
 /** Nhãn việc của một phiếu theo bước của số cân gửi qua lại (chốt 02/12/2026): có chữ, không chỉ dựa vào màu. */
 function rowBadge(row: TraderWeighingRow) {
   if (row.invoiced) return <Badge text="Đã có hóa đơn" tone="success" />;
-  if (isRowClosed(row)) return <Badge text={row.closure?.onBehalfReason ? "HTX đã chốt hộ" : "HTX đã chốt"} tone="success" />;
+  if (row.closed) return <Badge text="HTX đã chốt" tone="success" />;
   switch (rowStage(row)) {
     case "Agreed": return <Badge text={rowNeedsClosing(row) ? "Đã đồng ý, chờ HTX chốt" : "Đã đồng ý"} tone="success" />;
     case "AwaitingTrader": return <Badge text="HTX gửi số cân, chờ bạn" tone="warning" />;
