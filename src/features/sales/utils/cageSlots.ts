@@ -64,14 +64,17 @@ export function kgGap(cooperative: number | null, trader: number | null): string
  * Các dòng của lưới phiếu cân: mở sẵn `slots` ô (xem `sheetSlots`), thêm lồng đã có ở một trong hai bên, đang lưu, hoặc người cân vừa thêm (`opened`).
  * Lồng số N của hai bên đặt cạnh nhau theo SỐ LỒNG, không theo thứ tự cân. Dòng có `marks` nằm trên cùng. Hai bên lệch kg thì luôn báo;
  * một bên chưa cân thì chỉ báo khi HTX đã gửi số cân (đang cân dở thì thiếu là bình thường) và bên đó có cân lồng khác (thương lái không cân cùng thì không báo từng dòng).
+ * `mismatched` theo `mismatchedCages` của server, trừ lồng vừa được sửa khớp mà đang lưu.
+ * `locked`: phiếu đã khóa thì ô chỉ hiện số đã lưu, số của thao tác chưa lưu được xem ở dòng lỗi của lồng.
  */
-export function gridRows({ sheet, side, slots, pending, opened, marks }: {
-  sheet: Pick<WeighingSheetView, "cages" | "traderCages" | "traderName" | "stage">;
+export function gridRows({ sheet, side, slots, pending, opened, marks, locked = false }: {
+  sheet: Pick<WeighingSheetView, "cages" | "traderCages" | "traderName" | "stage" | "mismatchedCages">;
   side: WeighingSide;
   slots: number;
   pending: readonly PendingCage[];
   opened: number[];
   marks: Map<number, string>;
+  locked?: boolean;
 }): CageGridRow[] {
   const paired = side === "trader" || sheet.traderName !== null;
   const byNumber = (cages: CompareCage[]) => new Map(cages.map((c) => [c.number, c]));
@@ -83,18 +86,19 @@ export function gridRows({ sheet, side, slots, pending, opened, marks }: {
   ]);
   const reportMissing = paired && sheet.stage !== null && sheet.stage !== "Weighing" && own.size > 0 && other.size > 0;
   const [me, them] = side === "trader" ? ["Bạn", "HTX"] : ["HTX", "Thương lái"];
+  const wrong = new Set(sheet.mismatchedCages ?? []);
 
   const rows = [...numbers].sort((a, b) => a - b).map((number): CageGridRow => {
     const mine = own.get(number) ?? null;
     const theirs = other.get(number) ?? null;
     const write = writes.get(number) ?? null;
-    const kg = write && write.kind !== "remove" ? write.kg : mine?.kg ?? null;
+    const kg = !locked && write && write.kind !== "remove" ? write.kg : mine?.kg ?? null;
     const weighed = kg !== null || mine !== null;
     let note = "";
     if (weighed && theirs) note = kgGap(kg, theirs.kg);
     else if (reportMissing && weighed) note = `${them} chưa cân lồng này`;
     else if (reportMissing && theirs) note = `${me} chưa cân lồng này`;
-    return { number, own: mine, other: theirs, kg, write, note, mark: marks.get(number) ?? "" };
+    return { number, own: mine, other: theirs, kg, write, note, mismatched: note !== "" && wrong.has(number), mark: marks.get(number) ?? "" };
   });
   return highlightedFirst(rows, marks);
 }

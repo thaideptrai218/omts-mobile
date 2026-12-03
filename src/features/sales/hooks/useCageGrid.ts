@@ -1,5 +1,5 @@
 import type { CageDraft, CageGridRow, PendingCage, WeighingSheetView, WeighingSide } from "@/features/sales/models/LotWeighing";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { cageKg, gridRows, kgInput, kgText, nextNumber, sameKg } from "@/features/sales/utils/cageSlots";
@@ -22,13 +22,15 @@ type GridQueue = {
  * Lưới ô cân của phiếu cân (chốt 02/12/2026): mở sẵn `slots` ô (xem `sheetSlots`), gõ kg vào ô nào là cân lồng đó. Ô được đưa vào hàng đợi lưu khi bấm "Tiếp" trên bàn phím (con trỏ nhảy sang
  * ô trống kế tiếp) hoặc khi rời ô. Xóa trắng một ô đã lưu là xóa lồng, hỏi lại trước. Số đang gõ nằm ở `drafts` cho tới khi vào hàng đợi; gõ sai thì ở lại kèm lý do.
  * Trong lúc gõ mà máy khác vừa cân hoặc xóa đúng lồng đó thì không ghi đè: hiện số mới kèm lời báo (`notices`) để người cân quyết định.
+ * `editable`: phiếu còn sửa được; phiếu vừa khóa (bên kia chốt, lập hóa đơn) lúc đang gõ dở thì số chưa lưu được ghi lại thành lời báo ở lồng đó, không mất lặng lẽ.
  * `full`: lô đã cân đủ số lồng đã thu nên ô trống không nhận số nữa (chỉ phía HTX); ô đã cân vẫn sửa được.
  */
-export function useCageGrid({ side, sheet, slots, full = false, queue, marks }: {
+export function useCageGrid({ side, sheet, slots, full = false, editable, queue, marks }: {
   side: WeighingSide;
   sheet: WeighingSheetView | null;
   slots: number;
   full?: boolean;
+  editable: boolean;
   queue: GridQueue;
   marks: Map<number, string>;
 }) {
@@ -40,7 +42,7 @@ export function useCageGrid({ side, sheet, slots, full = false, queue, marks }: 
   // Bản mới nhất ngay lập tức: "Tiếp" lưu ô rồi chuyển tiêu điểm, việc rời ô chạy trước khi React vẽ lại nên không được đọc số cũ.
   const draftsNow = useRef(drafts);
 
-  const rows = sheet ? gridRows({ sheet, side, slots, pending: queue.pending, opened: [...opened, ...Object.keys(drafts).map(Number)], marks }) : [];
+  const rows = sheet ? gridRows({ sheet, side, slots, pending: queue.pending, opened: [...opened, ...Object.keys(drafts).map(Number)], marks, locked: !editable }) : [];
   const rowsNow = useRef(rows);
   rowsNow.current = rows;
 
@@ -61,6 +63,23 @@ export function useCageGrid({ side, sheet, slots, full = false, queue, marks }: 
       return next;
     });
 
+  const editableNow = useRef(editable);
+  editableNow.current = editable;
+
+  useEffect(() => {
+    const left = Object.entries(draftsNow.current);
+    if (editable || left.length === 0) return;
+    draftsNow.current = {};
+    setDrafts({});
+    setRemoving(null);
+    // Dòng đang gõ vẫn hiện để người cân thấy lời báo.
+    setOpened((current) => [...current, ...left.map(([number]) => Number(number))]);
+    setNotices((current) => ({
+      ...current,
+      ...Object.fromEntries(left.filter(([, draft]) => draft.text).map(([number, draft]) => [number, `Lồng ${number}: phiếu vừa khóa, số ${draft.text} kg bạn gõ chưa lưu.`])),
+    }));
+  }, [editable]);
+
   const type = (row: CageGridRow, text: string) => {
     const started = draftsNow.current[row.number];
     setDraft(row.number, { text: kgInput(text), weighed: started ? started.weighed : row.own !== null, base: started ? started.base : row.own?.kg ?? null, error: "" });
@@ -72,6 +91,8 @@ export function useCageGrid({ side, sheet, slots, full = false, queue, marks }: 
     const draft = draftsNow.current[number];
     const row = rowsNow.current.find((r) => r.number === number);
     if (!draft || !row) return true;
+    // Phiếu vừa khóa: rời ô không gửi nữa, số đang gõ được báo lại ở lồng.
+    if (!editableNow.current) return false;
     // Lồng đang có một lần ghi chưa xong: chờ xong rồi mới nhận số mới.
     if (row.write) return false;
     const own = row.own;

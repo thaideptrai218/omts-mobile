@@ -1,12 +1,14 @@
 import type {
-  AddLotCage, AgreeLotWeighing, ChangeSheetOrder, CompleteLotWeighing, CreateWeighingSheet, DisputeLotWeighing, LotWeighed, LotWeighingSummary, MoveLotCage, SheetScreen,
-  TraderWeighingPage, UpdateLotCage, WeighingLotFilter, WeighingLotPage, WeighingSheetView,
+  AddLotCage, AgreeLotWeighing, ChangeSheetOrder, CloseLotWeighing, CompleteLotWeighing, CreateWeighingSheet, DisputeLotWeighing, LotWeighed, LotWeighingSummary, MoveLotCage,
+  ReopenLotWeighing, SheetScreen, TraderWeighingPage, UpdateLotCage, WeighingLotFilter, WeighingLotPage, WeighingSheetView,
 } from "@/features/sales/models/LotWeighing";
 
+import { lockClosed } from "@/features/sales/utils/weighingClosing";
 import { sortTraderRows } from "@/features/sales/utils/weighingDisputes";
 import { api } from "@/services/httpClient";
 
-const sheetApi = (path: string, options?: Parameters<typeof api>[1]) => api<WeighingSheetView>(path, options);
+/** Mọi câu trả lời là một phiếu cân đều đi qua đây: phiếu đã chốt thì khóa ngay. */
+const sheetApi = (path: string, options?: Parameters<typeof api>[1]) => api<WeighingSheetView>(path, options).then(lockClosed);
 
 /** Đường dẫn của một phiếu cân ở phía HTX. */
 const sheetPath = (lotId: string, sheetId: string) => `/api/harvest-lots/${lotId}/sheets/${sheetId}`;
@@ -52,13 +54,21 @@ export const moveCage = (lotId: string, sheetId: string, cageId: string, body: M
  */
 export const completeWeighing = (lotId: string, sheetId: string, body: CompleteLotWeighing) => api<LotWeighed>(`${sheetPath(lotId, sheetId)}/weigh`, { method: "POST", body });
 
+/** Chốt phiếu cân, hoặc chốt hộ thương lái kèm lý do (chỉ Chủ HTX, chốt 03/12/2026). Xong thì màn hình đọc lại phiếu. */
+export const closeWeighing = (lotId: string, sheetId: string, body: CloseLotWeighing) =>
+  api<unknown>(`${sheetPath(lotId, sheetId)}/weighing/close`, { method: "POST", body }).then(() => true);
+
+/** Mở lại phiếu đã chốt kèm lý do (chỉ Chủ HTX); phiếu đã có hóa đơn thì server từ chối. */
+export const reopenWeighing = (lotId: string, sheetId: string, body: ReopenLotWeighing) =>
+  api<unknown>(`${sheetPath(lotId, sheetId)}/weighing/reopen`, { method: "POST", body }).then(() => true);
+
 /** Phiếu cân của thương lái đang đăng nhập: chỉ phiếu của đơn của mình, mới thu trước; phiếu HTX đang chờ mình lên đầu trang. */
 export const myWeighings = (page: number) =>
   api<TraderWeighingPage>(`/api/me/weighings?page=${page}&pageSize=20`).then((result) => ({ ...result, items: sortTraderRows(result.items) }));
 
 export const myWeighingSheet = (sheetId: string) => sheetApi(`/api/me/weighings/${sheetId}`);
 
-/** Thương lái tự cân một lồng bên cạnh HTX; số của HTX vẫn là số chính thức. */
+/** Thương lái tự cân một lồng bên cạnh HTX, cùng một cái cân: hai bên phải trùng kg. */
 export const addMyCage = (sheetId: string, body: AddLotCage) => sheetApi(`/api/me/weighings/${sheetId}/cages`, { method: "POST", body });
 
 export const updateMyCage = (sheetId: string, cageId: string, body: UpdateLotCage) =>
@@ -66,7 +76,7 @@ export const updateMyCage = (sheetId: string, cageId: string, body: UpdateLotCag
 
 export const removeMyCage = (sheetId: string, cageId: string) => sheetApi(`/api/me/weighings/${sheetId}/cages/${cageId}`, { method: "DELETE" });
 
-/** "Đồng ý số cân": thương lái đồng ý theo số HTX đã hoàn tất; chưa đồng ý thì HTX không lập được hóa đơn cho phiếu. */
+/** "Đồng ý số cân": thương lái đồng ý khi hai bên khớp từng lồng; rồi Chủ HTX chốt phiếu mới lập được hóa đơn. */
 export const agreeWeighing = (sheetId: string, body: AgreeLotWeighing) => sheetApi(`/api/me/weighings/${sheetId}/agree`, { method: "POST", body });
 
 /** "Báo lồng cân sai" (chốt 02/12/2026): các lồng sai kèm số kg thương lái cân được và ghi chú; HTX cân lại hoặc giữ số rồi gửi lại. */

@@ -11,6 +11,7 @@ import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
 import { OrderPickSheet } from "@/features/sales/components/OrderPickSheet/OrderPickSheet";
+import SalesGate from "@/features/sales/components/SalesGate/SalesGate";
 import { useSheetRefresh } from "@/features/sales/hooks/useSheetRefresh";
 import { createSheet, lotSheets } from "@/features/sales/services/lotWeighingService";
 import { isLotClosed, lotStatusLabel } from "@/features/sales/utils/lotStatus";
@@ -26,9 +27,13 @@ const weighedText = (sheet: WeighingSheetRow) =>
 
 /**
  * Các phiếu cân của một lô (chốt 03/12/2026, OMTS-223): mỗi phiếu cho một đơn, thêm phiếu cho hàng chưa gắn đơn; bấm vào phiếu mới ra lưới lồng. Số lồng đã thu là của cả lô:
- * mọi phiếu cộng lại không cân quá số đó. Chủ HTX tạo phiếu cho đơn (`canCreateOrderSheet`); đổi đơn và xóa phiếu nằm trong từng phiếu. Danh sách tự cập nhật.
+ * mọi phiếu cộng lại không cân quá số đó. Chủ HTX tạo phiếu cho đơn (`canCreateOrderSheet`); đổi đơn và xóa phiếu nằm trong từng phiếu. Danh sách tự cập nhật. Chỉ Chủ HTX xem được phiếu cân.
  */
 export default function LotSheetsPage() {
+  return <SalesGate mode="owner"><LotSheets /></SalesGate>;
+}
+
+function LotSheets() {
   const { lotId = "" } = useParams();
   const lot = useLoad(() => lotSheets(lotId), [lotId]);
   const navigate = useNavigate();
@@ -65,7 +70,7 @@ export default function LotSheetsPage() {
               <Facts items={[
                 ["Lô", data.lotCode],
                 ["Trạng thái lô", lotStatusLabel(data.statusId, data.status).text],
-                ["Kg đã chốt", data.weighedKg !== null ? num(data.weighedKg, "kg") : null],
+                ["Kg đã hoàn tất", data.weighedKg !== null ? num(data.weighedKg, "kg") : null],
               ]} />
               <div className="card weighing-total">
                 <p className="weighing-total__value">{num(data.cagesKg, "kg")}</p>

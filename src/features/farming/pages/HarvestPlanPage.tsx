@@ -59,9 +59,9 @@ function weighPath(p: HarvestPlan): string | null {
 }
 
 /**
- * Một kế hoạch thu hoạch: tiến độ, các đơn được phục vụ và từng bè. Bè chờ thu có nút "Ghi nhận thu hoạch"; bè đã thu hiện lô và nút
- * "Cân lô này" sang phiếu cân của lô. Mỗi bè có kế hoạch ngày làm riêng để mời người; mọi bè đủ người thì Chủ HTX bấm "Chốt kế hoạch" (chỉ hiện khi
- * backend cho phép). Chủ HTX thấy cần thu theo tổng các đơn và gắn thêm đơn được khi kế hoạch còn mở. Kế hoạch tự hoàn thành khi mọi bè xong, lúc đó có nút "Cân ngay" ở cuối trang.
+ * Một kế hoạch thu hoạch: tiến độ, các đơn được phục vụ và từng bè. Bè chờ thu có nút "Ghi nhận thu hoạch"; bè đã thu hiện lô; Chủ HTX có nút
+ * "Cân lô này" sang phiếu cân của lô (phiếu cân chỉ Chủ HTX xem). Mỗi bè có kế hoạch ngày làm riêng để mời người; mọi bè đủ người thì Chủ HTX bấm "Chốt kế hoạch" (chỉ hiện khi
+ * backend cho phép). Chủ HTX thấy cần thu theo tổng các đơn và gắn thêm đơn được khi kế hoạch còn mở. Kế hoạch tự hoàn thành khi mọi bè xong, lúc đó Chủ HTX có nút "Cân ngay" ở cuối trang.
  */
 export default function HarvestPlanPage() {
   const { id = "" } = useParams();
@@ -80,7 +80,7 @@ export default function HarvestPlanPage() {
   };
 
   const steps = (p: HarvestPlan) => (Object.keys(STEPS) as HarvestPlanStep[]).filter((s) => p.allowedActions.includes(ACTION_OF[s]));
-  const weigh = plan.data ? weighPath(plan.data) : null;
+  const weigh = plan.data && owner ? weighPath(plan.data) : null;
 
   return (
     <ManagePage
@@ -137,7 +137,7 @@ export default function HarvestPlanPage() {
               <Section title="Các bè cần thu">
                 <div className="form">
                   {p.lines.map((line) => (
-                    <LineCard key={line.id} plan={p} line={line} busy={busy} onSkip={() => setSkipping(line)}
+                    <LineCard key={line.id} plan={p} line={line} owner={owner} busy={busy} onSkip={() => setSkipping(line)}
                       onUnskip={async () => {
                         const lanes = line.lanes.filter((l) => l.state === "Skipped").map((l) => l.laneNumber);
                         const next = await run(() => unskipPlanLanes(p.id, line.id, lanes), "Đã đưa các luống trở lại kế hoạch.");
@@ -165,7 +165,7 @@ function staffingText(present: number, required: number | null, ready: boolean, 
 }
 
 /** Một bè của kế hoạch: luống, sản phẩm, số lồng dự kiến, người thu (kế hoạch ngày làm của bè), lô đã thu và các nút của bè. */
-function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; line: HarvestPlanLine; busy: boolean; onSkip: () => void; onUnskip: () => void }) {
+function LineCard({ plan, line, owner, busy, onSkip, onUnskip }: { plan: HarvestPlan; line: HarvestPlanLine; owner: boolean; busy: boolean; onSkip: () => void; onUnskip: () => void }) {
   const navigate = useNavigate();
   const label = lineLabel(line);
   const open = line.state === "Open";
@@ -213,9 +213,11 @@ function LineCard({ plan, line, busy, onSkip, onUnskip }: { plan: HarvestPlan; l
           <p className="form__hint">
             Lô {line.lot.lotCode} · {num(line.lot.cageCount, "lồng")} · thu lúc {dateTime(line.lot.harvestedAt)}
           </p>
-          <Button fullWidth size="large" onClick={() => navigate(`/manage/weighings/${line.lot!.id}`)}>
-            Cân lô này
-          </Button>
+          {owner && (
+            <Button fullWidth size="large" onClick={() => navigate(`/manage/weighings/${line.lot!.id}`)}>
+              Cân lô này
+            </Button>
+          )}
         </>
       )}
       {canHarvest && (hasPlanned || line.lanes.length === 0) && (

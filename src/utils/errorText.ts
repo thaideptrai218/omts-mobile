@@ -343,7 +343,14 @@ const WEIGHING_REASON: Record<string, string | ((d: ProblemDetails) => string)> 
   // Đơn từ yêu cầu mua chưa nhận đơn thì phiếu cân của đơn chưa cân được (chốt 02/12/2026).
   REQUEST_NOT_ACCEPTED: (d) => `Yêu cầu mua ${String(d.requestCode ?? "")} chưa được nhận đơn. Chủ HTX nhận đơn trước rồi mới cân.`,
   PLAN_ORDER_INVOICED: "Đơn đã có hóa đơn trong kế hoạch nên không gỡ được.",
-  WEIGHING_NOT_AGREED: (d) => `Thương lái chưa đồng ý số cân của ${d.sheetCode ? `phiếu ${String(d.sheetCode)}` : `lô ${String(d.lotCode ?? "")}`}, nên chưa lập hóa đơn được.`,
+  WEIGHING_NOT_AGREED: (d) => `Thương lái chưa đồng ý số cân${d.sheetCode ? ` của phiếu ${String(d.sheetCode)}` : d.lotCode ? ` của lô ${String(d.lotCode)}` : ""}.`,
+  // Khớp từng lồng rồi chốt phiếu (chốt 03/12/2026).
+  TRADER_NOT_FINISHED: "Bạn chưa nhập đủ các lồng HTX đã cân.",
+  CAGES_NOT_MATCHING: (d) => `Còn lồng chưa khớp giữa hai bên${Array.isArray(d.cageNumbers) && d.cageNumbers.length > 0 ? `: ${d.cageNumbers.map(String).join(", ")}` : ""}.`,
+  WEIGHING_NOT_COMPLETED: "Hãy hoàn tất phiếu cân trước khi chốt.",
+  WEIGHING_LOCKED: "Phiếu cân đã chốt, cần mở lại mới sửa được.",
+  WEIGHING_NOT_CLOSED: "Phiếu cân chưa chốt.",
+  NO_TRADER: "Phiếu không có thương lái nên không cần chốt.",
   LOT_FOR_ANOTHER_ORDER: "Kg đang giữ cho đơn khác.",
 };
 

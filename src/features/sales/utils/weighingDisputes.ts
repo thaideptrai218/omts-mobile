@@ -12,9 +12,9 @@ import { num } from "@/utils/format";
 /** Số kg tính theo gam để so, tránh sai số của số thập phân (kg có tối đa 3 chữ số sau dấu phẩy). */
 const grams = (kg: number) => Math.round(kg * 1000);
 
-/** Bước của một dòng "Phiếu cân của tôi"; không có `stage` thì suy ra từ việc đồng ý và lúc HTX gửi. */
-export const rowStage = (row: Pick<TraderWeighingRow, "stage" | "agreed" | "weighedAt">): WeighingStage =>
-  row.stage ?? (row.agreed ? "Agreed" : row.weighedAt === null ? "Weighing" : "AwaitingTrader");
+/** Bước của một dòng "Phiếu cân của tôi"; phiếu đã chốt thì xong, không có `stage` thì suy ra từ việc đồng ý và lúc HTX gửi. */
+export const rowStage = (row: Pick<TraderWeighingRow, "stage" | "agreed" | "weighedAt" | "closed" | "closure">): WeighingStage =>
+  row.closed || row.closure ? "Agreed" : row.stage ?? (row.agreed ? "Agreed" : row.weighedAt === null ? "Weighing" : "AwaitingTrader");
 
 /** Phiếu HTX đã gửi số cân và đang chờ thương lái lên đầu trang; các phiếu khác giữ thứ tự của server (mới thu trước). */
 export const sortTraderRows = (rows: TraderWeighingRow[]): TraderWeighingRow[] =>

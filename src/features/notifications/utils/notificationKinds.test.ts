@@ -32,10 +32,26 @@ describe("the weighing sent back and forth between the cooperative and the trade
 
   it("opens the trader's sheet for a weighing sent, and the sheets of the lot for a report or an agreement", () => {
     // Số cân gửi cho thương lái mang id phiếu; báo sai và đồng ý gửi cho HTX mang id lô (mở danh sách phiếu của lô).
-    expect(notificationTarget(lot("HARVEST_WEIGHING_SENT", { relatedRecordId: "sheet-2" }))).toBe("/account/weighings/sheet-2");
-    expect(notificationTarget(lot("HARVEST_WEIGHING_DISPUTED"))).toBe("/manage/weighings/lot-1");
-    expect(notificationTarget(lot("HARVEST_WEIGHING_AGREED"))).toBe("/manage/weighings/lot-1");
+    expect(notificationTarget(lot("HARVEST_WEIGHING_SENT", { relatedRecordId: "sheet-2" }), true)).toBe("/account/weighings/sheet-2");
+    expect(notificationTarget(lot("HARVEST_WEIGHING_DISPUTED"), true)).toBe("/manage/weighings/lot-1");
+    expect(notificationTarget(lot("HARVEST_WEIGHING_AGREED"), true)).toBe("/manage/weighings/lot-1");
     expect(kindOf(lot("HARVEST_WEIGHING_AGREED")).title).toBe("Thương lái đồng ý số cân");
+  });
+
+  it("opens the trader's sheet when it is closed or reopened, with the reason the server wrote", () => {
+    for (const type of ["HARVEST_WEIGHING_CLOSED", "HARVEST_WEIGHING_REOPENED"]) {
+      const n = lot(type, { relatedRecordId: "sheet-2", messageParams: { text: "HTX chốt hộ phiếu L-B01-0212-P1. Lý do: hết pin." } });
+      expect(notificationTarget(n, false)).toBe("/account/weighings/sheet-2");
+      expect(kindOf(n).body(n)).toBe("HTX chốt hộ phiếu L-B01-0212-P1. Lý do: hết pin.");
+      expect(kindOf(lot(type)).body(lot(type))).toContain("L-B01-0212");
+    }
+  });
+
+  it("does not open the cooperative's sheets for anyone but the Owner", () => {
+    expect(notificationTarget(lot("HARVEST_WEIGHING_DISPUTED"), false)).toBeNull();
+    expect(notificationTarget(lot("HARVEST_WEIGHING_AGREED"), false)).toBeNull();
+    expect(notificationTarget(lot("HARVEST_LOT_RECORDED"), false)).toBeNull();
+    expect(notificationTarget(lot("HARVEST_LOT_RECORDED"), true)).toBe("/manage/weighings");
   });
 });
 
@@ -43,13 +59,13 @@ describe("work-day plan notifications for an employee", () => {
   it("titles an unsuccessful invitation and opens the invitations screen on that plan", () => {
     const n = notice("WORK_DAY_PLAN_UNSUCCESSFUL");
     expect(kindOf(n).title).toBe("Lời mời không thành công");
-    expect(notificationTarget(n)).toBe("/account/work-invitations?plan=plan-1");
+    expect(notificationTarget(n, true)).toBe("/account/work-invitations?plan=plan-1");
   });
 
   it("titles a changed plan and opens the invitations screen on that plan", () => {
     const n = notice("WORK_DAY_PLAN_CHANGED");
     expect(kindOf(n).title).toBe("Lịch làm việc thay đổi");
-    expect(notificationTarget(n)).toBe("/account/work-invitations?plan=plan-1");
+    expect(notificationTarget(n, true)).toBe("/account/work-invitations?plan=plan-1");
   });
 
   it("keeps the server sentence when there is one and falls back to a Vietnamese line", () => {

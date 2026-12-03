@@ -7,6 +7,7 @@ import { Chips } from "@/components/Chips/Chips";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import PagedList from "@/components/PagedList/PagedList";
 import { Row } from "@/components/Row/Row";
+import SalesGate from "@/features/sales/components/SalesGate/SalesGate";
 import { listWeighingLots } from "@/features/sales/services/lotWeighingService";
 import { lotState } from "@/features/sales/utils/weighingSheets";
 import { usePaged } from "@/hooks/usePaged";
@@ -26,9 +27,14 @@ const EMPTY: Record<WeighingLotFilter, [string, string | undefined]> = {
 
 /**
  * Cân tại cảng (chốt 24/11/2026, OMTS-227; theo phiếu cân từ 03/12/2026, OMTS-223): chọn lô để xem các phiếu cân, rồi chọn phiếu để cân từng lồng. Lô tính là đã cân khi phiếu đầu tiên hoàn tất,
- * nên nhãn của lô ghi rõ còn phiếu chưa xong. "Bị báo sai" gom các lô thương lái báo lồng cân sai còn chờ HTX trả lời (chốt 02/12/2026). Backend chỉ trả lô trong vùng người dùng phụ trách.
+ * nên nhãn của lô ghi rõ còn phiếu chưa xong. "Bị báo sai" gom các lô thương lái báo lồng cân sai còn chờ HTX trả lời (chốt 02/12/2026). Chỉ Chủ HTX cân và xem phiếu cân
+ * (chốt 03/12/2026).
  */
 export default function WeighingsPage() {
+  return <SalesGate mode="owner"><WeighingLots /></SalesGate>;
+}
+
+function WeighingLots() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<WeighingLotFilter>("waiting");
   const fetchPage = useCallback((page: number) => listWeighingLots(filter, page), [filter]);
@@ -36,7 +42,7 @@ export default function WeighingsPage() {
 
   return (
     <ManagePage title="Cân tại cảng">
-      <p className="form__intro">Chọn lô vừa thu, rồi chọn phiếu cân của đơn. Cân từng lồng, mỗi lồng lưu ngay; cân xong bấm "Hoàn tất" để chốt số kg của phiếu.</p>
+      <p className="form__intro">Chọn lô vừa thu, rồi chọn phiếu cân của đơn. Cân từng lồng, mỗi lồng lưu ngay; cân xong bấm "Hoàn tất" để lấy tổng kg của phiếu. Phiếu của thương lái khớp từng lồng và được đồng ý rồi thì chốt.</p>
       <Chips options={FILTERS} value={filter} onChange={setFilter} />
       <PagedList
         list={list}

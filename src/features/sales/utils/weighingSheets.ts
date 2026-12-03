@@ -1,6 +1,7 @@
 import type { LotWeighingSummary, WeighingLotRow, WeighingSheetRow, WeighingSheetView } from "@/features/sales/models/LotWeighing";
 import type { Label } from "@/models/UI";
 
+import { isRowClosed, rowNeedsClosing } from "@/features/sales/utils/weighingClosing";
 import { lotStatusLabel } from "@/features/sales/utils/lotStatus";
 import { num } from "@/utils/format";
 
@@ -19,8 +20,10 @@ export const sheetCustomer = (sheet: { customerName: string | null; orderCode: s
 /** Phiếu đang tới đâu, bằng chữ; việc HTX phải làm đứng trước. */
 export function sheetState(sheet: WeighingSheetRow): Label {
   if (sheet.invoiced) return { text: "Đã có hóa đơn", tone: "success" };
+  if (isRowClosed(sheet)) return { text: sheet.closure?.onBehalfReason ? "Đã chốt hộ" : "Đã chốt", tone: "success" };
   if (sheet.stage === "AwaitingCooperative") return { text: "Bị báo sai, cần trả lời", tone: "danger" };
   if (sheet.completed && sheet.needsCompleting) return { text: "Cần hoàn tất lại", tone: "warning" };
+  if (sheet.completed && sheet.agreed && rowNeedsClosing(sheet)) return { text: "Thương lái đã đồng ý, chờ bạn chốt", tone: "warning" };
   if (sheet.completed && sheet.agreed) return { text: "Thương lái đã đồng ý", tone: "success" };
   if (sheet.completed && sheet.needsAgreement) return { text: "Chờ thương lái đồng ý", tone: "neutral" };
   if (sheet.completed) return { text: "Đã hoàn tất", tone: "success" };
@@ -85,9 +88,9 @@ export function sheetSlots(
 export const canStartFreeSheet = (lot: LotWeighingSummary): boolean =>
   lot.canWeigh && lot.weighedCages < lot.harvestedCages && !lot.sheets.some((s) => s.salesOrderId === null && !s.invoiced);
 
-/** Phiếu nhận được lồng chuyển từ phiếu đang mở: phiếu khác của lô, chưa có hóa đơn; phiếu đã hoàn tất thì chỉ Chủ HTX chuyển vào. */
+/** Phiếu nhận được lồng chuyển từ phiếu đang mở: phiếu khác của lô, chưa chốt, chưa có hóa đơn; phiếu đã hoàn tất thì chỉ Chủ HTX chuyển vào. */
 export const moveTargets = (sheet: Pick<WeighingSheetView, "sheetId" | "canMoveCages">, lot: LotWeighingSummary, owner: boolean): WeighingSheetRow[] =>
-  sheet.canMoveCages ? lot.sheets.filter((s) => s.sheetId !== sheet.sheetId && !s.invoiced && (owner || !s.completed)) : [];
+  sheet.canMoveCages ? lot.sheets.filter((s) => s.sheetId !== sheet.sheetId && !s.invoiced && !isRowClosed(s) && (owner || !s.completed)) : [];
 
 /** Phiếu xóa được: Chủ HTX, chưa có lồng ở cả hai bên, chưa hoàn tất, chưa bị báo sai, và lô còn phiếu khác. Server kiểm tra lại. */
 export const canDeleteSheet = (sheet: WeighingSheetView, lot: LotWeighingSummary): boolean =>

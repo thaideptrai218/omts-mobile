@@ -11,13 +11,16 @@ import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
 import { CageGrid } from "@/features/sales/components/CageGrid/CageGrid";
 import { MoveCageSheet } from "@/features/sales/components/MoveCageSheet/MoveCageSheet";
+import SalesGate from "@/features/sales/components/SalesGate/SalesGate";
 import { SheetOrderActions } from "@/features/sales/components/SheetOrderActions/SheetOrderActions";
+import { WeighingClosing } from "@/features/sales/components/WeighingClosing/WeighingClosing";
 import { useCageGrid } from "@/features/sales/hooks/useCageGrid";
 import { useCageQueue } from "@/features/sales/hooks/useCageQueue";
 import { useKeptNotes } from "@/features/sales/hooks/useKeptNotes";
 import { useSheetRefresh } from "@/features/sales/hooks/useSheetRefresh";
 import { completeWeighing, moveCage, sheetScreen } from "@/features/sales/services/lotWeighingService";
 import { blankNumbers, cagesText, kgGap } from "@/features/sales/utils/cageSlots";
+import { needsClosing } from "@/features/sales/utils/weighingClosing";
 import { answerStateText, disputeAnswer, highlightedCages, keepLabel, openDisputes, reportedKgText, traderClaimText } from "@/features/sales/utils/weighingDisputes";
 import { isLotClosed, lotStatusLabel } from "@/features/sales/utils/lotStatus";
 import { askedCages, lotCagesText, lotWeighedCages, moveTargets, sheetCustomer, sheetSlots } from "@/features/sales/utils/weighingSheets";
@@ -36,17 +39,24 @@ const kgOf = (sheet: WeighingSheetView, number: number) => sheet.cages.find((c) 
 function stageBadge(data: WeighingSheetView) {
   const trader = data.traderName;
   if (!trader) return null;
-  if (data.agreement) return <Badge text={`${trader} đã đồng ý ${num(data.agreement.agreedKg, "kg")} lúc ${dateTime(data.agreement.agreedAt)}`} tone="success" />;
+  if (data.closure) return <Badge text={`Đã chốt${data.closure.onBehalfReason ? " hộ" : ""} lúc ${dateTime(data.closure.closedAt)}`} tone="success" />;
+  if (data.agreement) {
+    const agreed = `${trader} đã đồng ý ${num(data.agreement.agreedKg, "kg")} lúc ${dateTime(data.agreement.agreedAt)}`;
+    return needsClosing(data) ? <Badge text={`${agreed}: chờ bạn chốt phiếu`} tone="warning" /> : <Badge text={agreed} tone="success" />;
+  }
   if (data.stage === "AwaitingCooperative") {
     return <Badge text={`${trader} báo ${num(openDisputes(data).length, "lồng")} cân sai: trả lời từng lồng rồi gửi lại`} tone="warning" />;
   }
-  if (data.stage === "AwaitingTrader") return <Badge text={`Đã gửi ${trader}: chờ đồng ý hoặc báo lồng sai`} tone="warning" />;
+  if (data.stage === "AwaitingTrader") {
+    return <Badge text={needsClosing(data) ? `Đã gửi ${trader}: chờ khớp từng lồng rồi đồng ý` : `Đã gửi ${trader}: chờ đồng ý hoặc báo lồng sai`} tone="warning" />;
+  }
   return null;
 }
 
 /** Vì sao phiếu không cân được nữa; lô chờ nhận đơn có khung riêng. */
 function closedText(data: WeighingSheetView): string {
   if (data.invoiced) return "Phiếu cân đã có hóa đơn nên không thay đổi được.";
+  if (data.closure) return "Phiếu cân đã chốt nên chỉ để xem. Cần sửa lồng, chuyển lồng hay đổi đơn thì mở lại phiếu.";
   if (isLotClosed(data.statusId)) return "Lô đã đóng nên không cân thêm hay sửa lồng được nữa.";
   return "Bạn chỉ xem được phiếu cân này.";
 }
@@ -55,13 +65,17 @@ function closedText(data: WeighingSheetView): string {
  * Một phiếu cân của lô (chốt 03/12/2026, OMTS-223): cân từng lồng, mỗi lồng lưu ngay lên server nên tắt app giữa chừng không mất số đã cân. Phiếu mở sẵn số ô theo đơn của phiếu
  * (xem `sheetSlots`), gõ thẳng vào ô; các lồng được lưu lần lượt ở nền. Mọi phiếu của lô cộng lại không cân quá số lồng đã thu: đủ rồi thì ô trống khóa lại, cân nhầm thì xóa hoặc chuyển lồng.
  * Cân xong bấm "Hoàn tất" để phiếu lấy tổng kg các lồng; server quyết định kg cân. Sửa, xóa, chuyển lồng được cho tới khi phiếu có hóa đơn hoặc lô đóng, rồi hoàn tất lại.
- * Phiếu của đơn có thương lái: thương lái cân cùng trên điện thoại của mình, hai cột đặt cạnh nhau theo số lồng và tự cập nhật. Số của HTX là số chính thức;
- * lệch thì HTX sửa lồng của mình. Hoàn tất là gửi số cân cho thương lái (chốt 02/12/2026): thương lái đồng ý, hoặc báo lồng cân sai kèm số kg của mình
- * và ghi chú. Các lồng bị báo đổi màu, nằm trên cùng; HTX cân lại từng lồng hoặc ghi lý do rồi "Gửi lại", lặp tới khi thương lái đồng ý. Thương lái
- * chưa đồng ý thì HTX chưa lập được hóa đơn cho phiếu.
+ * Phiếu của đơn có thương lái: thương lái cân cùng trên điện thoại của mình, hai cột đặt cạnh nhau theo số lồng và tự cập nhật. Hai bên phải khớp từng lồng
+ * (chốt 03/12/2026, xem `weighingClosing`); ai nhập sai thì sửa lồng của mình. Hoàn tất là gửi số cân cho thương lái (chốt 02/12/2026): thương lái đồng ý, hoặc báo lồng cân sai kèm số kg của mình
+ * và ghi chú. Các lồng bị báo đổi màu, nằm trên cùng; HTX cân lại từng lồng hoặc ghi lý do rồi "Gửi lại", lặp tới khi thương lái đồng ý. Đồng ý rồi
+ * Chủ HTX chốt phiếu thì mới lập được hóa đơn; không khớp được thì chốt hộ kèm lý do. Phiếu cân chỉ Chủ HTX và thương lái của phiếu xem được.
  * Phiếu của đơn từ yêu cầu mua chỉ cân được sau khi Chủ HTX nhận đơn (chốt 02/12/2026): trước đó phiếu cân báo yêu cầu nào đang chờ.
  */
 export default function WeighingSheetPage() {
+  return <SalesGate mode="owner"><SheetScreenView /></SalesGate>;
+}
+
+function SheetScreenView() {
   const { lotId = "", sheetId = "" } = useParams();
   const screen = useLoad(() => sheetScreen(lotId, sheetId), [lotId, sheetId]);
   const sheet = screen.data?.sheet ?? null;
@@ -81,11 +95,12 @@ export default function WeighingSheetPage() {
   const lotWeighed = sheet && lot ? lotWeighedCages(lot, sheetId, sheet.cages.length + adding) : 0;
   const lotLeft = lot ? Math.max(0, lot.harvestedCages - lotWeighed) : 0;
   const slots = sheet ? sheetSlots(sheet, lot) : 0;
-  const grid = useCageGrid({ side: "cooperative", sheet, slots, full: lot !== null && lotLeft === 0, queue, marks });
+  const grid = useCageGrid({ side: "cooperative", sheet, slots, full: lot !== null && lotLeft === 0, editable: !sheet || sheet.canEdit, queue, marks });
   const [leaving, setLeaving] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [moving, setMoving] = useState(false);
   const [changingOrder, setChangingOrder] = useState(false);
+  const [closing, setClosing] = useState(false);
   // Lý do giữ số, không cân, bỏ lồng của từng lồng bị báo sai; gửi kèm khi gửi lại cho thương lái.
   const kept = useKeptNotes(sheetId, sheet?.round ?? null);
   const [keeping, setKeeping] = useState<LotCageDispute | null>(null);
@@ -97,16 +112,19 @@ export default function WeighingSheetPage() {
     data: screen.data,
     load: () => sheetScreen(lotId, sheetId),
     apply: screen.setData,
-    blocked: busy || completing || moving || changingOrder || keeping !== null || grid.removing !== null || queue.pending.some((p) => p.status === "saving"),
+    blocked: busy || completing || moving || changingOrder || closing || keeping !== null || grid.removing !== null || queue.pending.some((p) => p.status === "saving"),
     stopped: sheet !== null && isLotClosed(sheet.statusId),
     onGone: () => { screen.setData(null); reload(); },
   });
 
   const back = () => (saving > 0 || grid.unsaved.length > 0 ? setLeaving(true) : navigate(-1));
 
+  /** Các ô đang gõ dở đã được đưa đi lưu hết. */
+  const allSaved = () => grid.flush() && grid.unsaved.length === 0;
+
   /** Mở bước xác nhận, sau khi các ô đang gõ dở đã được đưa đi lưu. */
   const askComplete = () => {
-    if (grid.flush() && grid.unsaved.length === 0) setCompleting(true);
+    if (allSaved()) setCompleting(true);
   };
 
   /** Lý do của các lồng HTX giữ số, không cân hay bỏ; lồng đã cân lại thì số mới đã là câu trả lời. */
@@ -192,7 +210,7 @@ export default function WeighingSheetPage() {
                 ["Phiếu cân", data.sheetCode],
                 ["Loại hàu", product?.productName],
                 ["Trạng thái lô", lotStatusLabel(data.statusId, data.status).text],
-                ["Kg đã chốt", completed ? `${num(data.weighedKg, "kg")} (lúc ${dateTime(data.weighedAt)}${data.weighedByName ? `, ${data.weighedByName}` : ""})` : null],
+                ["Kg đã hoàn tất", completed ? `${num(data.weighedKg, "kg")} (lúc ${dateTime(data.weighedAt)}${data.weighedByName ? `, ${data.weighedByName}` : ""})` : null],
               ]} />
 
               <div className="card weighing-total">
@@ -251,8 +269,9 @@ export default function WeighingSheetPage() {
                 {data.canEdit && (
                   <p className="form__hint">
                     Gõ số kg vào ô của từng lồng, chạm ô kế tiếp là tự lưu. Xóa trắng một ô đã lưu để xóa lồng.
-                    {data.traderName ? ` Số của ${data.traderName} tự cập nhật ở cột bên; số của HTX là số chính thức.` : ""}
-                    {marks.size > 0 ? " Lồng thương lái báo sai nằm trên cùng, nền xanh." : ""}
+                    {data.traderName ? ` Số của ${data.traderName} tự cập nhật ở cột bên${needsClosing(data) ? "; hai bên phải khớp từng lồng" : ""}.` : ""}
+                    {needsClosing(data) && data.agreement ? ` Sửa lồng nào thì ${data.traderName} phải đồng ý lại.` : ""}
+                    {marks.size > 0 ? " Lồng thương lái báo sai nằm trên cùng, có vạch xanh." : ""}
                   </p>
                 )}
                 {data.canEdit && lotLeft === 0 && (
@@ -263,7 +282,7 @@ export default function WeighingSheetPage() {
 
               {targets.length > 0 && data.cages.length > 0 && (
                 <div className="button-stack">
-                  <Button fullWidth size="large" variant="secondary" disabled={busy || saving > 0} onClick={() => { if (grid.flush() && grid.unsaved.length === 0) setMoving(true); }}>
+                  <Button fullWidth size="large" variant="secondary" disabled={busy || saving > 0} onClick={() => { if (allSaved()) setMoving(true); }}>
                     Chuyển lồng sang phiếu khác
                   </Button>
                 </div>
@@ -279,6 +298,15 @@ export default function WeighingSheetPage() {
                 </div>
               )}
 
+              <WeighingClosing
+                sheet={data}
+                disabled={busy || saving > 0}
+                notSaved={notSaved}
+                ready={allSaved}
+                onBusy={setClosing}
+                onDone={reload}
+              />
+
               <ConfirmSheet
                 visible={completing}
                 title={answering ? `Gửi lại cho ${data.traderName ?? "thương lái"}?` : data.traderName ? `Hoàn tất và gửi cho ${data.traderName}?` : "Hoàn tất phiếu cân?"}
@@ -289,7 +317,9 @@ export default function WeighingSheetPage() {
                     data.traderName ?? "Thương lái"} sẽ xem lại rồi đồng ý hoặc báo tiếp.`
                   : `Phiếu ${data.sheetCode}: ${num(data.cages.length, "lồng")}, tổng ${num(data.cagesKg, "kg")}. Số kg này sẽ là kg cân của phiếu để lập hóa đơn.${
                     traderGap ? ` Thương lái ${data.traderName} cân được ${num(data.traderCagesKg, "kg")}, ${traderGap} so với HTX.` : ""}${
-                    data.traderName ? ` Số cân được gửi cho ${data.traderName}: thương lái đồng ý thì mới lập được hóa đơn, hoặc báo lồng cân sai để HTX cân lại.` : ""}`}</p>
+                    data.traderName ? ` Số cân được gửi cho ${data.traderName}${needsClosing(data)
+                      ? ": hai bên khớp từng lồng, thương lái đồng ý rồi bạn chốt phiếu thì mới lập được hóa đơn."
+                      : ": thương lái đồng ý thì mới lập được hóa đơn, hoặc báo lồng cân sai để HTX cân lại."}` : ""}`}</p>
                 </>}
                 confirmText={answering ? "Gửi lại" : data.traderName ? "Hoàn tất và gửi" : "Hoàn tất"}
                 busy={busy}

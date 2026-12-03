@@ -50,7 +50,7 @@ function PlanRows({ plans }: { plans: PlanRow[] }) {
 
 /**
  * Kế hoạch thu hoạch (KHT) trên điện thoại: chỉ phần thực hiện (chốt 26/11/2026). Chủ HTX lập và giao kế hoạch trên web; ở đây người
- * thực hiện nhận kế hoạch, ghi nhận thu từng bè, rồi bàn giao. Lô vừa thu sang "Cân tại cảng" để cân từng lồng. Chủ HTX thấy thêm các
+ * thực hiện nhận kế hoạch, ghi nhận thu từng bè, rồi bàn giao. Lô vừa thu chờ Chủ HTX cân ở "Cân tại cảng". Chủ HTX thấy thêm các
  * kế hoạch Quản lý vùng đã bàn giao để bấm hoàn thành.
  */
 export default function HarvestPlansPage() {
@@ -62,7 +62,7 @@ export default function HarvestPlansPage() {
   return (
     <ManagePage title="Kế hoạch thu hoạch">
       <p className="form__intro">
-        Chủ HTX lập và giao kế hoạch trên bản web. Ở đây bạn nhận kế hoạch, ghi nhận thu từng bè; mỗi bè thu xong thành một lô chờ cân ở "Cân tại cảng".
+        Chủ HTX lập và giao kế hoạch trên bản web. Ở đây bạn nhận kế hoạch, ghi nhận thu từng bè; mỗi bè thu xong thành một lô {owner ? "chờ cân ở \"Cân tại cảng\"" : "chờ Chủ HTX cân ở cảng"}.
       </p>
       <Section title="Đang thực hiện">
         <Loadable data={active.data} error={active.error} reload={() => void active.reload()}>

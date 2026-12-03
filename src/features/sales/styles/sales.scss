@@ -100,6 +100,10 @@
   font-weight: 700;
 }
 
+.weighing-total__warning--bad {
+  color: var(--danger);
+}
+
 .sheet-form .weighing-total__warning {
   margin-bottom: 8px;
 }
@@ -162,6 +166,11 @@
 .cage-grid__row--flag {
   background: var(--brand-soft);
   box-shadow: inset 6px 0 0 var(--brand);
+}
+
+/* Lồng hai bên chưa khớp (chốt 03/12/2026): nền đỏ nhạt và dòng chữ đỏ; lồng vừa bị báo sai thì giữ thêm vạch xanh bên trái. */
+.cage-grid__row--bad {
+  background: var(--danger-soft);
 }
 
 /* Hai số tổng nằm trên cùng, mỗi số một dòng trọn chiều ngang: chỉ xuống dòng sau nhãn, số và "kg" luôn đi liền nhau. */
@@ -238,6 +247,10 @@
 
 .cage-grid__note--ok {
   color: var(--ok);
+}
+
+.cage-grid__note--bad {
+  color: var(--danger);
 }
 
 .cage-grid__flag {

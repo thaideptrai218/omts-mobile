@@ -5,6 +5,7 @@ import { Button, Sheet } from "zmp-ui";
 
 import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
 import { kgGap } from "@/features/sales/utils/cageSlots";
+import { needsClosing } from "@/features/sales/utils/weighingClosing";
 import { num } from "@/utils/format";
 
 /** Lồng đã cân mà số đang bị ẩn. */
@@ -27,7 +28,7 @@ const failedText = (write: PendingCage) =>
 /**
  * Lưới ô cân của phiếu cân, chung cho HTX và thương lái (chốt 02/12/2026): mở sẵn số ô của phiếu (xem `sheetSlots`), mỗi lồng một dòng có ô kg, cạnh số của bên kia. Gõ vào ô nào là cân lồng đó;
  * bấm "Tiếp" trên bàn phím thì lưu và nhảy sang ô trống kế tiếp, chạm ô khác cũng lưu (bàn phím số của iOS không có phím "Tiếp"). Xóa trắng ô đã lưu là xóa lồng. Dòng bị báo sai hay vừa được trả lời
- * nằm trên cùng, nền xanh có vạch đậm; dòng lệch nền vàng; luôn kèm chữ, không chỉ dựa vào màu. Cân nhiều lồng hơn số ô mở sẵn thì bấm "Thêm lồng"; lô đã cân đủ số lồng đã thu thì ô trống khóa lại.
+ * nằm trên cùng, nền xanh có vạch đậm; dòng lệch nền vàng, lồng server báo chưa khớp nền đỏ (chốt 03/12/2026); luôn kèm chữ, không chỉ dựa vào màu. Cân nhiều lồng hơn số ô mở sẵn thì bấm "Thêm lồng"; lô đã cân đủ số lồng đã thu thì ô trống khóa lại.
  * Đơn vị "kg" nằm ở tiêu đề cột để ô chỉ còn con số, vừa cột ở máy 320px và cỡ chữ rất lớn.
  */
 export function CageGrid({ grid, sheet, pending, canEdit, onRetry, onDiscard }: {
@@ -43,6 +44,9 @@ export function CageGrid({ grid, sheet, pending, canEdit, onRetry, onDiscard }: 
   const paired = trader || sheet.traderName !== null;
   const failures = pending.filter((p) => p.status === "failed");
   const totalGap = kgGap(sheet.cagesKg, sheet.traderCagesKg);
+  const closing = needsClosing(sheet);
+  const matched = closing && !sheet.cooperativeKgHidden && sheet.mismatchedCages?.length === 0 && sheet.cages.length > 0;
+  const withdrawn = closing && sheet.agreement ? ` Việc đồng ý số cân bị hủy, ${trader ? "bạn" : "thương lái"} phải đồng ý lại.` : "";
   const [mine, theirs] = trader ? ["Bạn", "HTX"] : ["HTX", "Thương lái"];
 
   return (
@@ -60,9 +64,11 @@ export function CageGrid({ grid, sheet, pending, canEdit, onRetry, onDiscard }: 
         <div className={`cage-grid${paired ? "" : " cage-grid--single"}`}>
           {paired && (
             <div className="cage-grid__totals">
-              <span className="cage-grid__total">Tổng HTX: <span className="nowrap">{num(sheet.cagesKg, "kg")}</span></span>
+              <span className="cage-grid__total">Tổng HTX: <span className="nowrap">{sheet.cooperativeKgHidden ? "chưa hiện" : num(sheet.cagesKg, "kg")}</span></span>
               <span className="cage-grid__total">Tổng thương lái: <span className="nowrap">{num(sheet.traderCagesKg, "kg")}</span></span>
-              {sheet.traderCages.length > 0 && sheet.cagesKg !== null && (
+              {matched && <span className="cage-grid__note cage-grid__note--ok">Hai bên khớp từng lồng.</span>}
+              {/* Khớp tổng chưa phải là khớp từng lồng: server đã báo lồng chưa khớp thì không so tổng để khỏi hiểu nhầm là xong. */}
+              {!matched && sheet.traderCages.length > 0 && sheet.cagesKg !== null && !(closing && !totalGap) && (
                 <span className={`cage-grid__note${totalGap ? "" : " cage-grid__note--ok"}`}>
                   {totalGap
                     ? `Tổng hai bên ${totalGap} (${num(sheet.cages.length, "lồng")} HTX, ${num(sheet.traderCages.length, "lồng")} thương lái).`
@@ -93,8 +99,8 @@ export function CageGrid({ grid, sheet, pending, canEdit, onRetry, onDiscard }: 
         title={grid.removing ? `Xóa lồng ${grid.removing.number}?` : ""}
         message={grid.removing
           ? trader
-            ? `Lồng ${cageText(grid.removing.kg)} sẽ không còn trong số bạn cân; ô của lồng ${grid.removing.number} trống lại để cân lại. Số của HTX không đổi.`
-            : `Lồng ${cageText(grid.removing.kg)} sẽ không còn trong phiếu cân; ô của lồng ${grid.removing.number} trống lại để cân lại. Sau khi xóa cần hoàn tất lại phiếu cân.`
+            ? `Lồng ${cageText(grid.removing.kg)} sẽ không còn trong số bạn cân; ô của lồng ${grid.removing.number} trống lại để cân lại. Số của HTX không đổi.${withdrawn}`
+            : `Lồng ${cageText(grid.removing.kg)} sẽ không còn trong phiếu cân; ô của lồng ${grid.removing.number} trống lại để cân lại. Sau khi xóa cần hoàn tất lại phiếu cân.${withdrawn}`
           : ""}
         confirmText="Xóa lồng"
         cancelText="Không, giữ số cũ"
@@ -135,7 +141,7 @@ function GridRow({ grid, row, paired, canEdit, who, onFailed }: {
 }) {
   const { number, write } = row;
   const error = grid.drafts[number]?.error || grid.notices[number] || "";
-  const tone = row.mark ? " cage-grid__row--flag" : row.note || error ? " cage-grid__row--gap" : "";
+  const tone = `${row.mark ? " cage-grid__row--flag" : ""}${row.mismatched ? " cage-grid__row--bad" : !row.mark && (row.note || error) ? " cage-grid__row--gap" : ""}`;
   return (
     <div className={`cage-grid__row${tone}`}>
       <span className="cage-grid__cage">{number}</span>
@@ -166,7 +172,7 @@ function GridRow({ grid, row, paired, canEdit, who, onFailed }: {
       )}
       {paired && <span className="cage-grid__kg">{kgOrWeighed(row.other?.kg ?? null, row.other !== null)}</span>}
       {row.mark && <span className="cage-grid__flag">Lồng {number}: {row.mark}</span>}
-      {row.note && <span className="cage-grid__note">Lồng {number}: {row.note}</span>}
+      {row.note && <span className={`cage-grid__note${row.mismatched ? " cage-grid__note--bad" : ""}`}>Lồng {number}: {row.note}</span>}
       {error && <span className="cage-grid__note" role="alert">{error}</span>}
       {write?.status === "saving" && <span className="cage-grid__hint">{write.kind === "remove" ? "Đang xóa…" : "Đang lưu…"}</span>}
       {write?.status === "failed" && (

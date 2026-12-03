@@ -47,6 +47,23 @@ describe("gridRows", () => {
     expect(result[0].other).toMatchObject({ kg: null });
   });
 
+  it("marks the cages the server found not matching, except one whose corrected kg is being saved", () => {
+    const sides = { cages: [cage(1, 50), cage(2, 40), cage(3, 45)], traderCages: [mine(1, 50), mine(2, 41), mine(3, 44)], mismatchedCages: [2, 3] };
+    expect(rows(sides).map((r) => r.mismatched)).toEqual([false, true, true]);
+    expect(rows(sides, { pending: [write(3, 44, "update")] }).map((r) => r.mismatched)).toEqual([false, true, false]);
+    // Đang cân dở: một bên cân trước là bình thường, chưa tô đỏ.
+    expect(rows({ cages: [cage(1, 50), cage(2, 40)], traderCages: [mine(1, 50)], mismatchedCages: [2] }).map((r) => r.mismatched)).toEqual([false, false, false]);
+    expect(rows({ cages: [cage(1, 50), cage(2, 40)], traderCages: [mine(1, 50)], mismatchedCages: [2], stage: "AwaitingTrader" })[1].mismatched).toBe(true);
+    // Server bản cũ không gửi danh sách: chỉ có dòng chữ lệch như trước.
+    expect(rows({ ...sides, mismatchedCages: undefined }).map((r) => r.mismatched)).toEqual([false, false, false]);
+  });
+
+  it("shows only saved kg on a locked sheet, keeping the write that failed", () => {
+    const [row] = rows({ cages: [cage(1, 50)], traderCages: [mine(1, 50)] }, { pending: [{ ...write(1, 46, "update"), status: "failed" }], locked: true, slots: 1 });
+    expect(row).toMatchObject({ kg: 50, note: "" });
+    expect(row.write?.kg).toBe(46);
+  });
+
   it("puts the reported cages on top", () => {
     const result = rows({ cages: [cage(1, 50), cage(3, 45)] }, { marks: new Map([[3, "Thương lái: 44 kg"]]) });
     expect(result.map((r) => r.number)).toEqual([3, 1, 2]);

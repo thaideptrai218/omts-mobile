@@ -12,7 +12,7 @@ import { kindOf, notificationTarget } from "@/features/notifications/utils/notif
 import { errorText } from "@/utils/errorText";
 
 import { unreadCountAtom } from "@/features/notifications/state/inboxAtoms";
-import { sessionAtom } from "@/features/auth/state/authAtoms";
+import { permissionsAtom, sessionAtom } from "@/features/auth/state/authAtoms";
 
 function timeOf(value: string) {
   const at = new Date(value);
@@ -25,6 +25,7 @@ function timeOf(value: string) {
 function NotificationsPage() {
   const navigate = useNavigate();
   const session = useAtomValue(sessionAtom);
+  const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
   const [items, setItems] = useState<NotificationView[] | null>(null);
   const [unread, setUnread] = useAtom(unreadCountAtom);
   const [error, setError] = useState("");
@@ -54,7 +55,7 @@ function NotificationsPage() {
       setUnread((count) => Math.max(0, count - 1));
       void markNotificationRead(n.id).catch(() => undefined);
     }
-    const to = notificationTarget(n);
+    const to = notificationTarget(n, owner);
     if (to) navigate(to);
     else setShown(n);
   };

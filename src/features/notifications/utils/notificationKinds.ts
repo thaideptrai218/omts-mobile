@@ -348,7 +348,7 @@ export const KINDS: Record<string, Kind> = {
   // là id phiếu cân; của báo lồng sai và đồng ý (gửi HTX) là id lô, mở danh sách phiếu của lô.
   HARVEST_WEIGHING_SENT: {
     title: "HTX gửi số cân",
-    body: (n) => text(n, "text") || `HTX đã gửi số cân lô ${n.relatedRecordCode ?? ""}. Mời bạn xem và đồng ý, hoặc báo lồng cân sai.`,
+    body: (n) => text(n, "text") || `HTX đã gửi số cân lô ${n.relatedRecordCode ?? ""}. Mời bạn đối chiếu từng lồng rồi đồng ý.`,
     icon: "zi-note",
     tone: "warning",
     to: recordPage("/account/weighings", "/account/weighings"),
@@ -362,10 +362,25 @@ export const KINDS: Record<string, Kind> = {
   },
   HARVEST_WEIGHING_AGREED: {
     title: "Thương lái đồng ý số cân",
-    body: (n) => text(n, "text") || `Thương lái đã đồng ý số cân lô ${n.relatedRecordCode ?? ""}.`,
+    body: (n) => text(n, "text") || `Thương lái đã đồng ý số cân lô ${n.relatedRecordCode ?? ""}. Mời bạn chốt phiếu cân.`,
     icon: "zi-check-circle",
     tone: "success",
     to: recordPage("/manage/weighings", "/manage/weighings"),
+  },
+  // Chốt và mở lại phiếu cân (chốt 03/12/2026): gửi thương lái, câu của máy chủ kèm lý do nếu chốt hộ hoặc mở lại; mở đúng phiếu của thương lái.
+  HARVEST_WEIGHING_CLOSED: {
+    title: "HTX chốt phiếu cân",
+    body: (n) => text(n, "text") || `HTX đã chốt phiếu cân ${n.relatedRecordCode ?? ""}. Bấm để xem.`,
+    icon: "zi-check-circle",
+    tone: "success",
+    to: recordPage("/account/weighings", "/account/weighings"),
+  },
+  HARVEST_WEIGHING_REOPENED: {
+    title: "HTX mở lại phiếu cân",
+    body: (n) => text(n, "text") || `HTX đã mở lại phiếu cân ${n.relatedRecordCode ?? ""}. Mời bạn đối chiếu và đồng ý lại.`,
+    icon: "zi-warning",
+    tone: "warning",
+    to: recordPage("/account/weighings", "/account/weighings"),
   },
   HARVEST_LOT_AUTO_CLOSE_WARNING: {
     title: "Lô hàu sắp tự đóng",
@@ -508,7 +523,11 @@ export const OTHER: Kind = { title: "Thông báo mới", body: () => "Bạn có 
 
 export const kindOf = (n: N) => KINDS[n.type] ?? OTHER;
 
-/** Màn mở ra khi bấm thông báo; null khi loại này chưa có màn trên điện thoại. */
-export function notificationTarget(n: N): string | null {
-  return KINDS[n.type]?.to?.(n) ?? null;
+/**
+ * Màn mở ra khi bấm thông báo; null khi loại này chưa có màn trên điện thoại. Phiếu cân phía HTX chỉ Chủ HTX xem được (chốt 03/12/2026): người khác nhận thông báo cân
+ * thì chỉ đọc nội dung, không bị dẫn vào màn khóa.
+ */
+export function notificationTarget(n: N, owner: boolean): string | null {
+  const to = KINDS[n.type]?.to?.(n) ?? null;
+  return to?.startsWith("/manage/weighings") && !owner ? null : to;
 }

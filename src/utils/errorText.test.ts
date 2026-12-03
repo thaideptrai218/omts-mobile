@@ -51,13 +51,17 @@ describe("errorText for work-day plan reasons", () => {
 
   it("shows the server sentence for every refusal of a weighing sheet, which names the sheet", () => {
     for (const reason of ["SEVERAL_WEIGHING_SHEETS", "SHEET_INVOICED", "LOT_CAGES_FULL", "CAGE_MOVE_REFUSED", "SHEET_HAS_WEIGHING", "LAST_SHEET", "LOT_HAS_SEVERAL_LINES",
-      "PLAN_ORDER_INVOICED", "WEIGHING_NOT_AGREED", "LOT_FOR_ANOTHER_ORDER"]) {
+      "PLAN_ORDER_INVOICED", "WEIGHING_NOT_AGREED", "LOT_FOR_ANOTHER_ORDER", "TRADER_NOT_FINISHED", "CAGES_NOT_MATCHING", "WEIGHING_NOT_COMPLETED", "WEIGHING_LOCKED",
+      "WEIGHING_NOT_CLOSED", "NO_TRADER"]) {
       const detail = `Phiếu cân L-B01-0312-P2: câu của máy chủ cho ${reason}.`;
       expect(errorText(business(reason, detail))).toBe(detail);
       // Máy chủ gửi tiếng Anh thì app có câu riêng, không rơi vào câu chung.
       expect(errorText(business(reason, "Refused"))).not.toContain("Không đổi được trạng thái");
     }
     expect(errorText(business("WEIGHING_NOT_AGREED", "Harvest lot is not agreed", { sheetCode: "L-B01-0312-P2" }))).toContain("phiếu L-B01-0312-P2");
+    expect(errorText(business("WEIGHING_NOT_AGREED", "Not agreed"))).toBe("Thương lái chưa đồng ý số cân.");
+    expect(errorText(business("CAGES_NOT_MATCHING", "Not matching", { cageNumbers: [3, 7] }))).toBe("Còn lồng chưa khớp giữa hai bên: 3, 7.");
+    expect(errorText(business("CAGES_NOT_MATCHING", "Not matching"))).toBe("Còn lồng chưa khớp giữa hai bên.");
     expect(errorText(business("LOT_CAGES_FULL", "Full"))).toBe("Lô đã cân đủ số lồng đã thu.");
   });
 

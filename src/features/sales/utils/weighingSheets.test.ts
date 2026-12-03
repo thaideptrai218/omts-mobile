@@ -86,6 +86,13 @@ describe("who a sheet is for and where it stands", () => {
     expect(text({ completed: true, agreed: true, needsAgreement: false, stage: "Agreed" })).toBe("Thương lái đã đồng ý");
     expect(text({ completed: true, agreed: true, invoiced: true })).toBe("Đã có hóa đơn");
     expect(sheetState(free("P2", { completed: true })).text).toBe("Đã hoàn tất");
+    // Server có cờ chốt: đồng ý xong còn chờ Chủ HTX chốt; phiếu đã chốt thì hết việc, kể cả chốt hộ khi đang bị báo sai.
+    expect(text({ completed: true, agreed: true, stage: "Agreed", closed: false })).toBe("Thương lái đã đồng ý, chờ bạn chốt");
+    expect(text({ completed: true, agreed: true, stage: "Agreed", closure: null })).toBe("Thương lái đã đồng ý, chờ bạn chốt");
+    expect(text({ completed: true, agreed: true, stage: "Agreed", closed: true })).toBe("Đã chốt");
+    expect(text({ completed: true, stage: "AwaitingCooperative", closure: { closedAt: "2026-12-03T10:00:00+07:00", onBehalfReason: "hết pin" } })).toBe("Đã chốt hộ");
+    expect(text({ completed: true, agreed: true, closed: true, invoiced: true })).toBe("Đã có hóa đơn");
+    expect(sheetState(free("P2", { completed: true, closed: false })).text).toBe("Đã hoàn tất");
   });
 
   it("does not call a lot weighed while one of its sheets is not", () => {
@@ -108,6 +115,7 @@ describe("moving a cage and deleting a sheet", () => {
     expect(moveTargets(view(), data, true).map((s) => s.sheetId)).toEqual(["P2", "P3"]);
     expect(moveTargets(view(), data, false).map((s) => s.sheetId)).toEqual(["P3"]);
     expect(moveTargets(view({ canMoveCages: false }), data, true)).toEqual([]);
+    expect(moveTargets(view(), lot([row("P1"), row("P2", { closed: true }), free("P3")]), true).map((s) => s.sheetId)).toEqual(["P3"]);
   });
 
   it("deletes only a sheet nothing was weighed on, when the lot keeps another", () => {

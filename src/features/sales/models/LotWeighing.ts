@@ -3,7 +3,8 @@ import type { Paged } from "@/models/Pagination";
 /**
  * Cân tại cảng theo phiếu cân (chốt 03/12/2026, OMTS-223): một lô thu hoạch có một hay nhiều phiếu cân, mỗi phiếu cho tối đa một đơn hàng. Cân từng lồng,
  * mỗi lồng lưu ngay lên server, xong bấm "Hoàn tất" để phiếu lấy tổng kg các lồng; kg cân của lô là tổng các phiếu đã hoàn tất. Hợp đồng theo
- * `api/harvest-lots/{lotId}/sheets` của backend. Số kg có thể là null: luật ẩn số HTX (phần C) còn chờ backend, nên màn hình luôn chịu được số bị ẩn.
+ * `api/harvest-lots/{lotId}/sheets` của backend. Số kg của HTX có thể là null ở phía thương lái: chưa nhập đủ các lồng HTX đã cân
+ * thì chưa thấy (chốt 03/12/2026), nên màn hình luôn chịu được số bị ẩn.
  */
 
 /** Một lồng đã cân. `number` là lồng thứ mấy trên phiếu cân của nó; xóa hay chuyển một lồng thì số đó trống lại. `kg` null: số đang bị ẩn. */
@@ -27,7 +28,7 @@ export type LotCageProduct = {
   weighedKg: number | null;
 };
 
-/** Một lồng thương lái tự cân bên cạnh HTX (chốt 24/11/2026, OMTS-227); lồng số N đối chiếu với lồng số N của HTX, số của HTX mới là số chính thức. */
+/** Một lồng thương lái tự cân bên cạnh HTX (chốt 24/11/2026, OMTS-227); lồng số N của hai bên phải trùng kg (chốt 03/12/2026). */
 export type LotTraderCage = {
   id: string;
   number: number;
@@ -68,6 +69,14 @@ export type LotCageDispute = {
 export type LotWeighingAgreement = {
   agreedAt: string;
   agreedKg: number;
+};
+
+/**
+ * Phiếu cân đã chốt (chốt 03/12/2026): hai bên khóa. `onBehalfReason` là lý do khi Chủ HTX chốt hộ, null khi chốt sau khi thương lái đồng ý.
+ */
+export type WeighingClosure = {
+  closedAt: string;
+  onBehalfReason?: string | null;
 };
 
 /**
@@ -138,6 +147,21 @@ export type WeighingSheetView = {
   orderKg: number | null;
   /** Người hoàn tất phiếu gần nhất. */
   weighedByName: string | null;
+  /*
+   * Các trường của luật khớp lồng và chốt phiếu (chốt 03/12/2026): server bản cũ chưa gửi (undefined) thì màn hình chạy như trước, không có nút chốt.
+   */
+  /** Chỉ phía thương lái: kg của HTX đang ẩn vì thương lái chưa nhập đủ các lồng HTX đã cân. */
+  cooperativeKgHidden?: boolean;
+  /** Số các lồng hai bên chưa khớp: một bên thiếu, hoặc khác kg; rỗng khi kg đang ẩn hoặc phiếu không có thương lái. */
+  mismatchedCages?: number[];
+  /** Phiếu đã chốt; null khi chưa chốt. */
+  closure?: WeighingClosure | null;
+  /** Chủ HTX: chốt được vì hai bên khớp và thương lái đã đồng ý. */
+  canClose?: boolean;
+  /** Chủ HTX: chốt hộ được kèm lý do, kể cả khi còn lệch. */
+  canCloseOnBehalf?: boolean;
+  /** Chủ HTX: phiếu đã chốt mở lại được kèm lý do. */
+  canReopen?: boolean;
 };
 
 /** Một phiếu trong danh sách phiếu cân của lô. */
@@ -163,6 +187,9 @@ export type WeighingSheetRow = {
   rowVersion: string;
   orderKg: number | null;
   weighedByName: string | null;
+  /** Phiếu đã chốt; server bản cũ chưa gửi. Tên cờ trong danh sách chưa chốt với backend nên nhận cả `closure`. */
+  closed?: boolean;
+  closure?: WeighingClosure | null;
 };
 
 /** Các phiếu cân của một lô (`GET api/harvest-lots/{lotId}/sheets`) và số đếm của cả lô. Mọi phiếu cộng lại không cân quá `harvestedCages` lồng. */
@@ -249,7 +276,7 @@ export type CompareCage = { id: string; number: number; kg: number | null };
 /**
  * Một dòng của lưới phiếu cân: lồng số N của bên đang cân (`own`) cạnh lồng số N của bên kia (`other`). `kg` là số đang hiện ở ô của bên đang cân: số đang
  * lưu nếu có, không thì số đã lưu, null khi trống hoặc bị ẩn. `write` là thao tác chưa lưu xong của lồng. `note` rỗng khi khớp,
- * khi cả hai bên chưa cân, hoặc khi chưa tới lúc báo thiếu. `mark` là dòng chữ của lồng vừa bị báo sai hay vừa được trả lời.
+ * khi cả hai bên chưa cân, hoặc khi chưa tới lúc báo thiếu. `mismatched`: server báo lồng này chưa khớp. `mark` là dòng chữ của lồng vừa bị báo sai hay vừa được trả lời.
  */
 export type CageGridRow = {
   number: number;
@@ -258,6 +285,7 @@ export type CageGridRow = {
   kg: number | null;
   write: PendingCage | null;
   note: string;
+  mismatched: boolean;
   mark: string;
 };
 
@@ -299,6 +327,19 @@ export type DisputeLotWeighing = {
 /** "Đồng ý số cân" của thương lái: phiên bản của phiếu; HTX vừa hoàn tất lại thì server trả 409 MSG06. */
 export type AgreeLotWeighing = {
   rowVersion: string;
+};
+
+/** "Chốt phiếu cân" của Chủ HTX; `onBehalf` kèm `reason` (bắt buộc, tối đa 500 ký tự) là chốt hộ thương lái. Phiên bản của phiếu. */
+export type CloseLotWeighing = {
+  rowVersion: string;
+  onBehalf?: boolean;
+  reason?: string;
+};
+
+/** "Mở lại phiếu cân" của Chủ HTX: lý do bắt buộc; sự đồng ý của thương lái bị hủy. */
+export type ReopenLotWeighing = {
+  rowVersion: string;
+  reason: string;
 };
 
 export type LotWeighed = {
@@ -360,6 +401,9 @@ export type TraderWeighingRow = {
   needsAgreement: boolean;
   invoiced: boolean;
   stage: WeighingStage | null;
+  /** Như `WeighingSheetRow`. */
+  closed?: boolean;
+  closure?: WeighingClosure | null;
 };
 
 export type TraderWeighingPage = Paged<TraderWeighingRow>;
