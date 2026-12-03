@@ -30,8 +30,9 @@ describe("the weighing sent back and forth between the cooperative and the trade
     expect(kindOf(bare).body(bare)).toContain("L-B01-0212");
   });
 
-  it("opens the trader's sheet for a weighing sent, and the cooperative's sheet for a report or an agreement", () => {
-    expect(notificationTarget(lot("HARVEST_WEIGHING_SENT"))).toBe("/account/weighings/lot-1");
+  it("opens the trader's sheet for a weighing sent, and the sheets of the lot for a report or an agreement", () => {
+    // Số cân gửi cho thương lái mang id phiếu; báo sai và đồng ý gửi cho HTX mang id lô (mở danh sách phiếu của lô).
+    expect(notificationTarget(lot("HARVEST_WEIGHING_SENT", { relatedRecordId: "sheet-2" }))).toBe("/account/weighings/sheet-2");
     expect(notificationTarget(lot("HARVEST_WEIGHING_DISPUTED"))).toBe("/manage/weighings/lot-1");
     expect(notificationTarget(lot("HARVEST_WEIGHING_AGREED"))).toBe("/manage/weighings/lot-1");
     expect(kindOf(lot("HARVEST_WEIGHING_AGREED")).title).toBe("Thương lái đồng ý số cân");

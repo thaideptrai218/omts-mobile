@@ -344,7 +344,8 @@ export const KINDS: Record<string, Kind> = {
     tone: "success",
     to: page("/manage/weighings"),
   },
-  // Số cân gửi qua lại giữa HTX và thương lái (chốt 02/12/2026): server gửi sẵn cả câu tiếng Việt trong `text`, không thêm mã MSG mới.
+  // Số cân gửi qua lại giữa HTX và thương lái (chốt 02/12/2026): server gửi sẵn cả câu tiếng Việt trong `text`, không thêm mã MSG mới. `relatedRecordId` của số cân gửi thương lái
+  // là id phiếu cân; của báo lồng sai và đồng ý (gửi HTX) là id lô, mở danh sách phiếu của lô.
   HARVEST_WEIGHING_SENT: {
     title: "HTX gửi số cân",
     body: (n) => text(n, "text") || `HTX đã gửi số cân lô ${n.relatedRecordCode ?? ""}. Mời bạn xem và đồng ý, hoặc báo lồng cân sai.`,

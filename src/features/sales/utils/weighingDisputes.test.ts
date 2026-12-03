@@ -1,9 +1,9 @@
-import type { LotCageDispute, LotWeighingSheetResponse, TraderWeighingRow } from "@/features/sales/models/LotWeighing";
+import type { LotCageDispute, TraderWeighingRow } from "@/features/sales/models/LotWeighing";
 import { describe, expect, it } from "vitest";
 
-import { withCageSlots } from "@/features/sales/utils/cageSlots";
 import {
-  answerText, disputeAnswer, highlightedCages, highlightedFirst, openDisputes, rowStage, sortTraderRows, traderClaimText,
+  answerStateText, answerText, disputeAnswer, highlightedCages, highlightedFirst, keepLabel, openDisputes, reportableNumbers, reportedKgText, rowStage, sortTraderRows, suggestedReports,
+  traderClaimText,
 } from "@/features/sales/utils/weighingDisputes";
 
 const dispute = (cageNumber: number, patch: Partial<LotCageDispute> = {}): LotCageDispute => ({
@@ -31,6 +31,21 @@ describe("the texts of a reported cage", () => {
     expect(answerText(answered(3, "Reweighed", 46))).toBe("HTX cân lại: 48,5 → 46 kg");
     expect(answerText(answered(5, "Kept", 48.5, "Đã cân lại trước mặt thương lái"))).toBe("HTX giữ 48,5 kg: Đã cân lại trước mặt thương lái");
     expect(answerText(dispute(7))).toBe("");
+  });
+
+  it("names a cage the cooperative had not weighed", () => {
+    expect(reportedKgText(dispute(3, { cooperativeKg: 0 }))).toBe("chưa cân");
+    expect(answerText({ ...answered(3, "Reweighed", 46), cooperativeKg: 0 })).toBe("HTX cân bổ sung: 46 kg");
+    expect(answerText({ ...answered(3, "Kept", 0, "không có lồng này"), cooperativeKg: 0 })).toBe("HTX không cân lồng này: không có lồng này");
+  });
+
+  it("stays readable while the cooperative's numbers are hidden", () => {
+    const hidden = dispute(3, { cooperativeKg: null });
+    expect(reportedKgText(hidden)).toBe("đang ẩn số");
+    expect(answerText({ ...hidden, answer: { kind: "Kept", kg: null, note: "đúng", answeredAt: "" } })).toBe("HTX giữ số: đúng");
+    expect(answerText({ ...hidden, answer: { kind: "Reweighed", kg: null, note: null, answeredAt: "" } })).toBe("HTX đã cân lại");
+    expect(answerText({ ...hidden, answer: { kind: "Reweighed", kg: 46, note: null, answeredAt: "" } })).toBe("HTX cân lại: 46 kg");
+    expect(disputeAnswer(hidden, null, "")).toBe("open");
   });
 });
 
@@ -69,34 +84,37 @@ describe("the cooperative answers a reported cage", () => {
     expect(disputeAnswer(d, 48.5, "")).toBe("open");
     expect(disputeAnswer(d, 48.5, "  ")).toBe("open");
     expect(disputeAnswer(d, 48.5, "Đúng số")).toBe("kept");
-    expect(disputeAnswer(d, null, "Đúng số")).toBe("open");
+  });
+
+  it("accepts a reason for a cage that is not on the sheet", () => {
+    const d = dispute(3);
+    expect(disputeAnswer(d, null, "Lồng này cân trùng")).toBe("kept");
+    expect(disputeAnswer(d, null, "")).toBe("open");
+    expect(keepLabel(d, null)).toBe("Bỏ lồng");
+    expect(keepLabel(dispute(3, { cooperativeKg: 0 }), null)).toBe("Không cân");
+    expect(answerStateText(d, null, "Lồng này cân trùng")).toBe("Bỏ lồng này: Lồng này cân trùng");
   });
 });
 
-describe("the stage of a lot", () => {
-  const sheet = (patch: Partial<LotWeighingSheetResponse>) =>
-    ({ harvestedCages: 3, cageSlots: 3, cages: [], traderCages: [], traderName: "Anh Tư", agreement: null, weighedKg: 140, needsCompleting: false, ...patch }) as unknown as LotWeighingSheetResponse;
+describe("which cages the trader may report", () => {
+  const cages = (...list: [number, number | null][]) => list.map(([number, kg]) => ({ id: `c${number}`, number, productId: null, kg, weighedAt: "" }));
+  const mine = (...list: [number, number][]) => list.map(([number, kg]) => ({ id: `t${number}`, number, kg, weighedAt: "" }));
 
-  it("keeps the server's stage and fills what an older server does not send", () => {
-    const filled = withCageSlots(sheet({ stage: "AwaitingCooperative", round: 2, disputes: [dispute(3)], canDispute: false }));
-    expect([filled.stage, filled.round, filled.disputes.length, filled.canDispute]).toEqual(["AwaitingCooperative", 2, 1, false]);
-    expect(withCageSlots(sheet({})).disputes).toEqual([]);
+  it("lists only the cages either side weighed, not the empty rows of the sheet", () => {
+    expect(reportableNumbers({ cages: cages([1, 50], [3, 45]), traderCages: mine([3, 45], [7, 40]) })).toEqual([1, 3, 7]);
+    expect(reportableNumbers({ cages: [], traderCages: [] })).toEqual([]);
   });
 
-  it("works the stage out for an older server", () => {
-    expect(withCageSlots(sheet({})).stage).toBe("AwaitingTrader");
-    expect(withCageSlots(sheet({ weighedKg: null })).stage).toBe("Weighing");
-    expect(withCageSlots(sheet({ needsCompleting: true })).stage).toBe("Weighing");
-    expect(withCageSlots(sheet({ agreement: { agreedAt: "2026-12-02T09:00:00+07:00", agreedKg: 140 } })).stage).toBe("Agreed");
-    expect(withCageSlots(sheet({ traderName: null })).stage).toBeNull();
+  it("suggests the cages that differ or that only the trader weighed, and none whose kg is hidden", () => {
+    expect(suggestedReports({ cages: cages([1, 50], [2, 48], [3, null]), traderCages: mine([1, 50], [2, 47], [3, 45], [4, 40]) })).toEqual([2, 4]);
   });
 });
 
 describe("the trader's list", () => {
-  const row = (lotCode: string, patch: Partial<TraderWeighingRow> = {}) =>
-    ({ lotId: lotCode, lotCode, agreed: false, weighedKg: 100, ...patch }) as TraderWeighingRow;
+  const row = (sheetCode: string, patch: Partial<TraderWeighingRow> = {}) =>
+    ({ sheetId: sheetCode, sheetCode, agreed: false, stage: null, weighedKg: 100, weighedAt: "2026-12-02T09:00:00+07:00", ...patch }) as TraderWeighingRow;
 
-  it("puts the lots the cooperative sent and waits on first, keeping the server's order otherwise", () => {
+  it("puts the sheets the cooperative sent and waits on first, keeping the server's order otherwise", () => {
     const rows = [
       row("L1", { stage: "Agreed" }),
       row("L2", { stage: "AwaitingCooperative" }),
@@ -104,12 +122,12 @@ describe("the trader's list", () => {
       row("L4", { stage: "Weighing" }),
       row("L5", { stage: "AwaitingTrader" }),
     ];
-    expect(sortTraderRows(rows).map((r) => r.lotCode)).toEqual(["L3", "L5", "L1", "L2", "L4"]);
+    expect(sortTraderRows(rows).map((r) => r.sheetCode)).toEqual(["L3", "L5", "L1", "L2", "L4"]);
   });
 
-  it("works the stage out of a row from an older server", () => {
+  it("knows the cooperative has sent the weighing from the time it did, not from the kg, which may be hidden", () => {
     expect(rowStage(row("L1", { agreed: true }))).toBe("Agreed");
-    expect(rowStage(row("L2", { weighedKg: null }))).toBe("Weighing");
-    expect(rowStage(row("L3"))).toBe("AwaitingTrader");
+    expect(rowStage(row("L2", { weighedAt: null, weighedKg: null }))).toBe("Weighing");
+    expect(rowStage(row("L3", { weighedKg: null }))).toBe("AwaitingTrader");
   });
 });
