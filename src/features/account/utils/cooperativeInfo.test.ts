@@ -26,13 +26,13 @@ describe("the cooperative details Zalo requires the app to show", () => {
   });
 
   it("falls back to the app's own details when the profile cannot be loaded, so the section is never empty", () => {
-    expect(cooperativeInfo(null)).toEqual({ name: COOPERATIVE.name, address: COOPERATIVE.address, phone: COOPERATIVE.phone, email: null });
+    expect(cooperativeInfo(null)).toEqual({ name: COOPERATIVE.name, address: COOPERATIVE.address, phone: COOPERATIVE.phone, email: COOPERATIVE.email });
   });
 
   it("fills a blank field of the profile from the app's details", () => {
     const info = cooperativeInfo(profile({ officeAddress: "  ", phoneNumber: null, email: "" }));
     expect(info.address).toBe(COOPERATIVE.address);
     expect(info.phone).toBe(COOPERATIVE.phone);
-    expect(info.email).toBeNull();
+    expect(info.email).toBe(COOPERATIVE.email);
   });
 });

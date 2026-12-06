@@ -14,6 +14,6 @@ export function cooperativeInfo(server: ProvenanceCooperative | null): Cooperati
     name: filled(server?.fullName) ?? COOPERATIVE.name,
     address: filled(server?.officeAddress) ?? COOPERATIVE.address,
     phone: filled(server?.phoneNumber) ?? COOPERATIVE.phone,
-    email: filled(server?.email),
+    email: filled(server?.email) ?? COOPERATIVE.email,
   };
 }

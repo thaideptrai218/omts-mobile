@@ -39,12 +39,10 @@ function Details() {
           <dt>Đơn vị</dt>
           <dd>{info.name}</dd>
         </div>
-        {COOPERATIVE.taxCode && (
-          <div>
-            <dt>Mã số HTX</dt>
-            <dd>{COOPERATIVE.taxCode}</dd>
-          </div>
-        )}
+        <div>
+          <dt>Mã số thuế</dt>
+          <dd>{COOPERATIVE.taxCode}</dd>
+        </div>
         <div>
           <dt>Địa chỉ</dt>
           <dd>{info.address}</dd>
@@ -53,19 +51,17 @@ function Details() {
           <dt>Điện thoại</dt>
           <dd>{info.phone}</dd>
         </div>
-        {info.email && (
-          <div>
-            <dt>Email</dt>
-            <dd>{info.email}</dd>
-          </div>
-        )}
+        <div>
+          <dt>Email</dt>
+          <dd>{info.email}</dd>
+        </div>
         <div>
           <dt>Dịch vụ</dt>
           <dd>{COOPERATIVE.service}</dd>
         </div>
         <div>
           <dt>Hỗ trợ và khiếu nại</dt>
-          <dd>Gọi số {info.phone} hoặc nhắn tin cho Zalo OA của HTX, giờ hành chính các ngày trong tuần.</dd>
+          <dd>Gọi số {info.phone}, nhắn tin cho Zalo OA của HTX hoặc gửi email tới {info.email}, giờ hành chính các ngày trong tuần.</dd>
         </div>
         <div>
           <dt>Phiên bản</dt>

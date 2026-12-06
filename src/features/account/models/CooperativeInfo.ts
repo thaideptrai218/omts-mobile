@@ -10,5 +10,5 @@ export type CooperativeInfo = {
   name: string;
   address: string;
   phone: string;
-  email: string | null;
+  email: string;
 };
