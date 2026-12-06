@@ -83,3 +83,98 @@ describe("work-day plan notifications for an employee", () => {
     expect(kindOf(bare).body(bare)).toContain("KNL000001");
   });
 });
+
+describe("notice types the phone used to show as a bare \"Thông báo mới\"", () => {
+  // Các loại backend đang gửi mà trước 06/12/2026 app chưa có câu tiếng Việt.
+  const TYPES = [
+    "CUSTOMER_MONEY_OWED_BACK", "SALES_RETURN_RECORDED", "PENDING_SALE_STOPPED", "SUPPLIER_SMS_BUDGET", "LANE_DAMAGED", "LANE_OUT_OF_SERVICE",
+    "LANE_PROGRESS_CHANGED", "NURSERY_RECORDED", "WORK_DAY_PLAN_ORDER", "PURCHASE_SHIFT_ASSIGNED", "EMPLOYEE_ACCOUNT_CREATED_VIA_ZALO", "ZALO_ZNS_AUTH_FAILED",
+  ];
+
+  it("has a Vietnamese title and a short sentence for each, even without parameters", () => {
+    for (const type of TYPES) {
+      const bare = notice(type, { relatedRecordType: null, relatedRecordId: null, relatedRecordCode: null });
+      expect(kindOf(bare).title, type).not.toBe("Thông báo mới");
+      expect(kindOf(bare).body(bare), type).not.toBe("");
+    }
+  });
+
+  const raft = (type: string, sentence: string) =>
+    notice(type, { messageCode: "MINI_APP_NOTIFICATION", messageParams: { text: sentence }, relatedRecordType: "Raft", relatedRecordId: "raft-1", relatedRecordCode: "B01" });
+
+  it("rewrites the server's English lane sentences in Vietnamese and opens the raft", () => {
+    const damaged = raft("LANE_DAMAGED", "Raft B01, lane 3 is reported damaged: Gãy cọc. Seeding and harvest on it are blocked until it is repaired.");
+    expect(kindOf(damaged).body(damaged)).toBe("Bè B01, luống 3 được báo hư hỏng: Gãy cọc. Thả giống và thu hoạch trên luống bị chặn cho tới khi sửa xong.");
+    expect(notificationTarget(damaged, true)).toBe("/manage/rafts/raft-1");
+
+    const lost = raft("LANE_OUT_OF_SERVICE", "Raft B01, lane 4 is out of service: Chìm phao. The seed on it is recorded as lost.");
+    expect(kindOf(lost).body(lost)).toBe("Bè B01, luống 4 đã ngừng sử dụng: Chìm phao. Giống trên luống được ghi là mất.");
+
+    const progress = raft("LANE_PROGRESS_CHANGED", "Raft B01, lane 2: seeded 40% to 62.5%, harvested not entered to 10% (Đếm lại (lần 2)).");
+    expect(kindOf(progress).body(progress)).toBe("Bè B01, luống 2: sửa tay thả giống từ 40% thành 62,5%, thu hoạch từ chưa nhập thành 10%. Lý do: Đếm lại (lần 2).");
+
+    // Câu khác mẫu (máy chủ đổi chữ): không hiện tiếng Anh, chỉ hiện câu ngắn của loại.
+    const other = raft("LANE_DAMAGED", "Lane 3 of raft B01 broke.");
+    expect(kindOf(other).body(other)).toBe("Một luống được báo hư hỏng. Thả giống và thu hoạch trên luống bị chặn cho tới khi sửa xong.");
+  });
+
+  it("rewrites the nursery sentences with Vietnamese numbers and opens nothing", () => {
+    const done = notice("NURSERY_RECORDED", {
+      messageCode: "MINI_APP_NOTIFICATION", relatedRecordType: "NurseryBatch", relatedRecordCode: "UG000004",
+      messageParams: { text: "Nursery batch UG000004 in zone V01 is done: about 9500 of 12000 pieces survived (counted by eye) and are ready to be seeded." },
+    });
+    expect(kindOf(done).body(done)).toBe("Đợt ươm UG000004 ở vùng V01 đã xong: còn sống khoảng 9.500 trên 12.000 con (đếm bằng mắt), sẵn sàng thả giống.");
+    expect(notificationTarget(done, true)).toBeNull();
+    const bare = notice("NURSERY_RECORDED", { relatedRecordCode: "UG000004" });
+    expect(kindOf(bare).body(bare)).toBe("Đợt ươm UG000004 vừa được cập nhật.");
+  });
+
+  it("tells the Owner the cooperative owes a customer after an invoice change or a return, and opens the pay-back screen", () => {
+    const cut = notice("CUSTOMER_MONEY_OWED_BACK", {
+      messageCode: "MSG-SALE-18", relatedRecordType: "SalesInvoice", relatedRecordId: "inv-1",
+      messageParams: { user_name: "Kế toán Lan", action_text: "cut the price of", invoice_code: "HD000012", customer_name: "Anh Tư", owed_back_amount: 250000 },
+    });
+    expect(kindOf(cut).body(cut)).toBe("Kế toán Lan đã giảm giá hóa đơn HD000012 của Anh Tư. HTX đang nợ Anh Tư 250.000 đ. Hãy trả lại tiền cho khách.");
+    expect(notificationTarget(cut, true)).toBe("/manage/customer-payments/pay-back");
+
+    const params = {
+      user_name: "Chủ HTX", return_code: "TH000003", invoice_code: "HD000012", customer_name: "a walk-in customer", return_value: 600000,
+      back_for_sale_kg: 10, discarded_kg: 2.5, debt_amount: -100000,
+    };
+    const owed = notice("CUSTOMER_MONEY_OWED_BACK", { messageCode: "MSG-CLAIM-05", messageParams: params });
+    expect(kindOf(owed).body(owed)).toBe(
+      "Chủ HTX đã ghi phiếu trả TH000003 của hóa đơn HD000012 (khách lẻ, 600.000 đ): 10 kg nhập lại để bán, 2,5 kg bỏ. HTX còn nợ khách lẻ 100.000 đ. Hãy trả lại tiền cho khách.");
+
+    const recorded = notice("SALES_RETURN_RECORDED", { messageCode: "MSG-CLAIM-05", messageParams: params, relatedRecordType: "SalesInvoice", relatedRecordId: "inv-1" });
+    expect(kindOf(recorded).body(recorded)).toContain("phiếu trả TH000003");
+    expect(notificationTarget(recorded, true)).toBe("/manage/invoices/inv-1");
+  });
+
+  it("mentions the cash of a stopped sale only when there was some", () => {
+    const stopped = (cash: number) => notice("PENDING_SALE_STOPPED", { messageCode: "MSG-SALE-24", messageParams: { invoice_code: "HD000020", total_amount: 1500000, cash_amount: cash } });
+    expect(kindOf(stopped(500000)).body(stopped(500000))).toBe(
+      "Đơn bán HD000020 (1.500.000 đ) đã bị dừng cuối ngày vì tiền chuyển khoản chưa về. Tiền mặt 500.000 đ đã được ghi cùng đơn.");
+    expect(kindOf(stopped(0)).body(stopped(0))).toBe("Đơn bán HD000020 (1.500.000 đ) đã bị dừng cuối ngày vì tiền chuyển khoản chưa về.");
+  });
+
+  it("counts the supplier payment messages of the day", () => {
+    const budget = notice("SUPPLIER_SMS_BUDGET", { messageCode: "MSG-PURCHASE-11", messageParams: { sent_count: 1600, daily_budget: 2000, percent: 80 } });
+    expect(kindOf(budget).body(budget)).toBe("Hôm nay đã gửi 1.600 trên 2.000 tin nhắn thanh toán nhà cung cấp (80% ngân sách trong ngày).");
+  });
+
+  it("shows the server's Vietnamese sentence and opens the employee, the plan or my work", () => {
+    const created = notice("EMPLOYEE_ACCOUNT_CREATED_VIA_ZALO", {
+      messageCode: "MINI_APP_NOTIFICATION", messageParams: { text: "Tài khoản nhân viên được tạo qua Zalo: Nguyễn Văn A, SĐT 09******67" },
+      relatedRecordType: "Employee", relatedRecordId: "emp-1",
+    });
+    expect(kindOf(created).body(created)).toBe("Tài khoản nhân viên được tạo qua Zalo: Nguyễn Văn A, SĐT 09******67");
+    expect(notificationTarget(created, true)).toBe("/manage/employees/emp-1");
+
+    const order = notice("WORK_DAY_PLAN_ORDER", { body: "Việc Thu hoạch, nơi Bè B01, ngày 07/12/2026. Đội (3 người). Tới nơi thì mở điểm danh vào ca." });
+    expect(kindOf(order).body(order)).toContain("Tới nơi thì mở điểm danh");
+    expect(notificationTarget(order, true)).toBe("/manage/work-plans?plan=plan-1");
+
+    expect(notificationTarget(notice("PURCHASE_SHIFT_ASSIGNED"), false)).toBe("/account/work");
+    expect(notificationTarget(notice("PURCHASE_SHIFT_INVITED"), false)).toBe("/account/work");
+  });
+});
