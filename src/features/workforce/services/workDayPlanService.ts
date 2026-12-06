@@ -25,8 +25,8 @@ export const recordForMember = (id: string, memberId: string, action: PlanAttend
 export const scanAttendance = (body: AttendanceScanBody) => api<AttendanceScanned>(`${BASE}/attendance-scans`, { method: "POST", body });
 
 /**
- * Yêu cầu chấm công gửi từ một lần quét bị từ chối, bằng tài khoản Zalo gắn với hồ sơ nhân viên (Mini App không có token của app nhân viên nên không dùng
- * `api/me/leave-requests`). Cùng nội dung với yêu cầu thường kèm `scanAttemptId`; 403 khi tài khoản chưa gắn hồ sơ nhân viên.
+ * Yêu cầu chấm công gửi từ một lần quét bị từ chối, bằng tài khoản Zalo gắn với hồ sơ nhân viên. Backend nhận yêu cầu loại này ở đây chứ không ở
+ * `api/me/leave-requests`. Cùng nội dung với yêu cầu thường kèm `scanAttemptId`; 403 khi tài khoản chưa gắn hồ sơ nhân viên.
  */
 export const submitAttendanceRequest = (body: SubmitEmployeeRequest) => api<EmployeeRequest>(`${BASE}/attendance-requests`, { method: "POST", body });
 

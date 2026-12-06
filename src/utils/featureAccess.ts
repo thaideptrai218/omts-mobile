@@ -1,7 +1,6 @@
 import type { MyPermissions } from "@/features/auth/models/Permissions";
 import type { RoleKey } from "@/features/dashboard/models/Dashboard";
 import type { Access, FeatureKey } from "@/models/Navigation";
-import { EMPLOYEE_WORK_ENABLED } from "@/constants/features";
 import { hasFunction } from "@/features/auth/services/permissionsService";
 import { roleName } from "@/utils/labels";
 
@@ -64,11 +63,7 @@ export const FEATURE_ACCESS: Record<FeatureKey, Access> = {
   trace: { everyone: true },
 };
 
-/** Chức năng mở màn "Công việc của tôi". */
-const EMPLOYEE_WORK_FEATURES: FeatureKey[] = ["myWork", "schedule"];
-
 export function canUseFeature(permissions: MyPermissions, key: FeatureKey): boolean {
-  if (!EMPLOYEE_WORK_ENABLED && EMPLOYEE_WORK_FEATURES.includes(key)) return false;
   const access = FEATURE_ACCESS[key];
   if (access.everyone) return true;
   if (access.employee && (permissions.subjectType === "Staff" || permissions.isCooperativeOwner)) return true;

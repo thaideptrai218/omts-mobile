@@ -265,13 +265,6 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   trace: "Xem nguồn gốc lô hàu",
 };
 
-/**
- * "Công việc của tôi" của nhân viên (`api/me/workforce`, `attendance-qr`, `leave-requests`) chỉ nhận phiên của app nhân viên, còn Mini App
- * đăng nhập bằng tài khoản nên mọi lần gọi đều bị từ chối. Để `false` thì ẩn chức năng, đường dẫn và lối vào từ thông báo; bật lại khi
- * backend nhận được phiên của nhân viên.
- */
-export const EMPLOYEE_WORK_ENABLED = false;
-
 /** Chức năng backend chưa có API: bản dev mở màn dữ liệu mẫu `/mock/<key>`, bản production mở trang "chưa có". */
 export const MOCK_FEATURES: FeatureKey[] = ["broadcast", "pickup"];
 

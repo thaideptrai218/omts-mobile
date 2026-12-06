@@ -1,5 +1,4 @@
 import type { NotificationKind as Kind, NotificationParam, NotificationView as N } from "@/features/notifications/models/Notification";
-import { EMPLOYEE_WORK_ENABLED } from "@/constants/features";
 import { date, dateTime, money, num } from "@/utils/format";
 
 /*
@@ -33,8 +32,8 @@ const customer = (name: string) => (name === "a walk-in customer" ? "khách lẻ
 /** Trang của bản ghi khi thông báo có mã bản ghi; không có thì `fallback` (null: hiện nội dung đầy đủ). */
 const recordPage = (base: string, fallback: string | null) => (n: N) => (n.relatedRecordId ? `${base}/${n.relatedRecordId}` : fallback);
 const page = (path: string) => () => path;
-/** Màn "Công việc của tôi" đang ẩn thì thông báo không mở màn nào. */
-const myWorkPage = EMPLOYEE_WORK_ENABLED ? page("/account/work") : undefined;
+/** Màn "Công việc của tôi" của nhân viên: phân công, chấm công, yêu cầu và ca mua hàng được mời. */
+const myWorkPage = page("/account/work");
 /** Kế hoạch ngày làm mà thông báo nói tới, mở ở màn Hôm nay của người quản lý. */
 const workPlanPage = (n: N) =>
   n.relatedRecordType === "WorkDayPlan" && n.relatedRecordId ? `/manage/work-plans?plan=${encodeURIComponent(n.relatedRecordId)}` : "/manage/work-plans";
