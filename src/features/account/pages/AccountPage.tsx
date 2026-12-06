@@ -198,7 +198,7 @@ function AccountPage() {
       <Modal
         visible={logoutOpen}
         title="Đăng xuất"
-        description="Đăng xuất khỏi OMTS trên máy này? Dữ liệu bảo vệ đang hiện sẽ bị xóa khỏi máy."
+        description="Đăng xuất tài khoản HTX Thủy Sản Trung Nam trên máy này? Dữ liệu bảo vệ đang hiện sẽ bị xóa khỏi máy."
         onClose={() => setLogoutOpen(false)}
         actions={[
           { text: "Ở lại", close: true },
@@ -217,7 +217,7 @@ function AccountPage() {
       <Modal
         visible={unlinkOpen}
         title="Hủy liên kết Zalo"
-        description="Tài khoản OMTS của bạn vẫn còn, chỉ không còn gắn với Zalo này. Bạn sẽ phải liên kết lại để dùng app."
+        description="Tài khoản HTX Thủy Sản Trung Nam của bạn vẫn còn, chỉ không còn gắn với Zalo này. Bạn sẽ phải liên kết lại để dùng app."
         onClose={() => setUnlinkOpen(false)}
         actions={[
           { text: "Giữ liên kết", close: true },
@@ -232,11 +232,11 @@ function AccountPage() {
         onClose={() => { if (!unlinking) setDeleteOpen(false); }}
         actions={[
           { text: "Giữ lại", close: true, disabled: unlinking },
-          { text: unlinking ? "Đang xóa…" : "Xóa dữ liệu", danger: true, disabled: unlinking, onClick: () => void unlink("Đã xóa dữ liệu Zalo của bạn khỏi OMTS. Muốn dùng lại, bấm Liên kết tài khoản.") },
+          { text: unlinking ? "Đang xóa…" : "Xóa dữ liệu", danger: true, disabled: unlinking, onClick: () => void unlink("Đã xóa dữ liệu Zalo của bạn khỏi hệ thống của HTX Thủy Sản Trung Nam. Muốn dùng lại, bấm Liên kết tài khoản.") },
         ]}
       >
         <div className="policy">
-          <p>Khi xóa, Zalo của bạn được gỡ khỏi tài khoản OMTS. App đăng xuất trên mọi điện thoại bạn đã liên kết và xóa phiên đăng nhập lưu trên máy này.</p>
+          <p>Khi xóa, Zalo của bạn được gỡ khỏi tài khoản HTX Thủy Sản Trung Nam. App đăng xuất trên mọi điện thoại bạn đã liên kết và xóa phiên đăng nhập lưu trên máy này.</p>
           <p>
             HTX vẫn giữ tài khoản và các giấy tờ đã ghi như hóa đơn, phiếu cân, chấm công, công nợ, vì pháp luật buộc lưu. Muốn xóa hẳn tài khoản, liên
             hệ HTX theo mục “Thông tin HTX và hỗ trợ”.

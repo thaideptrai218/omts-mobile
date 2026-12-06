@@ -119,7 +119,7 @@ function EmployeeDetailPage() {
                   />
                 </Section>
               )}
-              <Section title="Tài khoản OMTS">
+              <Section title="Tài khoản đăng nhập">
                 {e.account ? (
                   <button type="button" className="card row" onClick={() => navigate(`/manage/accounts/${e.account!.id}`)}>
                     <span className="row__text">
@@ -129,7 +129,7 @@ function EmployeeDetailPage() {
                     <Badge {...statusLabel(e.account.status)} />
                   </button>
                 ) : (
-                  <p className="form__hint">Chưa có tài khoản. Tạo tài khoản cho nhân viên trên bản web của OMTS.</p>
+                  <p className="form__hint">Chưa có tài khoản. Tạo tài khoản cho nhân viên trên trang web của HTX Thủy Sản Trung Nam.</p>
                 )}
               </Section>
               {e.canMaintain && (
@@ -152,7 +152,7 @@ function EmployeeDetailPage() {
 
       <Sheet visible={ending} onClose={() => setEnding(false)} autoHeight mask handler swipeToClose title="Cho nghỉ việc">
         <div className="sheet-form form">
-          <p className="form__intro">Nhân viên chuyển sang “Đã nghỉ” từ ngày sau ngày làm việc cuối cùng. Tài khoản OMTS (nếu có) không tự khóa; app sẽ nhắc bạn xem lại.</p>
+          <p className="form__intro">Nhân viên chuyển sang “Đã nghỉ” từ ngày sau ngày làm việc cuối cùng. Tài khoản đăng nhập (nếu có) không tự khóa; app sẽ nhắc bạn xem lại.</p>
           <DateField label="Ngày làm việc cuối cùng" value={endDate} onChange={setEndDate} disabled={busy} />
           <div className="sheet-actions">
             <Button fullWidth size="large" type="danger" loading={busy} disabled={busy} onClick={() => void end()}>

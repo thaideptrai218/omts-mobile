@@ -15,7 +15,7 @@ export type ScanFlowDeps = {
 
 export type ScanOutcome = { kind: "already" } | { kind: "done"; result: AttendanceScanned } | { kind: "refused"; refusal: ScanRefusal };
 
-export const NOT_IN_ZALO_TEXT = "Chỉ chấm công được khi mở OMTS trong Zalo.";
+export const NOT_IN_ZALO_TEXT = "Chỉ chấm công được khi mở app trong Zalo.";
 
 /**
  * Một lần quét điểm danh, từ mã QR đến kết quả. `scanId` là định danh của lần quét (mỗi lần người dùng quét là một id mới, kể cả quét lại đúng mã cũ): id đã gửi rồi

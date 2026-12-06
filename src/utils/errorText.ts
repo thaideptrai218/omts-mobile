@@ -330,7 +330,7 @@ const PLAN_REASON: Record<string, string> = {
   STILL_CHECKED_IN: "Bạn chưa chấm công ra ở kế hoạch trước. Quét mã ra ca của kế hoạch đó trước, hoặc báo người phụ trách.",
   WRONG_PLAN: "Mã này là của kế hoạch khác, không phải kế hoạch bạn đang làm. Hãy quét đúng mã của kế hoạch bạn đang làm, hoặc báo người phụ trách.",
   // Điểm danh có kiểm tra vị trí: lần quét bị từ chối và phiên điểm danh của người phụ trách.
-  LOCATION_REQUIRED: "Chưa lấy được vị trí. Hãy bật định vị trên điện thoại, cho phép OMTS dùng vị trí rồi thử lại. Nếu vẫn không được, bạn gửi yêu cầu chấm công.",
+  LOCATION_REQUIRED: "Chưa lấy được vị trí. Hãy bật định vị trên điện thoại, cho phép app dùng vị trí rồi thử lại. Nếu vẫn không được, bạn gửi yêu cầu chấm công.",
   TOO_FAR: "Bạn đang quá xa nơi điểm danh. Hãy đến gần nơi người phụ trách đang đứng rồi quét lại, hoặc gửi yêu cầu chấm công.",
   DEVICE_USED: "Điện thoại này đã chấm công cho người khác trong lần mở mã này. Mỗi người quét bằng điện thoại của mình, hoặc gửi yêu cầu chấm công.",
   SESSION_CLOSED: "Mã điểm danh này đã đóng hoặc đã hết giờ. Nhờ người phụ trách mở mã mới rồi quét lại, hoặc gửi yêu cầu chấm công.",
@@ -383,8 +383,8 @@ function weighingReason(d: ProblemDetails): string | undefined {
 /** Lỗi MSG01 của điểm danh có câu riêng, theo tên trường của máy chủ. */
 const ATTENDANCE_FIELD_TEXT: Record<string, string> = {
   "Plan member": "Bạn chưa được xác nhận trong kế hoạch này nên chưa chấm công được. Hãy báo người phụ trách kế hoạch.",
-  "Device ID": "Chưa nhận ra điện thoại của bạn. Hãy đóng rồi mở lại OMTS, sau đó quét lại.",
-  "Location token": "Zalo chưa xác nhận vị trí của bạn. Hãy bật định vị, cho phép OMTS dùng vị trí rồi thử lại.",
+  "Device ID": "Chưa nhận ra điện thoại của bạn. Hãy đóng rồi mở lại app, sau đó quét lại.",
+  "Location token": "Zalo chưa xác nhận vị trí của bạn. Hãy bật định vị, cho phép app dùng vị trí rồi thử lại.",
   "Scan attempt": "Chỉ gửi yêu cầu từ lần quét bị từ chối của chính bạn, cùng ngày, cùng vào hay ra ca, và giờ cần ghi trong vòng 30 phút quanh lần quét.",
 };
 
@@ -503,12 +503,12 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   TOO_MANY_REQUESTS: "Bạn thao tác quá nhanh. Vui lòng đợi một phút rồi thử lại.",
   PASSWORD_CHANGE_REQUIRED: "Tài khoản cần đổi mật khẩu tạm trên bản web trước khi dùng tiếp.",
   MSG67: "Tài khoản cần số điện thoại đã xác minh. Vui lòng liên kết lại bằng số điện thoại Zalo.",
-  ZALO_TOKEN_INVALID: "Không xác minh được tài khoản Zalo. Vui lòng mở OMTS từ Zalo và thử lại.",
+  ZALO_TOKEN_INVALID: "Không xác minh được tài khoản Zalo. Vui lòng mở app từ Zalo và thử lại.",
   ZALO_PHONE_TOKEN_INVALID: "Không đọc được số điện thoại từ Zalo. Vui lòng thử lại.",
-  ZALO_PHONE_UNSUPPORTED: "OMTS chỉ dùng số điện thoại Việt Nam. Vui lòng dùng tài khoản Zalo có số Việt Nam.",
-  ZALO_ALREADY_LINKED: "Tài khoản Zalo này đã liên kết với một tài khoản OMTS khác.",
-  ZALO_ACCOUNT_EXISTS: "Số điện thoại này đã có tài khoản OMTS. Vui lòng bấm liên kết tài khoản.",
-  ZALO_NOT_LINKED: "Tài khoản Zalo này chưa liên kết với OMTS.",
+  ZALO_PHONE_UNSUPPORTED: "Tài khoản HTX Thủy Sản Trung Nam chỉ dùng số điện thoại Việt Nam. Vui lòng dùng tài khoản Zalo có số Việt Nam.",
+  ZALO_ALREADY_LINKED: "Tài khoản Zalo này đã liên kết với một tài khoản HTX Thủy Sản Trung Nam khác.",
+  ZALO_ACCOUNT_EXISTS: "Số điện thoại này đã có tài khoản HTX Thủy Sản Trung Nam. Vui lòng bấm liên kết tài khoản.",
+  ZALO_NOT_LINKED: "Tài khoản Zalo này chưa liên kết với tài khoản HTX Thủy Sản Trung Nam.",
   ZALO_APPROVAL_PENDING: "Yêu cầu của bạn đã được gửi. Vui lòng chờ HTX duyệt.",
   ZALO_REQUEST_REJECTED: (d) => LINK.rejected((d.reason as string | null) ?? null),
 };

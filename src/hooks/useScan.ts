@@ -19,7 +19,7 @@ export function useScan() {
       const to = routeForScan(await scanQr());
       // Đang ở màn kết quả điểm danh thì thay chính nó: Back không quay về một mã cũ đã hết hạn.
       if (to) navigate(withScanId(to, newOperationId()), { replace: pathname === ATTENDANCE_SCAN_PATH });
-      else openSnackbar({ text: "Mã QR này không phải mã của OMTS. Hãy quét mã in trên bao bì hàu.", type: "warning", duration: 5000 });
+      else openSnackbar({ text: "Mã QR này không phải mã của HTX Thủy Sản Trung Nam. Hãy quét mã in trên bao bì hàu.", type: "warning", duration: 5000 });
     } catch (err) {
       if (err instanceof ScanUnavailable && !err.insideZalo) {
         navigate("/trace");
