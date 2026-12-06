@@ -22,6 +22,9 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   vào `window.APP_CONFIG`, khôi phục phiên, theo dõi mạng rồi mount `App` vào `#app`.
 - `src/App.tsx` ghép provider, layout và router. `src/layouts/MainLayout.tsx` giữ `ZMPRouter`,
   `SessionGuard`, trạng thái mạng và `BottomNav`; `src/routes/AppRoutes.tsx` ghép các màn bằng `AnimationRoutes`.
+  Mỗi màn trong `AppRoutes` bọc `PageErrorBoundary` (`src/components/PageErrorBoundary`): màn lỗi khi vẽ thì chỉ màn đó
+  hiện báo lỗi có "Thử lại", "Về trang chủ", thanh dưới và các màn khác vẫn dùng được, không trắng cả app. Main gọi
+  `applyAppView()` (`configAppView`) để Android báo chiều cao thật của thanh trạng thái cho đầu trang tự vẽ.
   `Splash` phủ lên trang chủ đã render sẵn rồi mờ dần. Provider hiện có nằm trong `src/contexts/AppProviders.tsx`;
   Jotai tiếp tục dùng store mặc định. Main phải import rõ `@/App.tsx` để Windows không nhầm với `app.ts`.
 - **Phiên và tài khoản (ACS)**: `src/services/httpClient.ts` gọi OMTS.Api (Bearer, tự làm mới access token
@@ -51,9 +54,10 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   quyết định `FeatureKey` nào hiện (mã chức năng của backend, chủ HTX, thương lái). `ROLES`
   (`src/constants/roles.ts`) chỉ còn cung cấp `actions` theo vai trò gần nhất (`roleKeyFor`), là `FeatureKey` lấy từ
   `FEATURES` (`src/constants/features.ts`). Số liệu trang chủ chỉ lấy từ API, không để số mẫu. `useOpenFeature`
-  mở `trace` ở tab `/trace`, còn lại mở `/feature/:key` (`src/pages/FeaturePage.tsx`, chỉ là khung "đang xây dựng").
-  Thêm chức năng: thêm vào `FEATURES` và `FEATURE_ACCESS`, gắn vào role; khi có màn hình thật thì thêm route riêng
-  trong nhóm tương ứng ở `src/routes/`. Chưa liên kết tài khoản thì trang chủ chỉ có ô tra cứu truy xuất.
+  mở màn của chức năng theo `FEATURE_ROUTES`; `/feature/:key` (`src/pages/FeaturePage.tsx`) chỉ còn là chỗ dự phòng.
+  Mọi chức năng trên menu đều có màn thật: ngày 06/12/2026 đã gỡ "Lịch nhận hàng", "Gửi thông báo", nhóm "Sắp có" và
+  màn dữ liệu mẫu `/mock`, vì Zalo từ chối app có tính năng dở dang hay demo. Thêm chức năng chỉ khi đã có màn hình thật:
+  thêm vào `FEATURES`, `FEATURE_ACCESS`, `FEATURE_ROUTES`, gắn vào role và thêm route trong nhóm tương ứng ở `src/routes/`. Chưa liên kết tài khoản thì trang chủ chỉ có ô tra cứu truy xuất.
 - **Chạy với backend local**: `npm start` proxy `/api` sang `API_PROXY_TARGET` (mặc định `http://localhost:5198`,
   xem `vite.config.mts`, `.env.example`); trong Zalo đặt `VITE_API_BASE_URL` (HTTPS) và backend phải trả CORS
   cho `https://h5.zdn.vn`. Mã SMS/email giả đọc ở `GET /api/dev/sms`, `GET /api/dev/email` của backend.
@@ -313,7 +317,7 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 ## 11. Việc còn tồn đọng
 
 - `POST api/auth/zalo/link`, `POST api/auth/zalo/login`, `DELETE api/me/zalo-link` và CORS cho `https://h5.zdn.vn`
-  đã viết ở backend (28/10/2026) nhưng chưa vào `develop`: chờ mã Jira để mở PR. Development dùng `Zalo:Provider = Fake`
+  đã có trên `develop` của backend (kiểm 06/12/2026). Development dùng `Zalo:Provider = Fake`
   (token `fake:<id>`, `fake:<số>`); thử với Zalo thật cần `Zalo:Provider = Graph` và secret key của Zalo App.
 - Kênh Push chưa chốt (OMTS-215): `PUSH_PROVIDER` trong `src/constants/env.ts` đang là `"none"`, màn tùy chọn thông
   báo hiện Push là chưa khả dụng; đổi sang `"zalo"` thì luồng xin quyền + đăng ký thiết bị trong
