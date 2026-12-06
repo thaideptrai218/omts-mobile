@@ -25,6 +25,8 @@ export const FEATURE_ACCESS: Record<FeatureKey, Access> = {
   // Kế hoạch thu hoạch: Chủ HTX và Quản lý vùng xem (HARVEST_PLANS View); ghi nhận thu cần thêm quyền ghi thu hoạch của vùng.
   harvestPlans: { functions: ["HARVEST_PLANS"] },
   salesOrders: { functions: ["PURCHASE_REQUESTS"] },
+  // Đơn đặt hàng (SALES_ORDERS, không theo vùng): Chủ HTX, Quản lý vùng lập đơn tại cảng, Kế toán chỉ xem.
+  customerOrders: { owner: true, functions: ["SALES_ORDERS"] },
   receivables: { functions: ["CUSTOMER_DEBTS"] },
   receipts: { functions: ["CUSTOMER_PAYMENTS"] },
   reconcile: { functions: ["CUSTOMER_PAYMENTS"] },

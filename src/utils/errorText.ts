@@ -225,6 +225,12 @@ const SERVER_FIELD: Record<string, string> = {
   "Deduplication key": "Lần gửi phiếu",
   "Account number": "Số tài khoản",
   "Account holder name": "Tên chủ tài khoản",
+  // Đơn đặt hàng (SalesOrderEntryReader, SalesOrderService).
+  Source: "Nguồn đặt (người không phải Chủ HTX chỉ lập đơn tại cảng)",
+  Discount: "Giảm giá (số đồng nguyên, không lớn hơn tiền hàng)",
+  Total: "Tổng tiền của đơn",
+  "Ordered at": "Thời gian đặt hàng (không được sau hiện tại)",
+  "Received by": "Người nhận đặt",
   // Khiếu nại chất lượng (QualityClaimResponseService).
   Offer: "Cách xử lý đề xuất",
   Search: "Từ khóa tìm kiếm",
@@ -263,11 +269,22 @@ const PLAN_LINE_PART: Record<string, string> = {
   "required people": "số người cần (từ 1 đến 500)",
 };
 
+const ORDER_LINE_PART: Record<string, string> = {
+  product: "sản phẩm (phải đang bán)",
+  unit: "đơn vị (phải là đơn vị của sản phẩm)",
+  "unit price": "đơn giá (số đồng nguyên lớn hơn 0)",
+  amount: "thành tiền (số lượng hoặc đơn giá quá lớn)",
+  "VAT rate": "thuế suất GTGT",
+};
+
 /** Tên trường của MSG01, kể cả trường đánh số theo dòng ("Line 3 quantity", "Allocation 2"). */
 function fieldName(d: ProblemDetails): string {
   const field = String(d.field ?? "");
   const line = /^Line (\d+) (item|quantity)$/.exec(field);
   if (line) return `Dòng ${line[1]}: ${line[2] === "item" ? "vật tư" : "số lượng"}`;
+  // Dòng hàng của đơn đặt hàng.
+  const orderLine = /^Line (\d+) (product|unit|unit price|amount|VAT rate)$/.exec(field);
+  if (orderLine) return `Dòng ${orderLine[1]}: ${ORDER_LINE_PART[orderLine[2]]}`;
   // Dòng bè của kế hoạch thu hoạch, đánh số theo thứ tự trong kế hoạch.
   const planLine = /^Line (\d+) (raft|lanes|cages|note|responsible|required people)$/.exec(field);
   if (planLine) return `Bè thứ ${planLine[1]} của kế hoạch: ${PLAN_LINE_PART[planLine[2]]}`;
@@ -459,6 +476,11 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
       : "Hóa đơn này đã hủy nên không chấp nhận được khiếu nại. Bạn vẫn từ chối được, kèm lý do.",
   // Khách hàng (SALE-04): gộp hồ sơ.
   "MSG-SALE-04": "Cần Chủ HTX đồng ý trước khi gộp hai hồ sơ. Đánh dấu ô xác nhận khi Chủ HTX đã đồng ý rồi gộp lại.",
+  // Đơn đặt hàng: giá khác bảng giá hoặc giảm giá cần Chủ HTX đồng ý (form tạo đơn tự hỏi bằng câu đầy đủ); MSG-ORDER-xx máy chủ viết sẵn tiếng Việt.
+  "MSG-SALE-10": "Đơn giá khác bảng giá hoặc khoản giảm giá cần Chủ HTX đồng ý. Cần xác nhận lại trước khi lưu.",
+  "MSG-ORDER-01": (d) => vietnameseOr(d, "Đơn đã có hóa đơn chưa hủy nên không hủy được."),
+  "MSG-ORDER-02": (d) => vietnameseOr(d, "Yêu cầu mua này đã được đặt hàng."),
+  "MSG-ORDER-03": (d) => vietnameseOr(d, "Số lượng đặt không được nhỏ hơn số đã giao."),
   "MSG-SALE-05": "Không gộp được: hồ sơ cần gộp có tài khoản thương lái còn hồ sơ giữ lại thì không. Hãy giữ hồ sơ có tài khoản và gộp hồ sơ kia vào.",
   // Phiếu thu, trả lại tiền, tài khoản nhận tiền. MSG-DEBT-01/04/05 là câu hỏi xác nhận, màn phiếu thu tự hỏi bằng tiếng Việt.
   "MSG-DEBT-01": "Cần xác nhận lại trước khi lưu.",
@@ -490,6 +512,12 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   ZALO_APPROVAL_PENDING: "Yêu cầu của bạn đã được gửi. Vui lòng chờ HTX duyệt.",
   ZALO_REQUEST_REJECTED: (d) => LINK.rejected((d.reason as string | null) ?? null),
 };
+
+/** Câu máy chủ viết sẵn bằng tiếng Việt (MSG-ORDER-xx); câu tiếng Anh thì dùng câu dự phòng. */
+function vietnameseOr(d: ProblemDetails, fallback: string): string {
+  const detail = String(d.detail ?? "");
+  return VIETNAMESE.test(detail) ? detail : fallback;
+}
 
 /** Chữ hiện cho người dùng khi một lời gọi API thất bại: luôn tiếng Việt, theo mã lỗi server trả. */
 export function errorText(error: unknown): string {

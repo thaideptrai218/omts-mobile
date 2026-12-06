@@ -60,6 +60,11 @@ export const FEATURES = {
     icon: "zi-inbox",
     description: "Cân từng lồng của lô vừa thu cho đơn, mỗi lồng lưu ngay, xong bấm Hoàn tất để lấy tổng kg của phiếu; thương lái khớp và đồng ý rồi thì chốt phiếu.",
   },
+  customerOrders: {
+    title: "Đơn đặt hàng",
+    icon: "zi-note",
+    description: "Tạo đơn cho khách lẻ hoặc thay khách có hồ sơ, xem hàng đã đặt, tiền và tiến độ giao của từng đơn.",
+  },
   salesOrders: {
     title: "Yêu cầu mua",
     icon: "zi-note",
@@ -224,6 +229,7 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   schedule: "Việc trong ngày, trong tuần",
   harvestPlans: "Thu từng bè theo đơn",
   portWeighing: "Số cân khi giao hàu",
+  customerOrders: "Tạo đơn, xem đơn của khách",
   salesOrders: "Thương lái đặt lồng",
   salesProducts: "Hàng đang bán",
   receivables: "Thương lái còn nợ",
@@ -291,6 +297,7 @@ export const FEATURE_ROUTES: Partial<Record<FeatureKey, string>> = {
   cultivationLog: "/manage/cycles?for=logs",
   harvestPlans: "/manage/harvest-plans",
   portWeighing: "/manage/weighings",
+  customerOrders: "/manage/sales-orders",
   salesOrders: "/manage/purchase-requests",
   salesProducts: "/manage/sales-products",
   zones: "/manage/zones",

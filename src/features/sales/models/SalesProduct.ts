@@ -19,3 +19,21 @@ export type SaveSalesProduct = {
   unitPrice?: number;
   rowVersion?: string;
 };
+
+/** Một đơn vị bán của sản phẩm (kg là đơn vị gốc). `salePrice`: giá niêm yết của một đơn vị, chưa có thuế GTGT. */
+export type OrderProductUnit = { unitId: string; name: string; factor: number; isBase: boolean; salePrice: number | null };
+
+/**
+ * Sản phẩm để chọn khi tạo đơn (`GET api/products`): Chủ HTX và người được tạo đơn đọc được giá. `unitPrice` là giá niêm yết mỗi kg;
+ * `salesVatPercent` là thuế GTGT bán ra (null là không chịu thuế).
+ */
+export type OrderProduct = {
+  id: string;
+  code: string;
+  name: string;
+  unitPrice: number | null;
+  statusId: number;
+  units: OrderProductUnit[];
+  salesVatRateName?: string | null;
+  salesVatPercent?: number | null;
+};

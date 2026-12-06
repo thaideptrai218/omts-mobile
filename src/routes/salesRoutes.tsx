@@ -1,7 +1,7 @@
 import type { ManageRoute } from "@/models/Navigation";
 import { lazyPage } from "@/routes/lazyPage";
 
-/** Bán hàng: yêu cầu mua, cân ở cảng, hóa đơn, khách hàng, công nợ, phiếu thu, tài khoản nhận tiền, khiếu nại. */
+/** Bán hàng: đơn đặt hàng, yêu cầu mua, cân ở cảng, hóa đơn, khách hàng, công nợ, phiếu thu, tài khoản nhận tiền, khiếu nại. */
 export const ROUTES: ManageRoute[] = [
   { path: "/account/purchases", element: lazyPage(() => import("@/features/sales/pages/MyPurchasesPage")) },
   { path: "/account/weighings", element: lazyPage(() => import("@/features/sales/pages/MyWeighingsPage")) },
@@ -9,6 +9,10 @@ export const ROUTES: ManageRoute[] = [
   { path: "/account/invoices", element: lazyPage(() => import("@/features/sales/pages/MyInvoicesPage")) },
   { path: "/account/invoices/:id/pay", element: lazyPage(() => import("@/features/sales/pages/PayInvoicePage")) },
   { path: "/manage/purchase-requests", element: lazyPage(() => import("@/features/sales/pages/PurchaseRequestsPage")) },
+  // Đơn đặt hàng: "new" đứng trước `:id`.
+  { path: "/manage/sales-orders", element: lazyPage(() => import("@/features/sales/pages/SalesOrdersPage")) },
+  { path: "/manage/sales-orders/new", element: lazyPage(() => import("@/features/sales/pages/SalesOrderFormPage")) },
+  { path: "/manage/sales-orders/:id", element: lazyPage(() => import("@/features/sales/pages/SalesOrderDetailPage")) },
   { path: "/manage/sales-products", element: lazyPage(() => import("@/features/sales/pages/SalesProductsPage")) },
   { path: "/manage/weighings", element: lazyPage(() => import("@/features/sales/pages/WeighingsPage")) },
   { path: "/manage/weighings/:lotId", element: lazyPage(() => import("@/features/sales/pages/LotSheetsPage")) },

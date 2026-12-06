@@ -1,16 +1,45 @@
-import type { LotOrderRefs, SalesOrderOptionPage } from "@/features/sales/models/SalesOrder";
+import type { LotOrderRefs, SalesOrderFilter, SalesOrderOptionPage, SalesOrderPage, SalesOrderSaved, SalesOrderView, SaveSalesOrder } from "@/features/sales/models/SalesOrder";
+import type { OrderProduct } from "@/features/sales/models/SalesProduct";
 
 import { api } from "@/services/httpClient";
 
-/** Đơn còn mở của backend (`StatusIds.SalesOrder`): Phiếu tạm và Đang giao hàng. */
-const OPEN_ORDERS = [4401, 4402];
+/** Trạng thái của đơn (`StatusIds.SalesOrder` của backend). */
+export const ORDER_STATUS = { draft: 4401, delivering: 4402, completed: 4403, cancelled: 4404 } as const;
+
+/** Đơn còn mở: Phiếu tạm và Đang giao. */
+const OPEN_ORDERS = [ORDER_STATUS.draft, ORDER_STATUS.delivering];
+const FILTER_STATUSES: Record<SalesOrderFilter, number[]> = {
+  open: OPEN_ORDERS,
+  completed: [ORDER_STATUS.completed],
+  cancelled: [ORDER_STATUS.cancelled],
+  all: [],
+};
+/** Sản phẩm đang dùng (`StatusIds.Usage.InUse`). */
+const PRODUCT_IN_USE = 101;
+
+const statusQuery = (ids: number[]) => ids.map((id) => `statusIds=${id}&`).join("");
+const searchQuery = (search: string) => (search ? `&search=${encodeURIComponent(search)}` : "");
 
 /** Các đơn còn mở, mới nhất trước; `search` tìm theo mã đơn, tên hoặc số điện thoại khách. Backend kiểm tra lại đơn khi gắn vào phiếu cân. */
-export const openSalesOrders = (search: string) => {
-  const statuses = OPEN_ORDERS.map((id) => `statusIds=${id}`).join("&");
-  return api<SalesOrderOptionPage>(`/api/sales-orders?${statuses}&sortBy=code&sortDir=desc&page=1&pageSize=100${search ? `&search=${encodeURIComponent(search)}` : ""}`);
-};
+export const openSalesOrders = (search: string) =>
+  api<SalesOrderOptionPage>(`/api/sales-orders?${statusQuery(OPEN_ORDERS)}sortBy=code&sortDir=desc&page=1&pageSize=100${searchQuery(search)}`);
 
 /** Id các đơn mà kế hoạch thu hoạch của lô phục vụ; rỗng khi lô ngoài kế hoạch. */
 export const planOrderIds = (lotId: string) =>
   api<LotOrderRefs>(`/api/harvest-lots/${lotId}`).then((lot) => (lot.references?.salesOrders ?? []).map((order) => order.id));
+
+/** Danh sách đơn đặt hàng, mã mới nhất trước; `search` tìm theo mã đơn, mã hóa đơn, mã, tên hoặc số điện thoại khách. */
+export const listSalesOrders = (filter: SalesOrderFilter, search: string, page = 1) =>
+  api<SalesOrderPage>(`/api/sales-orders?${statusQuery(FILTER_STATUSES[filter])}sortBy=code&sortDir=desc&page=${page}&pageSize=20${searchQuery(search)}`);
+
+export const getSalesOrder = (id: string) => api<SalesOrderView>(`/api/sales-orders/${id}`);
+
+/**
+ * Lưu đơn mới (Phiếu tạm). 409 MSG-SALE-10 hỏi Chủ HTX đã đồng ý giá khác bảng giá hay khoản giảm giá chưa: gửi lại cùng thân với cờ
+ * máy chủ nêu. Gửi lại cùng `deduplicationKey` thì máy chủ trả đơn đã lưu, không tạo đơn thứ hai.
+ */
+export const createSalesOrder = (body: SaveSalesOrder) => api<SalesOrderSaved>("/api/sales-orders", { method: "POST", body });
+
+/** Sản phẩm đang bán kèm đơn vị và giá niêm yết, để chọn khi tạo đơn. */
+export const listOrderProducts = () =>
+  api<OrderProduct[]>("/api/products").then((rows) => rows.filter((product) => product.statusId === PRODUCT_IN_USE && product.units.length > 0));
