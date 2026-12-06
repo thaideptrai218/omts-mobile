@@ -103,9 +103,11 @@ function HomePage() {
           </>
         ) : (
           <>
-            <InvitationTile />
-            {permissions.subjectType === "Staff" && <AttendanceTile />}
-            <AreaCard area="people" title="Công việc của tôi" hint="Phân công, chấm công" onClick={() => navigate("/account/work")} />
+            <div className="area-cards">
+              <InvitationTile />
+              {permissions.subjectType === "Staff" && <AttendanceTile />}
+              <AreaCard area="people" title="Công việc của tôi" hint="Phân công, chấm công" onClick={() => navigate("/account/work")} />
+            </div>
             <HomeMenu role={role} permissions={permissions} exclude="myWork" />
             {role.note && <p className="screen__note">{role.note}</p>}
           </>

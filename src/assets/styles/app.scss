@@ -865,7 +865,7 @@ html[data-text-size="xlarge"] {
   font-weight: 700;
 }
 
-.sea-note + .area-card {
+.sea-note + :is(.area-card, .area-cards) {
   margin-top: 14px;
 }
 
