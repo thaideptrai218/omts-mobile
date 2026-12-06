@@ -73,7 +73,8 @@ Tên viết tắt `COOPERATIVE.shortName` (dòng nhỏ trên trang chủ) đổi
 Không đổi:
 - tên kỹ thuật: khóa `omts.*` trong nativeStorage (đổi là mọi người mất phiên), tiền tố `OMTS-PLAN` của mã QR điểm danh (backend
   ký và kiểm), `__OMTS_FAKE_ZALO__`;
-- câu "OMTS sẽ gửi…" ở màn Tùy chọn thông báo: PR #46 xóa hộp chứa câu này và thêm câu mới cũng có "OMTS", nên đổi sau khi #46 vào.
+- câu ở màn Tùy chọn thông báo: PR #46 xóa hộp "OMTS sẽ gửi…" và thêm câu mới cũng có "OMTS", nên chờ #46 vào rồi mới đổi.
+  Đã đổi sau khi merge #46 trên máy: "Bật thêm ở đây để HTX Thủy Sản Trung Nam gửi tin qua Zalo".
 
 ## Kiểm tra
 

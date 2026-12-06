@@ -78,7 +78,7 @@ function NotificationPreferencesPage() {
         {(p) => (
           <Section title="Báo qua Zalo">
             <p className="form__intro">
-              Mọi thông báo đều có trong mục Thông báo của app. Bật thêm ở đây để OMTS gửi tin qua Zalo, bạn xem được ngay cả khi không mở app.
+              Mọi thông báo đều có trong mục Thông báo của app. Bật thêm ở đây để HTX Thủy Sản Trung Nam gửi tin qua Zalo, bạn xem được ngay cả khi không mở app.
             </p>
             <p className="pref__note">Việc gửi tin Zalo cho các thông báo này đang được hoàn thiện; lựa chọn của bạn được lưu sẵn.</p>
             <ul className="pref__rows card pref">
