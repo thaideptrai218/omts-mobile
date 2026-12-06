@@ -9,7 +9,6 @@ import NotificationsPage from "@/features/notifications/pages/InboxPage";
 import NotificationPreferencesPage from "@/features/notifications/pages/PreferencesPage";
 import TraderRequestsPage from "@/features/organization/pages/TraderRequestsPage";
 import TracePage from "@/features/traceability/pages/TracePage";
-import FeaturePage from "@/pages/FeaturePage";
 import HomePage from "@/pages/HomePage";
 import MenuGroupPage from "@/pages/MenuGroupPage";
 import { ROUTES as FARM_ROUTES } from "@/routes/farmingRoutes";
@@ -31,7 +30,6 @@ function AppRoutes() {
       <Route path="/notifications" element={guard(<NotificationsPage />)} />
       <Route path="/account" element={guard(<AccountPage />)} />
       <Route path="/menu/:group" element={guard(<MenuGroupPage />)} />
-      <Route path="/feature/:key" element={guard(<FeaturePage />)} />
       <Route path="/link" element={guard(<LinkAccountPage />)} />
       <Route path="/account/profile" element={guard(<ProfilePage />)} />
       <Route path="/account/notifications" element={guard(<NotificationPreferencesPage />)} />

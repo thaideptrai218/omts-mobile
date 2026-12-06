@@ -92,11 +92,6 @@ export const PERMISSION_ACTION: Record<string, string> = {
   Publish: "Công bố",
 };
 
-export const DATA_SCOPE: Record<string, string> = {
-  OwnRecords: "Bản ghi của mình",
-  AssignedZone: "Vùng được giao",
-};
-
 /** Tên vai trò mẫu do hệ thống tạo sẵn (tiếng Anh) → tiếng Việt. Vai trò do Chủ HTX đặt tên giữ nguyên. */
 const ROLE_NAME: Record<string, string> = {
   Accountant: "Kế toán",
@@ -113,13 +108,6 @@ export function roleName(name: string | null | undefined) {
   if (!name) return "—";
   return ROLE_NAME[name] ?? name;
 }
-
-export const SUBJECT_TYPE: Record<string, string> = {
-  SystemAdministrator: "Quản trị hệ thống",
-  CooperativeOwner: "Chủ HTX",
-  Staff: "Nhân viên",
-  Trader: "Thương lái",
-};
 
 /**
  * Mô tả chỉ số vượt ngưỡng server ghi bằng tiếng Anh, ví dụ "Salinity 18.50 < 20.00; pH 8.70 > 8.50"

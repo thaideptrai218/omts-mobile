@@ -121,10 +121,6 @@ function licenseForm(fields: SaveLicense, file: Blob | null) {
   return form;
 }
 
-export function cooperativeThresholds() {
-  return api<ZoneWaterThresholds[]>("/api/water-thresholds");
-}
-
 export function zoneThresholds(zoneId: string) {
   return api<ZoneWaterThresholds>(`/api/zones/${zoneId}/water-thresholds`);
 }

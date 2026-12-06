@@ -14,7 +14,6 @@ export function visibleFeatures(permissions: MyPermissions, keys: FeatureKey[]):
   return keys.filter((key) => {
     if (!canUseFeature(permissions, key)) return false;
     const destination = FEATURE_ROUTES[key];
-    if (!destination) return true;
     if (seen.has(destination)) return false;
     seen.add(destination);
     return true;

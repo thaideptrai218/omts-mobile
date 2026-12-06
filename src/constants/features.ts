@@ -253,11 +253,8 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   trace: "Xem nguồn gốc lô hàu",
 };
 
-/**
- * Chức năng đã có màn thật (nối API). Chức năng không có ở đây mở trang "chưa có" giải thích lý do
- * (xem docs/owner-features.md).
- */
-export const FEATURE_ROUTES: Partial<Record<FeatureKey, string>> = {
+/** Màn của từng chức năng. Mọi chức năng phải có màn thật: Zalo từ chối app có chức năng dở dang. */
+export const FEATURE_ROUTES: Record<FeatureKey, string> = {
   workPlans: "/manage/work-plans",
   myWork: "/account/work",
   assignments: "/manage/workforce",

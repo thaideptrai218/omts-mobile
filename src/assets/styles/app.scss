@@ -1066,46 +1066,6 @@ html[data-text-size="xlarge"] {
   line-height: 1.5rem;
 }
 
-.role-chip {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  margin-top: 16px;
-  min-height: 56px;
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  border: 2px solid #fff;
-  color: #fff;
-  text-align: left;
-}
-
-.role-chip:active {
-  background: rgba(255, 255, 255, 0.24);
-}
-
-.role-chip:focus-visible {
-  outline-color: #fff;
-}
-
-.role-chip__text {
-  flex: 1;
-  min-width: 0;
-}
-
-.role-chip__label {
-  display: block;
-  font-size: 1.0625rem;
-  line-height: 1.5rem;
-  font-weight: 700;
-}
-
-.role-chip__scope {
-  display: block;
-  font-size: 1rem;
-  line-height: 1.5rem;
-}
-
 /*
  * Khung của ManagePage: thanh "Quay lại" dính ở đỉnh, tiêu đề lớn trên nền màu khu vực, viền sóng, nội dung, chân trang
  * dính ở đáy. Các phần nối tiếp nhau trong luồng trang nên tiêu đề dài và chân trang nhiều nút không cần tính trước chiều cao.
@@ -1186,47 +1146,6 @@ html[data-text-size="xlarge"] {
   display: block;
   width: 100%;
   height: 100%;
-}
-
-/* Các trang còn dùng Header của ZaUI: cố định ở đỉnh, tô cùng màu đầu trang. */
-.screen--detail .detail-header.zaui-header {
-  height: calc(var(--top-clear) + 56px);
-  padding: var(--top-clear) var(--capsule-space) 0 4px;
-  background: var(--header-bg);
-  color: #fff;
-}
-
-.screen--detail .detail-header.zaui-header::after {
-  display: none;
-}
-
-/* Nút quay lại: vùng chạm 48px thay vì 24px. */
-.detail-header .zaui-header-back {
-  flex: none;
-  width: 48px;
-  height: 48px;
-}
-
-.detail-header .zaui-header-back-btn {
-  display: grid;
-  place-items: center;
-  color: #fff;
-}
-
-.detail-header .zaui-header-back-btn .zaui-icon {
-  width: 28px;
-  height: 28px;
-  font-size: 28px;
-}
-
-.detail-header .zaui-header-title {
-  font-size: 1.25rem;
-  line-height: 1.75rem;
-  font-weight: 700;
-}
-
-.screen--detail .screen__body {
-  padding-top: calc(var(--top-clear) + 56px + 16px);
 }
 
 /* ---------- Khối nội dung ---------- */
@@ -1391,7 +1310,6 @@ html[data-text-size="xlarge"] {
 body[zaui-theme="dark"] {
   .tabbar__item.is-active .tabbar__icon,
   .task:active,
-  .actions__item:active,
   .menu-row:active,
   button.row:active,
   .notice.is-unread {
@@ -1433,47 +1351,6 @@ body[zaui-theme="dark"] {
   font-size: 1rem;
   line-height: 1.5rem;
   color: var(--ink-2);
-}
-
-/* Lưới chức năng: hai cột khung viền, chữ đủ rộng ở cả gốc 21px. */
-.actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.actions__item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  min-height: 120px;
-  padding: 12px 8px;
-  background: var(--surface);
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius);
-  color: var(--ink);
-}
-
-.actions__item:active {
-  background: var(--brand-soft);
-}
-
-.actions__icon {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: 2px solid var(--brand-text);
-  border-radius: var(--radius);
-  color: var(--brand-text);
-}
-
-.actions__label {
-  font-size: 1.0625rem;
-  line-height: 1.5rem;
-  font-weight: 700;
-  text-align: center;
 }
 
 /* Bảng số liệu: mỗi ô một nền màu nhạt, con số lấy màu đậm của ô. */
@@ -1541,36 +1418,6 @@ body[zaui-theme="dark"] {
   margin-top: 12px;
 }
 
-.lot {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1.5px solid var(--line);
-}
-
-.lot__code {
-  font-size: 1rem;
-  line-height: 1.5rem;
-  color: var(--ink-2);
-}
-
-.lot__product {
-  margin-top: 2px;
-  font-size: 1.375rem;
-  line-height: 1.875rem;
-  font-weight: 700;
-}
-
-.lot__verified {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 8px;
-  font-size: 1rem;
-  line-height: 1.5rem;
-  font-weight: 700;
-  color: var(--ok);
-}
-
 /* Nhãn nằm trên giá trị để chữ lớn không bị ép vào cột hẹp. */
 .lot__facts {
   display: grid;
@@ -1589,13 +1436,6 @@ body[zaui-theme="dark"] {
   font-size: 1.125rem;
   line-height: 1.625rem;
   font-weight: 500;
-}
-
-.lot__journey-title {
-  margin: 28px 0 16px;
-  font-size: 1.25rem;
-  line-height: 1.75rem;
-  font-weight: 700;
 }
 
 /* Hành trình là một chuỗi thời gian thật nên dùng dạng dòng thời gian */
@@ -1873,18 +1713,6 @@ body[zaui-theme="dark"] {
   color: var(--ink-2);
 }
 
-.linked {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 0 4px;
-  font-size: 1rem;
-  line-height: 1.5rem;
-  font-weight: 700;
-  color: var(--ok);
-}
-
 /* Chỗ hẹp thì giá trị bên phải ("Chữ rất lớn") xuống dòng dưới, không bóp nhãn còn một chữ mỗi dòng. */
 .menu-row {
   display: flex;
@@ -1928,15 +1756,6 @@ body[zaui-theme="dark"] {
   font-size: 1rem;
   color: var(--ink-2);
   text-align: right;
-}
-
-.menu-row--danger,
-.menu-row--danger .menu-row__icon {
-  color: var(--danger);
-}
-
-.menu-row--danger .menu-row__icon {
-  background: var(--danger-soft);
 }
 
 /* Dòng menu lớn (MenuRows): mỗi dòng là một thẻ riêng, cao tối thiểu 80px, ô biểu tượng tô màu khu vực. */
@@ -2049,13 +1868,6 @@ body[zaui-theme="dark"] {
 }
 
 /* ---------- Danh sách lựa chọn trong sheet (vai trò, cỡ chữ) ---------- */
-
-.sheet-hint {
-  padding: 0 16px 8px;
-  font-size: 1rem;
-  line-height: 1.5rem;
-  color: var(--ink-2);
-}
 
 .choice-list {
   padding: 0 16px 16px;
@@ -2394,12 +2206,6 @@ body[zaui-theme="dark"] {
 }
 
 /* Tùy chọn thông báo */
-.pref__title {
-  font-size: 1.125rem;
-  line-height: 1.625rem;
-  font-weight: 700;
-}
-
 .pref__note {
   margin-top: 4px;
   font-size: 1rem;
@@ -2621,24 +2427,6 @@ button.row:active {
   margin: 0;
 }
 
-.form__group {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.form__legend {
-  margin-bottom: 8px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.form__group > :not(legend) {
-  display: flex;
-  width: 100%;
-  margin-bottom: 12px;
-}
-
 /* Các nút xếp chồng trong một màn: giữ khoảng cách với nhau và với danh sách phía trên. */
 .button-stack {
   display: grid;
@@ -2732,13 +2520,6 @@ button.row:active {
   align-items: center;
   justify-content: space-between;
   font-weight: 700;
-}
-
-/* Hai trường cạnh nhau: cần tối thiểu 11rem mỗi cột, không đủ thì xếp một cột. */
-.two-col {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 12px;
 }
 
 /* Nút ở đầu mục (Thêm bè, Cấp thêm…): cỡ nút phụ, tự cao theo chữ và xuống dòng nếu tiêu đề dài. */
