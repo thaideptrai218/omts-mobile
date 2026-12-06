@@ -54,7 +54,8 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   quyết định `FeatureKey` nào hiện (mã chức năng của backend, chủ HTX, thương lái). `ROLES`
   (`src/constants/roles.ts`) chỉ còn cung cấp `actions` theo vai trò gần nhất (`roleKeyFor`), là `FeatureKey` lấy từ
   `FEATURES` (`src/constants/features.ts`). Số liệu trang chủ chỉ lấy từ API, không để số mẫu. `useOpenFeature`
-  mở màn của chức năng theo `FEATURE_ROUTES`; `/feature/:key` (`src/pages/FeaturePage.tsx`) chỉ còn là chỗ dự phòng.
+  mở màn của chức năng theo `FEATURE_ROUTES`. `FEATURE_ROUTES` có đủ mọi `FeatureKey` (TypeScript bắt), nên không còn trang
+  dự phòng "sắp có" `/feature/:key` (gỡ 07/12/2026).
   Mọi chức năng trên menu đều có màn thật: ngày 06/12/2026 đã gỡ "Lịch nhận hàng", "Gửi thông báo", nhóm "Sắp có" và
   màn dữ liệu mẫu `/mock`, vì Zalo từ chối app có tính năng dở dang hay demo. Thêm chức năng chỉ khi đã có màn hình thật:
   thêm vào `FEATURES`, `FEATURE_ACCESS`, `FEATURE_ROUTES`, gắn vào role và thêm route trong nhóm tương ứng ở `src/routes/`. Chưa liên kết tài khoản thì trang chủ chỉ có ô tra cứu truy xuất.
@@ -85,7 +86,9 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 ## 1. Phạm vi app
 
 - OMTS (Oyster Management and Traceability System) của **HTX Thủy sản Trung Nam**. Tên Mini App (chốt 24/11/2026):
-  "Truy xuất nguồn gốc hàu và quản lý hàu Trung Nam"; "OMTS" là tên hệ thống, giữ trong câu chữ của app.
+  "Truy xuất nguồn gốc hàu và quản lý hàu Trung Nam". Chữ hiện cho người dùng gọi hệ thống là "HTX Thủy Sản Trung Nam" (chốt
+  07/12/2026), hoặc "app" khi nói về chính Mini App; không viết "OMTS". "OMTS" chỉ còn trong tên kỹ thuật (khóa `omts.*` của
+  nativeStorage, tiền tố mã QR điểm danh `OMTS-PLAN` do backend quy định, `__OMTS_FAKE_ZALO__`) và trong tài liệu.
 - Đây là app **quản trị kết hợp truy xuất nguồn gốc**, không phải cửa hàng bán thực phẩm.
 - Ba nhóm người dùng:
   - Người tiêu dùng quét QR trên sản phẩm để truy xuất: công khai, không cần đăng nhập.

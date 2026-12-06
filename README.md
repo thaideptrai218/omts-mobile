@@ -46,7 +46,7 @@ src/
   models/            shared HTTP, pagination, coordinates, navigation and UI types
   hooks/             shared React hooks
   layouts/           application shell
-  pages/             general pages: HomePage, FeaturePage
+  pages/             general pages: HomePage, MenuGroupPage
   routes/            AppRoutes, route groups and lazy loading
   services/          HTTP client, Zalo SDK, storage and connectivity
   contexts/          existing application providers

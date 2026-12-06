@@ -36,7 +36,7 @@ omts-mobile/
 │   ├── hooks/                 useLoad, useAction, usePaged, useScan, useScanJob (gửi ảnh, hỏi kết quả đọc), useOpenFeature
 │   ├── models/                Kiểu dùng chung: Pagination, Http, UI, Navigation, Coordinates
 │   ├── layouts/MainLayout.tsx Khung chung của Mini App
-│   ├── pages/                 HomePage.tsx, FeaturePage.tsx
+│   ├── pages/                 HomePage.tsx, MenuGroupPage.tsx
 │   ├── routes/                AppRoutes.tsx, các nhóm route và lazyPage.tsx
 │   ├── services/              httpClient, Zalo SDK, storage, kết nối, cỡ chữ
 │   ├── contexts/              AppProviders.tsx: provider ZaUI và snackbar hiện có
