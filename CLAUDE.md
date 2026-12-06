@@ -332,10 +332,10 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 - `nativeStorage` của zmp-sdk không ghi gì khi chạy ngoài Zalo (`npm start`): phiên chỉ sống trong một lần
   mở trang, tải lại trang là mất; trong Zalo cần quyền native storage được duyệt.
 - Thông tin HTX (mục 4) đọc từ hồ sơ HTX công khai `GET api/public/landing` (07/12/2026): Chủ HTX sửa tên, địa chỉ, điện thoại,
-  email ở "Hồ sơ HTX" trên web. `src/constants/cooperative.ts` chỉ giữ giá trị dự phòng khi chưa tải được (địa chỉ, điện thoại
-  giống chân trang web), mã Zalo OA của HTX (`1516989846787639736`, mở bằng `openChat`) và mã số HTX. Máy chủ không công bố mã
-  số thuế, nên `taxCode` còn `null` cho tới khi HTX cho số thật; còn null thì chưa được gửi Zalo duyệt. Hồ sơ trên staging vẫn là
-  dữ liệu demo.
+  email ở "Hồ sơ HTX". `src/constants/cooperative.ts` giữ giá trị dự phòng khi chưa tải được hoặc ô còn trống (điện thoại
+  `0333612888`, email `htxthuysantrungnam68@gmail.com`, chủ dự án xác nhận 07/12/2026), mã Zalo OA của HTX (`1516989846787639736`,
+  mở bằng `openChat`) và mã số thuế `5702032964` (API công khai không trả số này). Hồ sơ trên staging vẫn là dữ liệu demo, nên
+  sheet sẽ hiện số và email demo cho tới khi Chủ HTX nhập thông tin thật.
 
 - Splash (`src/components/Splash/Splash.tsx`) đã rút còn 0,6 giây giữ ảnh và 0,3 giây mờ dần. Vẫn nên bỏ qua splash
   khi mở từ QR truy xuất, và cân nhắc `selfControlLoading` (xem mục 8).

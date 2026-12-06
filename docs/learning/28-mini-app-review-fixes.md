@@ -47,8 +47,9 @@ Chủ dự án trả lời: thông tin HTX đã có ở backend, Zalo OA của H
   `cooperativeInfo` lấy hồ sơ trước, ô nào trống hoặc tải lỗi thì dùng giá trị dự phòng trong `cooperative.ts`, để mục Zalo bắt buộc
   không bao giờ trống. Có test ở `cooperativeInfo.test.ts`. Hồ sơ trên staging vẫn là dữ liệu demo (`example.com`), Chủ HTX cần sửa ở
   "Hồ sơ HTX" trên web.
-- **Mã số HTX**: API công khai không trả mã số thuế (chủ dự án chốt 03/12/2026 chưa công bố trên trang giới thiệu), nhưng Zalo bắt
-  buộc hiện. Đã bỏ số mẫu `5701234567`; dòng này chờ HTX cho số thật.
+- **Mã số thuế**: API công khai không trả mã số thuế (chủ dự án chốt 03/12/2026 chưa công bố trên trang giới thiệu), nhưng Zalo bắt
+  buộc hiện. Đã bỏ số mẫu `5701234567`. Chủ dự án cho số thật `5702032964` cùng email `htxthuysantrungnam68@gmail.com` và xác nhận
+  số `0333612888` là của HTX (07/12/2026); hai giá trị này là dự phòng khi hồ sơ trên máy chủ còn trống.
 - **Zalo OA**: nút "Nhắn tin cho HTX qua Zalo" gọi `openChat({ type: "oa", id })` (zmp-sdk 2.53.3, chỉ chạy trong Zalo). Bản web
   đổi nút Zalo ở chân trang sang OA này trong PR `omts-web#123`.
 - **Xóa dữ liệu của tôi**: hộp xác nhận nói rõ cái gì mất (liên kết Zalo, phiên trên mọi máy, phiên lưu trên máy này) và cái gì còn
@@ -86,8 +87,6 @@ nên đổi thành không tham lam (`([\s\S]*?)`). Test "rewrites the server's E
 
 ## Còn chờ chủ dự án
 
-- Mã số HTX thật (`taxCode` trong `src/constants/cooperative.ts`).
-- Xác nhận số điện thoại `0333612888` là số của HTX (ghi chú nghiên cứu của web cũng chưa xác nhận được).
 - Hồ sơ HTX thật trên máy chủ, Chủ HTX nhập ở "Hồ sơ HTX" trên web.
 - Nội dung "Điều khoản sử dụng" cần HTX duyệt.
 - Ticket đổi tên Mini App ở Mini App Center.
