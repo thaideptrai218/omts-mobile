@@ -158,4 +158,4 @@ có cảnh báo); một số đo nháp ở `DEMO-02`; 2 nhà cung cấp; 2 phi�
 
 - **Thử vai trò** trên trang chủ: Chủ HTX, Quản lý vùng, Nhân viên, Thương lái dùng công cụ `api/me/test-role` của backend
   (bật bằng `Development__TestRoles__Enabled=true` và `Development__TestRoles__OwnerAccountId=<id Chủ HTX đã liên kết Zalo>`).
-  Kế toán dùng tài khoản demo `ketoan`, mật khẩu đặt ở `VITE_DEV_DEMO_PASSWORD` trong `.env.development.local` (không đặt ở `.env`, vì Vite đóng gói mọi biến `VITE_` vào bản production).
+  Mobile không có vai trò Kế toán (gỡ 07/12/2026), nên công cụ không còn lựa chọn Kế toán.

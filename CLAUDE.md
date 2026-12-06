@@ -56,6 +56,8 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   `FEATURES` (`src/constants/features.ts`). Số liệu trang chủ chỉ lấy từ API, không để số mẫu. `useOpenFeature`
   mở màn của chức năng theo `FEATURE_ROUTES`. `FEATURE_ROUTES` có đủ mọi `FeatureKey` (TypeScript bắt), nên không còn trang
   dự phòng "sắp có" `/feature/:key` (gỡ 07/12/2026).
+  Mobile không có vai trò Kế toán (gỡ 07/12/2026, việc kế toán làm trên web): tài khoản chỉ có vai trò Kế toán dùng bộ chức năng
+  của Nhân viên, vẫn lọc theo quyền thật; "Chi phí" (chỉ Kế toán có) đã xóa, các chức năng Kế toán dùng chung với Chủ HTX vẫn giữ.
   Mọi chức năng trên menu đều có màn thật: ngày 06/12/2026 đã gỡ "Lịch nhận hàng", "Gửi thông báo", nhóm "Sắp có" và
   màn dữ liệu mẫu `/mock`, vì Zalo từ chối app có tính năng dở dang hay demo. Thêm chức năng chỉ khi đã có màn hình thật:
   thêm vào `FEATURES`, `FEATURE_ACCESS`, `FEATURE_ROUTES`, gắn vào role và thêm route trong nhóm tương ứng ở `src/routes/`. Chưa liên kết tài khoản thì trang chủ chỉ có ô tra cứu truy xuất.
