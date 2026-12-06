@@ -1,7 +1,7 @@
 import type { CheckoutOrderParams, CustomPaymentEvent, CustomPaymentSelection, FakeZalo, FakeZaloWindow, PhotoSource } from "@/models/Zalo";
 import {
-  CheckoutSDK, chooseImage, configAppView, EventName, events, getAccessToken, getLocation, getPhoneNumber, keepScreen, openDocument, openPermissionSetting, openPhone, saveImageToGallery,
-  scanQRCode,
+  CheckoutSDK, chooseImage, configAppView, EventName, events, getAccessToken, getLocation, getPhoneNumber, keepScreen, openChat, openDocument, openPermissionSetting, openPhone,
+  saveImageToGallery, scanQRCode,
 } from "zmp-sdk/apis";
 
 /**
@@ -80,6 +80,21 @@ export async function openPdf(url: string, title: string): Promise<void> {
     await openDocument({ url, title, share: false, download: false, edit: false });
   } catch {
     throw new Error("Chưa mở được tệp PDF. Vui lòng cập nhật Zalo rồi thử lại, hoặc xem trên bản web.");
+  }
+}
+
+/**
+ * Mở khung chat với Zalo OA của HTX (kênh hỗ trợ và khiếu nại), người dùng tự quyết có gửi tin hay không. `openChat` chỉ chạy
+ * trong Zalo trên điện thoại; ngoài Zalo thì báo cách liên hệ khác.
+ */
+export async function openOaChat(oaId: string, phone: string): Promise<void> {
+  const failed = new Error(`Chưa mở được Zalo để nhắn tin. Mở app trong Zalo rồi thử lại, hoặc gọi HTX số ${phone}.`);
+  // Ngoài Zalo, `openChat` không báo lỗi mà cũng không làm gì: báo ngay để người dùng biết cách khác.
+  if (!insideZalo()) throw failed;
+  try {
+    await openChat({ type: "oa", id: oaId });
+  } catch {
+    throw failed;
   }
 }
 
