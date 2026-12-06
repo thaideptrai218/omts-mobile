@@ -91,11 +91,6 @@ export const FEATURES = {
     icon: "zi-recall",
     description: "Xử lý hoàn tiền cho thương lái sau khiếu nại hoặc điều chỉnh đơn.",
   },
-  costs: {
-    title: "Chi phí",
-    icon: "zi-list-1",
-    description: "Ghi nhận chi phí giống, vật tư, nhân công theo vùng nuôi.",
-  },
   staff: {
     title: "Nhân sự",
     icon: "zi-group",
@@ -226,7 +221,6 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   receipts: "Tiền đã thu",
   reconcile: "Tiền đã trả, chờ kiểm tra",
   refunds: "Trả lại tiền cho thương lái",
-  costs: "Giống, vật tư, nhân công",
   staff: "Nhân viên, thời vụ",
   reports: "Sản lượng thu hoạch",
   orders: "Đặt số lồng, xem phản hồi",
@@ -280,7 +274,6 @@ export const FEATURE_ROUTES: Record<FeatureKey, string> = {
   raftMaterials: "/manage/raft-costs",
   suppliers: "/manage/suppliers",
   purchases: "/manage/purchases",
-  costs: "/manage/purchases",
   supplierPayments: "/manage/supplier-payments",
   inputItems: "/manage/input-items",
   inputUses: "/manage/input-uses",

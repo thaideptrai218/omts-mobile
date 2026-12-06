@@ -25,11 +25,6 @@ export const ROLES: Record<RoleKey, Role> = {
     label: "Nhân viên",
     actions: ["myWork", "schedule", "water", "purchases", "suppliers", "assignments", "attendance", "cultivationLog"],
   },
-  accountant: {
-    key: "accountant",
-    label: "Kế toán",
-    actions: ["supplierPayments", "purchases", "receipts", "receivables", "reconcile", "refunds", "customers", "customerOrders", "costs", "inputUses", "reports", "lotTrace"],
-  },
   trader: {
     key: "trader",
     label: "Thương lái",

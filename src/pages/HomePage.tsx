@@ -106,10 +106,8 @@ function HomePage() {
           <>
             <InvitationTile />
             {permissions.subjectType === "Staff" && <AttendanceTile />}
-            {role.key !== "accountant" && (
-              <AreaCard area="people" title="Công việc của tôi" hint="Phân công, chấm công" onClick={() => navigate("/account/work")} />
-            )}
-            <HomeMenu role={role} permissions={permissions} exclude={role.key !== "accountant" ? "myWork" : undefined} />
+            <AreaCard area="people" title="Công việc của tôi" hint="Phân công, chấm công" onClick={() => navigate("/account/work")} />
+            <HomeMenu role={role} permissions={permissions} exclude="myWork" />
             {role.note && <p className="screen__note">{role.note}</p>}
           </>
         )}

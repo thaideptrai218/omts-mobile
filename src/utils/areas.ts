@@ -4,7 +4,7 @@ import type { AreaKey, FeatureKey } from "@/models/Navigation";
 export const FEATURE_AREA: Record<FeatureKey, AreaKey> = {
   zones: "farm", cycles: "farm", seeding: "farm", cultivationLog: "farm", water: "farm",
   raftMaterials: "farm", materialUsage: "farm", harvestSettings: "farm", trace: "farm", lotTrace: "farm",
-  suppliers: "buy", purchases: "buy", supplierPayments: "buy", inputItems: "buy", inputUses: "buy", costs: "buy",
+  suppliers: "buy", purchases: "buy", supplierPayments: "buy", inputItems: "buy", inputUses: "buy",
   customerOrders: "sell", salesOrders: "sell", salesProducts: "sell", receivables: "sell", receipts: "sell", reconcile: "sell", refunds: "sell",
   orders: "sell", payment: "sell", weighSlips: "sell", myInvoices: "sell", claims: "sell", portWeighing: "sell", harvestPlans: "sell",
   customers: "sell", bankAccount: "sell",

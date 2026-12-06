@@ -82,7 +82,7 @@ export default function AwaitingPaymentsPage() {
       <p className="form__intro">
         {selecting
           ? "Bấm vào từng khoản HTX đã thấy tiền về để chọn, bấm lại để bỏ chọn."
-          : "Tiền mặt nhận tại cảng và tiền chuyển khoản hệ thống đã ghi, đang chờ kế toán xác nhận. Bấm một khoản để xem chi tiết hoặc hủy."}
+          : "Tiền mặt nhận tại cảng và tiền chuyển khoản hệ thống đã ghi, đang chờ xác nhận. Bấm một khoản để xem chi tiết hoặc hủy."}
       </p>
       {totalAmount !== null && hasRows && (
         <div className="summary">
