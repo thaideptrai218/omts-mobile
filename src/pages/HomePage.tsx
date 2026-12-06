@@ -9,7 +9,6 @@ import OwnerDashboard from "@/features/dashboard/components/OwnerDashboard/Owner
 import PageHeader from "@/components/PageHeader/PageHeader";
 import { AttendanceTile } from "@/features/workforce/components/AttendanceTile/AttendanceTile";
 import { InvitationTile } from "@/features/workforce/components/InvitationTile/InvitationTile";
-import TestRoleSwitcher from "@/features/development/components/TestRoleSwitcher/TestRoleSwitcher";
 import TraceLookup from "@/features/traceability/components/TraceLookup/TraceLookup";
 import { COOPERATIVE } from "@/constants/cooperative";
 import { describeGrants, roleKeyFor } from "@/utils/featureAccess";
@@ -111,8 +110,6 @@ function HomePage() {
             {role.note && <p className="screen__note">{role.note}</p>}
           </>
         )}
-        {/* Ô thử vai trò chỉ có ở bản dev; để cuối trang cho trang chủ giống bản thật. */}
-        {import.meta.env.DEV && <TestRoleSwitcher key={session.accountId} />}
       </div>
     </Page>
   );

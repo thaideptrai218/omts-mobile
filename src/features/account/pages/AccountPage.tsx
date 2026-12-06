@@ -8,7 +8,6 @@ import { Button, Icon, Modal, Page, useNavigate, useSnackbar } from "zmp-ui";
 import { Actions } from "@/components/Actions/Actions";
 import PageHeader from "@/components/PageHeader/PageHeader";
 import TextSizeSheet from "@/components/TextSizeSheet/TextSizeSheet";
-import TestRoleSwitcher from "@/features/development/components/TestRoleSwitcher/TestRoleSwitcher";
 import { COOPERATIVE } from "@/constants/cooperative";
 import CooperativeInfoSheet from "@/features/account/components/CooperativeInfoSheet/CooperativeInfoSheet";
 import { describeGrants } from "@/utils/featureAccess";
@@ -136,11 +135,12 @@ function AccountPage() {
           </div>
         )}
 
-        {session && import.meta.env.DEV && <TestRoleSwitcher key={session.accountId} />}
         {session && import.meta.env.DEV && (
-          <Button fullWidth variant="secondary" size="large" onClick={() => navigate("/dev/payment-sandbox")}>
-            Thử thanh toán · bản dev
-          </Button>
+          <div className="block">
+            <Button fullWidth variant="secondary" size="large" onClick={() => navigate("/dev/payment-sandbox")}>
+              Thử thanh toán · bản dev
+            </Button>
+          </div>
         )}
 
         <section className="block">
