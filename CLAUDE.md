@@ -331,15 +331,19 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   Tra cứu truy xuất đọc trang công khai `GET /api/public/provenance/{mã QR}` (không đăng nhập), mở từ mã QR của hóa đơn hoặc dán đường link; chưa tra được bằng mã lô gõ tay (chốt 10/11/2026).
 - `nativeStorage` của zmp-sdk không ghi gì khi chạy ngoài Zalo (`npm start`): phiên chỉ sống trong một lần
   mở trang, tải lại trang là mất; trong Zalo cần quyền native storage được duyệt.
-- Thông tin HTX trong `src/constants/cooperative.ts` (mã số, địa chỉ, điện thoại, kênh hỗ trợ) là dữ liệu mẫu,
-  phải thay bằng thông tin thật trước khi gửi duyệt (xem mục 4).
+- Thông tin HTX (mục 4) đọc từ hồ sơ HTX công khai `GET api/public/landing` (07/12/2026): Chủ HTX sửa tên, địa chỉ, điện thoại,
+  email ở "Hồ sơ HTX" trên web. `src/constants/cooperative.ts` chỉ giữ giá trị dự phòng khi chưa tải được (địa chỉ, điện thoại
+  giống chân trang web), mã Zalo OA của HTX (`1516989846787639736`, mở bằng `openChat`) và mã số HTX. Máy chủ không công bố mã
+  số thuế, nên `taxCode` còn `null` cho tới khi HTX cho số thật; còn null thì chưa được gửi Zalo duyệt. Hồ sơ trên staging vẫn là
+  dữ liệu demo.
 
 - Splash (`src/components/Splash/Splash.tsx`) đã rút còn 0,6 giây giữ ảnh và 0,3 giây mờ dần. Vẫn nên bỏ qua splash
   khi mở từ QR truy xuất, và cân nhắc `selfControlLoading` (xem mục 8).
 - "Cỡ chữ" lưu bằng `nativeStorage`, mà quyền này phải xin Zalo duyệt (mục 5). Chưa duyệt thì lựa chọn chỉ
   giữ trong lần mở app hiện tại.
 - Nội dung "Điều khoản sử dụng" trong `src/features/account/pages/AccountPage.tsx` là bản nháp, HTX cần duyệt trước khi gửi Zalo.
-- "Xóa dữ liệu của tôi" mới mở chính sách bảo mật (hướng dẫn gọi HTX), chưa xóa được trong app như mục 6 yêu cầu.
+- "Xóa dữ liệu của tôi" (chốt 07/12/2026) gỡ liên kết Zalo bằng `DELETE api/me/zalo-link` (máy chủ kết thúc mọi phiên Mini App của
+  tài khoản) và xóa phiên trên máy. Tài khoản và giấy tờ nghiệp vụ vẫn giữ; muốn xóa hẳn tài khoản thì liên hệ HTX.
 - Tên Mini App ở Mini App Center vẫn là tên cũ cho tới khi ticket đổi tên được duyệt (xem mục 3). Code đã dùng tên mới.
 - Header do app tự vẽ phải chừa vùng menu Zalo ở góc trên bên phải.
 

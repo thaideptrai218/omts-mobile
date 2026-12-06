@@ -39,6 +39,29 @@ Người dùng hỏi sau khi backend `develop` (e584552f) gộp nhiều thay đ�
 
 Ba loại cũ `WORK_PLAN_REQUESTED`, `WORK_PLAN_RESPONDED`, `PAYROLL_SENT_BACK` giữ lại, vì hộp thư có thể còn dòng cũ của chúng.
 
+## Thông tin HTX, Zalo OA và "Xóa dữ liệu của tôi" (07/12/2026)
+
+Chủ dự án trả lời: thông tin HTX đã có ở backend, Zalo OA của HTX là `1516989846787639736`, đồng ý cách xóa dữ liệu đề xuất.
+
+- **Thông tin HTX**: đọc từ `GET api/public/landing` (không đăng nhập, cùng hồ sơ mà trang giới thiệu của web hiện). Hàm thuần
+  `cooperativeInfo` lấy hồ sơ trước, ô nào trống hoặc tải lỗi thì dùng giá trị dự phòng trong `cooperative.ts`, để mục Zalo bắt buộc
+  không bao giờ trống. Có test ở `cooperativeInfo.test.ts`. Hồ sơ trên staging vẫn là dữ liệu demo (`example.com`), Chủ HTX cần sửa ở
+  "Hồ sơ HTX" trên web.
+- **Mã số HTX**: API công khai không trả mã số thuế (chủ dự án chốt 03/12/2026 chưa công bố trên trang giới thiệu), nhưng Zalo bắt
+  buộc hiện. Đã bỏ số mẫu `5701234567`; dòng này chờ HTX cho số thật.
+- **Zalo OA**: nút "Nhắn tin cho HTX qua Zalo" gọi `openChat({ type: "oa", id })` (zmp-sdk 2.53.3, chỉ chạy trong Zalo). Bản web
+  đổi nút Zalo ở chân trang sang OA này trong PR `omts-web#123`.
+- **Xóa dữ liệu của tôi**: hộp xác nhận nói rõ cái gì mất (liên kết Zalo, phiên trên mọi máy, phiên lưu trên máy này) và cái gì còn
+  (tài khoản, hóa đơn, phiếu cân, chấm công, công nợ). Bấm "Xóa dữ liệu" thì gọi `DELETE api/me/zalo-link`: máy chủ xóa
+  `ZaloAccountId` và kết thúc mọi phiên Mini App. Sau đó app xóa phiên trên máy.
+
+### `openChat` ngoài Zalo không báo lỗi
+
+Chạy thử trên trình duyệt: bấm "Nhắn tin cho HTX qua Zalo" thì không có gì xảy ra, cũng không có thông báo. Nguyên nhân là
+`openChat` ngoài Zalo không trả lỗi, nên khối `catch` không chạy. Cách sửa: kiểm `insideZalo()` (chữ "zalo" trong user agent,
+cách nhận biết của SDK) trước khi gọi, ngoài Zalo thì báo ngay "Mở app trong Zalo rồi thử lại, hoặc gọi HTX số …". Không dùng
+`zaloAvailable()` vì hàm đó gọi `getAccessToken`, không nên gọi chỉ để biết đang chạy ở đâu. Chạy lại thì thông báo hiện đúng.
+
 ## Lỗi gặp và cách sửa
 
 ### Xung đột khi gộp PR #20
@@ -63,15 +86,15 @@ nên đổi thành không tham lam (`([\s\S]*?)`). Test "rewrites the server's E
 
 ## Còn chờ chủ dự án
 
-- Thông tin thật của HTX trong `src/constants/cooperative.ts`: mã số, địa chỉ, số điện thoại, kênh hỗ trợ. Hiện vẫn là dữ liệu mẫu.
-- "Xóa dữ liệu của tôi" (CLAUDE.md mục 6): hiện chỉ mở chính sách bảo mật. Cần chốt sẽ xóa gì. Dữ liệu nghiệp vụ không được
-  xóa cứng.
+- Mã số HTX thật (`taxCode` trong `src/constants/cooperative.ts`).
+- Xác nhận số điện thoại `0333612888` là số của HTX (ghi chú nghiên cứu của web cũng chưa xác nhận được).
+- Hồ sơ HTX thật trên máy chủ, Chủ HTX nhập ở "Hồ sơ HTX" trên web.
 - Nội dung "Điều khoản sử dụng" cần HTX duyệt.
 - Ticket đổi tên Mini App ở Mini App Center.
 
 ## Kiểm tra
 
-- `npx tsc --noEmit`, `npx eslint src --max-warnings=0`, `npm test` (286 test), `npm run build`. Bản build không còn chữ của màn
+- `npx tsc --noEmit`, `npx eslint src --max-warnings=0`, `npm test` (289 test), `npm run build`. Bản build không còn chữ của màn
   dữ liệu mẫu.
 - Chạy `npm start` với máy chủ giả, khung 390 px:
   - Nhân viên: trang chủ có ô "Công việc của tôi", màn mở ra có phân công trong tháng.
@@ -80,4 +103,7 @@ nên đổi thành không tham lam (`([\s\S]*?)`). Test "rewrites the server's E
   - Chủ HTX: hộp thư hiện câu tiếng Việt cho các loại mới. Loại backend chưa có ở mobile vẫn hiện "Thông báo mới". Bấm thông báo
     luống thì mở `/manage/rafts/raft-1`. Trang chủ không còn "Sắp có".
   - Thương lái: không còn "Lịch nhận hàng".
+  - Khách chưa liên kết: "Thông tin HTX và hỗ trợ" hiện hồ sơ từ máy chủ; máy chủ trả 503 thì hiện thông tin dự phòng.
+  - Thương lái bấm "Xóa dữ liệu của tôi", rồi "Xóa dữ liệu": máy chủ giả nhận `DELETE /api/me/zalo-link` (204), app về trang chủ
+    kèm thông báo đã xóa.
 - Chưa thử với backend staging và chưa thử trong Zalo.
