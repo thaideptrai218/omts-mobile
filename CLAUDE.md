@@ -315,9 +315,9 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 - `POST api/auth/zalo/link`, `POST api/auth/zalo/login`, `DELETE api/me/zalo-link` và CORS cho `https://h5.zdn.vn`
   đã viết ở backend (28/10/2026) nhưng chưa vào `develop`: chờ mã Jira để mở PR. Development dùng `Zalo:Provider = Fake`
   (token `fake:<id>`, `fake:<số>`); thử với Zalo thật cần `Zalo:Provider = Graph` và secret key của Zalo App.
-- Kênh Push chưa chốt (OMTS-215): `PUSH_PROVIDER` trong `src/constants/env.ts` đang là `"none"`, màn tùy chọn thông
-  báo hiện Push là chưa khả dụng; đổi sang `"zalo"` thì luồng xin quyền + đăng ký thiết bị trong
-  `src/features/notifications/services/pushService.ts` được bật.
+- Kênh thông báo đã chốt (06/12/2026, OMTS-215): Zalo ZNS/OA, do backend gửi. App không xin quyền nhận thông báo và không
+  đăng ký thiết bị (backend đã bỏ `api/me/devices` dạng POST/DELETE token); màn tùy chọn thông báo chỉ lưu loại nào gửi qua Zalo.
+  Backend chưa có bộ gửi Zalo cho các thông báo này (ZNS lời mời làm việc thì đã có).
 - **Mọi chữ hiện cho người dùng bằng tiếng Việt** (chốt 28/10/2026), kể cả thông báo MSGxx: backend trả chữ tiếng
   Anh trong `detail` nhưng app không hiện chữ đó, mà dịch theo `code` ở `errorText` (`src/utils/errorText.ts`,
   một chỗ duy nhất). Thêm mã lỗi mới ở backend thì thêm chữ tiếng Việt vào `SERVER_TEXT`; thêm loại thông báo
