@@ -156,6 +156,5 @@ có cảnh báo); một số đo nháp ở `DEMO-02`; 2 nhà cung cấp; 2 phi�
 
 ## Công cụ chỉ có ở bản dev
 
-- **Thử vai trò** trên trang chủ: Chủ HTX, Quản lý vùng, Nhân viên, Thương lái dùng công cụ `api/me/test-role` của backend
-  (bật bằng `Development__TestRoles__Enabled=true` và `Development__TestRoles__OwnerAccountId=<id Chủ HTX đã liên kết Zalo>`).
-  Mobile không có vai trò Kế toán (gỡ 07/12/2026), nên công cụ không còn lựa chọn Kế toán.
+- Khung "Thử vai trò" (công cụ `api/me/test-role` của backend) đã gỡ ngày 07/12/2026. Thử từng vai trò bằng năm tài khoản demo ở màn
+  liên kết của bản dev (`src/features/auth/data/demoAccounts.ts`).

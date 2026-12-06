@@ -77,6 +77,8 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   16px (không viết dưới `0.9375rem`). Nút và ô nhập tối thiểu 56px (đã áp toàn cục cho ZaUI trong `app.scss`), nút phụ
   48px, cách nhau tối thiểu 12px; dòng menu tối thiểu 72px. Danh sách chức năng dùng dòng ngắn `FEATURE_HINTS`, câu dài
   để ở trang của chức năng. Mức độ (gấp, cần chú ý, mới) là nhãn có viền và chữ, không chỉ dựa vào màu.
+  Nhiều thẻ khu vực (`AreaCard`) đứng liền nhau phải nằm trong lưới `.area-cards` (cách 16px), không đặt thẳng trong `screen__body`:
+  thẻ chỉ có `margin-bottom` 5px cho gờ, đặt thẳng thì dính vào nhau.
   Cỡ chữ và line-height viết bằng **rem**, vì lựa chọn "Cỡ chữ" (`src/services/textSizeService.ts`) đổi `font-size` của
   thẻ `<html>` qua `data-text-size`. Viết px thì chữ sẽ không phóng theo lựa chọn này.
   Mọi tab dùng `PageHeader` nền biển, trang phụ dùng `ManagePage` (thanh "Quay lại" và tiêu đề lớn trên nền màu khu vực), nên
