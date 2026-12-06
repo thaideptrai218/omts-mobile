@@ -126,11 +126,6 @@ export const FEATURES = {
     icon: "zi-note",
     description: "Xem hóa đơn mua hàu, kg từng lồng, số tiền còn nợ và nguồn gốc hàng đã mua.",
   },
-  pickup: {
-    title: "Lịch nhận hàng",
-    icon: "zi-calendar",
-    description: "Xem giờ và địa điểm nhận hàng đã hẹn với HTX.",
-  },
   claims: {
     title: "Khiếu nại",
     icon: "zi-warning-circle",
@@ -150,11 +145,6 @@ export const FEATURES = {
     title: "Lịch sử thao tác",
     icon: "zi-list-1",
     description: "Xem lịch sử thao tác quan trọng trong hệ thống.",
-  },
-  broadcast: {
-    title: "Gửi thông báo",
-    icon: "zi-notif-ring",
-    description: "Gửi thông báo cho nhân viên hoặc thương lái.",
   },
   settings: {
     title: "Cài đặt",
@@ -243,12 +233,10 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   payment: "Trả công nợ",
   weighSlips: "Cân cùng HTX, đồng ý số cân",
   myInvoices: "Hóa đơn và số còn nợ",
-  pickup: "Giờ và nơi nhận hàng",
   claims: "Gửi và theo dõi khiếu nại",
   accounts: "Tạo, khóa tài khoản",
   permissions: "Ai được làm việc gì",
   auditLog: "Ai đã làm gì, khi nào",
-  broadcast: "Báo cho nhân viên, thương lái",
   settings: "Cấu hình chung",
   suppliers: "Danh sách và công nợ",
   purchases: "Giống, vật tư đã nhập",
@@ -264,9 +252,6 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   lotTrace: "Giống từ đâu, bán cho ai",
   trace: "Xem nguồn gốc lô hàu",
 };
-
-/** Chức năng backend chưa có API: bản dev mở màn dữ liệu mẫu `/mock/<key>`, bản production mở trang "chưa có". */
-export const MOCK_FEATURES: FeatureKey[] = ["broadcast", "pickup"];
 
 /**
  * Chức năng đã có màn thật (nối API). Chức năng không có ở đây mở trang "chưa có" giải thích lý do

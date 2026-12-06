@@ -1,8 +1,4 @@
 import type { Role, RoleKey } from "@/features/dashboard/models/Dashboard";
-import type { FeatureKey } from "@/models/Navigation";
-
-/** Chỉ bản dev mới có màn cho các chức năng này (dữ liệu mẫu). */
-const devOnly = (actions: FeatureKey[]): FeatureKey[] => (import.meta.env.DEV ? actions : []);
 
 /** Chức năng hiện trên trang chủ theo vai trò. Số liệu thật chỉ lấy từ API, không để số mẫu ở đây. */
 export const ROLES: Record<RoleKey, Role> = {
@@ -17,9 +13,6 @@ export const ROLES: Record<RoleKey, Role> = {
       { title: "Thu tiền", hint: "Công nợ, phiếu thu", area: "sell", actions: ["receivables", "receipts", "reconcile", "refunds", "bankAccount"] },
       { title: "Nhân công", hint: "Chấm công, nghỉ phép", area: "people", actions: ["workPlans", "assignments", "attendance", "leaveRequests", "attendanceSettings", "myWork"] },
       { title: "Tổ chức", hint: "Nhân sự, tài khoản, báo cáo", area: "org", actions: ["staff", "accounts", "permissions", "traderRequests", "cooperative", "reports", "auditLog"] },
-      ...(import.meta.env.DEV
-        ? [{ title: "Chưa có trên hệ thống", hint: "Dữ liệu mẫu", actions: devOnly(["broadcast"]) }]
-        : [{ title: "Sắp có", hint: "Các chức năng đang làm", area: "stone" as const, actions: ["broadcast"] as FeatureKey[] }]),
     ],
   },
   zoneManager: {
@@ -40,12 +33,12 @@ export const ROLES: Record<RoleKey, Role> = {
   trader: {
     key: "trader",
     label: "Thương lái",
-    actions: ["orders", "weighSlips", "myInvoices", "payment", "pickup", "claims", "trace"],
+    actions: ["orders", "weighSlips", "myInvoices", "payment", "claims", "trace"],
   },
   admin: {
     key: "admin",
     label: "Quản trị hệ thống",
-    actions: ["accounts", "permissions", "zones", "auditLog", "broadcast", "settings"],
+    actions: ["accounts", "permissions", "zones", "auditLog", "settings"],
     note: "Các thao tác quản trị đầy đủ nằm trên bản web.",
   },
   viewer: {

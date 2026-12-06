@@ -5,7 +5,5 @@ import { lazyPage } from "@/routes/lazyPage";
 export const ROUTES: ManageRoute[] = import.meta.env.DEV
   ? [
       { path: "/dev/payment-sandbox", element: lazyPage(() => import("@/features/development/pages/PaymentSandboxPage")) },
-      { path: "/mock/:key", element: lazyPage(() => import("@/features/mock/pages/MockListPage")) },
-      { path: "/mock/:key/:id", element: lazyPage(() => import("@/features/mock/pages/MockDetailPage")) },
     ]
   : [];

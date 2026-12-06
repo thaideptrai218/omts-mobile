@@ -6,12 +6,12 @@ export const FEATURE_AREA: Record<FeatureKey, AreaKey> = {
   raftMaterials: "farm", materialUsage: "farm", harvestSettings: "farm", trace: "farm", lotTrace: "farm",
   suppliers: "buy", purchases: "buy", supplierPayments: "buy", inputItems: "buy", inputUses: "buy", costs: "buy",
   customerOrders: "sell", salesOrders: "sell", salesProducts: "sell", receivables: "sell", receipts: "sell", reconcile: "sell", refunds: "sell",
-  orders: "sell", payment: "sell", weighSlips: "sell", myInvoices: "sell", pickup: "sell", claims: "sell", portWeighing: "sell", harvestPlans: "sell",
+  orders: "sell", payment: "sell", weighSlips: "sell", myInvoices: "sell", claims: "sell", portWeighing: "sell", harvestPlans: "sell",
   customers: "sell", bankAccount: "sell",
   workPlans: "people", myWork: "people", leaveRequests: "people", attendanceSettings: "people", assignments: "people",
   attendance: "people", schedule: "people",
   staff: "org", accounts: "org", permissions: "org", cooperative: "org", traderRequests: "org", settings: "org",
-  auditLog: "org", broadcast: "org", reports: "org",
+  auditLog: "org", reports: "org",
 };
 
 const PATH_AREAS: [string, AreaKey][] = [
