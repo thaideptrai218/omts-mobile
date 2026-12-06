@@ -187,6 +187,10 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   **một** giá trị, không nối nhiều origin bằng dấu phẩy.
 - API server-to-server (đổi token số điện thoại/vị trí, gửi thông báo, Open API, trạng thái đơn
   Checkout SDK) **chỉ gọi từ backend**. Không bao giờ đặt app secret hay private key trong Mini App.
+- **Mọi biến `VITE_*` đọc được lúc build đều nằm trong gói gửi Zalo**: Jotai (bản ESM) đọc cả đối tượng `import.meta.env`, nên
+  Vite đóng nguyên đối tượng vào bundle. Chỉ để ở `.env` những gì được phép công khai (`VITE_API_BASE_URL`, khóa bản đồ VIETMAP);
+  biến chỉ dùng khi dev (`VITE_DEV_DEMO_PASSWORD`, `VITE_PAYMENT_SANDBOX_URL`) để ở `.env.development.local`. `build.emptyOutDir`
+  dọn `www` mỗi lần build, để file của lần build cũ không bị gửi lên Zalo.
 - Ảnh phải `import` để Vite đóng gói, không dùng đường dẫn kiểu `/public/...`.
   **Mọi ảnh để chung trong `src/assets/images`.**
 - `index.html` **không được dùng trên Zalo**; mọi thứ khởi tạo phải nằm trong JS/CSS
@@ -197,6 +201,8 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 - Gặp lỗi dynamic import trên iOS thì tắt polyfill module preload trong `vite.config.mts`.
 - Debug bản đang chạy thật: thêm `zDebug=true` vào deeplink.
 - Deeplink: `https://zalo.me/s/<miniAppId>/?param=value`. Dùng dạng này cho QR truy xuất trên bao bì.
+  Mở app từ link nào cũng bắt đầu ở màn chính (chốt 07/12/2026): link có đường dẫn màn (`.../s/<id>/account/...`) bị bỏ phần
+  đường dẫn trước khi router đọc (`homeOnLaunch`, `src/utils/launchPath.ts`), giữ nguyên phần sau `?`.
 - Trình duyệt và simulator không chạy được `getAccessToken`, `CheckoutSDK.createOrder`;
   phải thử bên trong Zalo (Device mode hoặc `zmp deploy` rồi quét QR).
 - `app-config.json`: `title` bắt buộc; `actionBarHidden: true` đang bật nên header do app tự vẽ;
@@ -325,6 +331,8 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 - Kênh thông báo đã chốt (06/12/2026, OMTS-215): Zalo ZNS/OA, do backend gửi. App không xin quyền nhận thông báo và không
   đăng ký thiết bị (backend đã bỏ `api/me/devices` dạng POST/DELETE token); màn tùy chọn thông báo chỉ lưu loại nào gửi qua Zalo.
   Backend chưa có bộ gửi Zalo cho các thông báo này (ZNS lời mời làm việc thì đã có).
+  Bấm tin Zalo chỉ mở màn chính, không mở thẳng màn của thông báo (chốt 07/12/2026); người dùng xem bằng chuông, chuông tải lại
+  số chưa đọc mỗi khi quay lại app. Link trong tin chỉ cần `https://zalo.me/s/<miniAppId>/`.
 - **Mọi chữ hiện cho người dùng bằng tiếng Việt** (chốt 28/10/2026), kể cả thông báo MSGxx: backend trả chữ tiếng
   Anh trong `detail` nhưng app không hiện chữ đó, mà dịch theo `code` ở `errorText` (`src/utils/errorText.ts`,
   một chỗ duy nhất). Thêm mã lỗi mới ở backend thì thêm chữ tiếng Việt vào `SERVER_TEXT`; thêm loại thông báo
