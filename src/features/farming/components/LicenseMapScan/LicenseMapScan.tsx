@@ -44,7 +44,7 @@ export default function LicenseMapScan({ disabled, onRead, onBusyChange }: {
   };
 
   return <>
-    <p className="form__hint">Chụp hoặc chọn ảnh sơ đồ khu vực biển đề nghị cấp phép: thấy rõ bảng thông tin và các bảng “Tọa độ các điểm góc”. Ảnh được gửi tới máy chủ OMTS để đọc, không lưu vào hồ sơ vùng, và bạn đối chiếu lại từng điểm trước khi lưu.</p>
+    <p className="form__hint">Chụp hoặc chọn ảnh sơ đồ khu vực biển đề nghị cấp phép: thấy rõ bảng thông tin và các bảng “Tọa độ các điểm góc”. Ảnh được gửi tới máy chủ của HTX Thủy Sản Trung Nam để đọc, không lưu vào hồ sơ vùng, và bạn đối chiếu lại từng điểm trước khi lưu.</p>
     <input ref={input} type="file" accept="image/jpeg,image/png" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void read(file); }} />
     <Button fullWidth size="large" variant="secondary" disabled={disabled || busy} onClick={() => void choose()}>Chụp hoặc chọn ảnh sơ đồ</Button>
     {busy && <>

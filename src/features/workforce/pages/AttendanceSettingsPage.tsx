@@ -114,7 +114,7 @@ function SettingsContent() {
       <p className="form__hint">Mặc định không trừ giờ nghỉ, không làm tròn. Giờ được cộng theo từng loại việc rồi làm tròn xuống một lần trong ngày. Phiên bản cũ được giữ lại.</p>
       <Loadable data={settings.data} error={settings.error} reload={() => void settings.reload()}>{data => <>
         <div className="card form"><Facts items={[
-          ["Đang áp dụng", data.current.effectiveFrom ? "Từ " + date(data.current.effectiveFrom) : "Từ khi bắt đầu dùng OMTS"],
+          ["Đang áp dụng", data.current.effectiveFrom ? "Từ " + date(data.current.effectiveFrom) : "Từ khi bắt đầu dùng hệ thống"],
           ["Giờ nghỉ", breakText(data.current)],
           ["Làm tròn", roundingText(data.current.roundingUnit)],
         ]} /></div>
@@ -128,7 +128,7 @@ function SettingsContent() {
           <Button fullWidth size="large" disabled={busy} loading={busy && place === "settings"} onClick={ask}>Lưu cài đặt</Button>
           {result("settings")}
         </div>
-        {data.versions.length ? <Rows>{data.versions.map(v => <Row key={v.effectiveFrom ?? "setup"} title={v.effectiveFrom ? "Từ " + date(v.effectiveFrom) : "Lúc bắt đầu dùng OMTS"}
+        {data.versions.length ? <Rows>{data.versions.map(v => <Row key={v.effectiveFrom ?? "setup"} title={v.effectiveFrom ? "Từ " + date(v.effectiveFrom) : "Lúc bắt đầu dùng hệ thống"}
           meta={`${breakText(v)} · ${roundingText(v.roundingUnit)}`}
           badge={v.effectiveFrom && v.effectiveFrom > todayIso() ? <Badge text="Sắp áp dụng" tone="warning" />
             : v.effectiveFrom === data.current.effectiveFrom ? <Badge text="Đang áp dụng" tone="success" /> : undefined} />)}</Rows>

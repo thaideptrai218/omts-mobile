@@ -44,9 +44,8 @@ ký thương lái; các API đó chỉ còn cho bản web. Mobile chỉ dùng th
 
 ### Để sau (không liên quan tới liên kết)
 
-- Push qua Zalo khi OMTS-215 chốt kênh thông báo. Mobile đã có sẵn: gọi `POST api/me/devices` với `token` = Zalo user ID
-  (`getUserID()`), `platform` = `ios`/`android`/`web`, `permissionGranted`. `PushDeviceService` hiện mô tả token là "Expo
-  push token", nên cần thêm provider gửi qua Zalo OA/ZNS.
+- Thông báo qua Zalo: OMTS-215 đã chốt kênh Zalo ZNS/OA (06/12/2026). Backend tự gửi, mobile không đăng ký thiết bị
+  (bảng `PushDevices` và `POST/DELETE api/me/devices` theo token đã bỏ); còn thiếu bộ gửi Zalo cho các loại thông báo ở backend.
 
 ## 2. Luồng
 

@@ -7,7 +7,7 @@ export const MESSAGES = {
   MSG01: (field: string) => `${field} không hợp lệ. Vui lòng kiểm tra và nhập lại.`,
   MSG02: "Bạn không có quyền thực hiện thao tác này.",
   MSG04: (service: string) =>
-    `Dịch vụ ${service} không phản hồi. Thao tác chưa được thực hiện và dữ liệu trong OMTS không thay đổi; vui lòng thử lại sau.`,
+    `Dịch vụ ${service} không phản hồi. Thao tác chưa được thực hiện và dữ liệu của HTX Thủy Sản Trung Nam không thay đổi; vui lòng thử lại sau.`,
   MSG07: "Mất kết nối. Dữ liệu được giữ tạm trên máy và đồng bộ khi có mạng; dữ liệu cần bảo vệ không hiển thị từ bản lưu trên máy.",
   MSG10: (what: string) => `Đã lưu ${what}.`,
   MSG13: "Tài khoản này hiện không sử dụng được. Vui lòng liên hệ kênh hỗ trợ.",
@@ -27,8 +27,8 @@ export const LINK = {
   declined:
     "Bạn chưa chia sẻ số điện thoại nên chưa liên kết được. Zalo ghi nhớ lựa chọn này: muốn liên kết, bấm “Mở cài đặt quyền của Zalo”, bật Số điện thoại rồi bấm liên kết lại.",
   notInZalo: "Liên kết tài khoản chỉ thực hiện được khi mở app trong ứng dụng Zalo trên điện thoại.",
-  notSupported: "Máy chủ OMTS chưa hỗ trợ liên kết tài khoản Zalo. Vui lòng thử lại sau.",
-  phoneNotFound: (maskedPhone: string) => `Chưa có tài khoản OMTS nào dùng số ${maskedPhone}.`,
+  notSupported: "Máy chủ của HTX Thủy Sản Trung Nam chưa hỗ trợ liên kết tài khoản Zalo. Vui lòng thử lại sau.",
+  phoneNotFound: (maskedPhone: string) => `Chưa có tài khoản nào của HTX Thủy Sản Trung Nam dùng số ${maskedPhone}.`,
   // Nhân viên đang làm có hồ sơ khớp số thì máy chủ tự tạo tài khoản khi liên kết; còn lại là số trong hồ sơ chưa đúng.
   employeeNotMatched: "Số Zalo chưa khớp hồ sơ nhân viên. Hãy báo HTX cập nhật số điện thoại.",
   traderTitle: "Bạn là thương lái?",

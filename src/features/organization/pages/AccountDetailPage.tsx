@@ -148,7 +148,7 @@ function AccountDetailPage() {
                   </Button>
                 </Actions>
               )}
-              <p className="screen__note">Đặt lại mật khẩu thực hiện trên bản web của OMTS.</p>
+              <p className="screen__note">Đặt lại mật khẩu thực hiện trên trang web của HTX Thủy Sản Trung Nam.</p>
             </>
           );
         }}
@@ -157,7 +157,7 @@ function AccountDetailPage() {
       <ReasonSheet
         visible={locking !== null}
         title={locking === "lock" ? "Khóa tài khoản" : "Mở khóa tài khoản"}
-        intro={locking === "lock" ? "Người này sẽ bị đăng xuất và không vào được OMTS cho tới khi mở khóa." : "Người này sẽ vào lại được OMTS với các vai trò còn hiệu lực."}
+        intro={locking === "lock" ? "Người này sẽ bị đăng xuất và không đăng nhập được cho tới khi mở khóa." : "Người này sẽ đăng nhập lại được với các vai trò còn hiệu lực."}
         confirmText={locking === "lock" ? "Khóa" : "Mở khóa"}
         danger={locking === "lock"}
         required

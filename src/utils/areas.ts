@@ -4,14 +4,14 @@ import type { AreaKey, FeatureKey } from "@/models/Navigation";
 export const FEATURE_AREA: Record<FeatureKey, AreaKey> = {
   zones: "farm", cycles: "farm", seeding: "farm", cultivationLog: "farm", water: "farm",
   raftMaterials: "farm", materialUsage: "farm", harvestSettings: "farm", trace: "farm", lotTrace: "farm",
-  suppliers: "buy", purchases: "buy", supplierPayments: "buy", inputItems: "buy", inputUses: "buy", costs: "buy",
-  salesOrders: "sell", salesProducts: "sell", receivables: "sell", receipts: "sell", reconcile: "sell", refunds: "sell",
-  orders: "sell", payment: "sell", weighSlips: "sell", myInvoices: "sell", pickup: "sell", claims: "sell", portWeighing: "sell", harvestPlans: "sell",
+  suppliers: "buy", purchases: "buy", supplierPayments: "buy", inputItems: "buy", inputUses: "buy",
+  customerOrders: "sell", salesOrders: "sell", salesProducts: "sell", receivables: "sell", receipts: "sell", reconcile: "sell", refunds: "sell",
+  orders: "sell", payment: "sell", weighSlips: "sell", myInvoices: "sell", claims: "sell", portWeighing: "sell", harvestPlans: "sell",
   customers: "sell", bankAccount: "sell",
   workPlans: "people", myWork: "people", leaveRequests: "people", attendanceSettings: "people", assignments: "people",
   attendance: "people", schedule: "people",
   staff: "org", accounts: "org", permissions: "org", cooperative: "org", traderRequests: "org", settings: "org",
-  auditLog: "org", broadcast: "org", reports: "org",
+  auditLog: "org", reports: "org",
 };
 
 const PATH_AREAS: [string, AreaKey][] = [
@@ -19,7 +19,7 @@ const PATH_AREAS: [string, AreaKey][] = [
   ["/manage/raft-costs", "farm"], ["/manage/cycles", "farm"], ["/trace", "farm"], ["/manage/lot-trace", "farm"],
   ["/manage/material-usages", "farm"], ["/manage/harvest-settings", "farm"],
   ["/manage/purchases", "buy"], ["/manage/supplier", "buy"], ["/manage/input-items", "buy"], ["/manage/input-uses", "buy"],
-  ["/manage/purchase-requests", "sell"], ["/manage/sales-products", "sell"], ["/account/purchases", "sell"],
+  ["/manage/sales-orders", "sell"], ["/manage/purchase-requests", "sell"], ["/manage/sales-products", "sell"], ["/account/purchases", "sell"],
   ["/manage/weighings", "sell"], ["/manage/harvest-plans", "sell"], ["/manage/invoices", "sell"], ["/account/weighings", "sell"], ["/account/invoices", "sell"],
   ["/manage/customers", "sell"], ["/manage/customer-debts", "sell"], ["/manage/customer-payments", "sell"], ["/manage/bank-account", "sell"],
   ["/manage/quality-claims", "sell"], ["/account/claims", "sell"],

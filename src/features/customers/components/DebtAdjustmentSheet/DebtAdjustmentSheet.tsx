@@ -20,7 +20,7 @@ const MAX_REASON = 1000;
 
 /**
  * Điều chỉnh công nợ bằng tay ("Điều chỉnh"): số tiền nguyên đồng, khác 0, có lý do; tăng nợ là thương lái nợ thêm.
- * Điều chỉnh không sửa được, ghi nhầm thì hủy có lý do. Chủ HTX và Kế toán (CUSTOMER_PAYMENTS Edit) mới được ghi.
+ * Điều chỉnh không sửa được, ghi nhầm thì hủy có lý do. Trên mobile chỉ Chủ HTX ghi (backend còn cho Kế toán, quyền CUSTOMER_PAYMENTS Edit, trên web).
  */
 export function DebtAdjustmentSheet({
   visible,

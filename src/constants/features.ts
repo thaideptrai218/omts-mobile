@@ -60,6 +60,11 @@ export const FEATURES = {
     icon: "zi-inbox",
     description: "Cân từng lồng của lô vừa thu cho đơn, mỗi lồng lưu ngay, xong bấm Hoàn tất để lấy tổng kg của phiếu; thương lái khớp và đồng ý rồi thì chốt phiếu.",
   },
+  customerOrders: {
+    title: "Đơn đặt hàng",
+    icon: "zi-note",
+    description: "Tạo đơn cho khách lẻ hoặc thay khách có hồ sơ, xem hàng đã đặt, tiền và tiến độ giao của từng đơn.",
+  },
   salesOrders: {
     title: "Yêu cầu mua",
     icon: "zi-note",
@@ -85,11 +90,6 @@ export const FEATURES = {
     title: "Hoàn tiền",
     icon: "zi-recall",
     description: "Xử lý hoàn tiền cho thương lái sau khiếu nại hoặc điều chỉnh đơn.",
-  },
-  costs: {
-    title: "Chi phí",
-    icon: "zi-list-1",
-    description: "Ghi nhận chi phí giống, vật tư, nhân công theo vùng nuôi.",
   },
   staff: {
     title: "Nhân sự",
@@ -121,11 +121,6 @@ export const FEATURES = {
     icon: "zi-note",
     description: "Xem hóa đơn mua hàu, kg từng lồng, số tiền còn nợ và nguồn gốc hàng đã mua.",
   },
-  pickup: {
-    title: "Lịch nhận hàng",
-    icon: "zi-calendar",
-    description: "Xem giờ và địa điểm nhận hàng đã hẹn với HTX.",
-  },
   claims: {
     title: "Khiếu nại",
     icon: "zi-warning-circle",
@@ -145,11 +140,6 @@ export const FEATURES = {
     title: "Lịch sử thao tác",
     icon: "zi-list-1",
     description: "Xem lịch sử thao tác quan trọng trong hệ thống.",
-  },
-  broadcast: {
-    title: "Gửi thông báo",
-    icon: "zi-notif-ring",
-    description: "Gửi thông báo cho nhân viên hoặc thương lái.",
   },
   settings: {
     title: "Cài đặt",
@@ -224,25 +214,23 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   schedule: "Việc trong ngày, trong tuần",
   harvestPlans: "Thu từng bè theo đơn",
   portWeighing: "Số cân khi giao hàu",
+  customerOrders: "Tạo đơn, xem đơn của khách",
   salesOrders: "Thương lái đặt lồng",
   salesProducts: "Hàng đang bán",
   receivables: "Thương lái còn nợ",
   receipts: "Tiền đã thu",
   reconcile: "Tiền đã trả, chờ kiểm tra",
   refunds: "Trả lại tiền cho thương lái",
-  costs: "Giống, vật tư, nhân công",
   staff: "Nhân viên, thời vụ",
   reports: "Sản lượng thu hoạch",
   orders: "Đặt số lồng, xem phản hồi",
   payment: "Trả công nợ",
   weighSlips: "Cân cùng HTX, đồng ý số cân",
   myInvoices: "Hóa đơn và số còn nợ",
-  pickup: "Giờ và nơi nhận hàng",
   claims: "Gửi và theo dõi khiếu nại",
   accounts: "Tạo, khóa tài khoản",
   permissions: "Ai được làm việc gì",
   auditLog: "Ai đã làm gì, khi nào",
-  broadcast: "Báo cho nhân viên, thương lái",
   settings: "Cấu hình chung",
   suppliers: "Danh sách và công nợ",
   purchases: "Giống, vật tư đã nhập",
@@ -259,21 +247,8 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   trace: "Xem nguồn gốc lô hàu",
 };
 
-/**
- * "Công việc của tôi" của nhân viên (`api/me/workforce`, `attendance-qr`, `leave-requests`) chỉ nhận phiên của app nhân viên, còn Mini App
- * đăng nhập bằng tài khoản nên mọi lần gọi đều bị từ chối. Để `false` thì ẩn chức năng, đường dẫn và lối vào từ thông báo; bật lại khi
- * backend nhận được phiên của nhân viên.
- */
-export const EMPLOYEE_WORK_ENABLED = false;
-
-/** Chức năng backend chưa có API: bản dev mở màn dữ liệu mẫu `/mock/<key>`, bản production mở trang "chưa có". */
-export const MOCK_FEATURES: FeatureKey[] = ["broadcast", "pickup"];
-
-/**
- * Chức năng đã có màn thật (nối API). Chức năng không có ở đây mở trang "chưa có" giải thích lý do
- * (xem docs/owner-features.md).
- */
-export const FEATURE_ROUTES: Partial<Record<FeatureKey, string>> = {
+/** Màn của từng chức năng. Mọi chức năng phải có màn thật: Zalo từ chối app có chức năng dở dang. */
+export const FEATURE_ROUTES: Record<FeatureKey, string> = {
   workPlans: "/manage/work-plans",
   myWork: "/account/work",
   assignments: "/manage/workforce",
@@ -291,6 +266,7 @@ export const FEATURE_ROUTES: Partial<Record<FeatureKey, string>> = {
   cultivationLog: "/manage/cycles?for=logs",
   harvestPlans: "/manage/harvest-plans",
   portWeighing: "/manage/weighings",
+  customerOrders: "/manage/sales-orders",
   salesOrders: "/manage/purchase-requests",
   salesProducts: "/manage/sales-products",
   zones: "/manage/zones",
@@ -298,7 +274,6 @@ export const FEATURE_ROUTES: Partial<Record<FeatureKey, string>> = {
   raftMaterials: "/manage/raft-costs",
   suppliers: "/manage/suppliers",
   purchases: "/manage/purchases",
-  costs: "/manage/purchases",
   supplierPayments: "/manage/supplier-payments",
   inputItems: "/manage/input-items",
   inputUses: "/manage/input-uses",

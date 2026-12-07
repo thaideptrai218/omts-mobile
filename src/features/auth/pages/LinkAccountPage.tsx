@@ -113,7 +113,7 @@ function ZaloLinkPage() {
               <span className="empty__badge">
                 <Icon icon="zi-user-circle" size={32} />
               </span>
-              <p className="empty__title">Dùng Zalo để vào OMTS</p>
+              <p className="empty__title">Dùng Zalo để vào tài khoản HTX Thủy Sản Trung Nam</p>
               <p className="empty__text">{LINK.why}</p>
             </div>
             <FormError text={error} />

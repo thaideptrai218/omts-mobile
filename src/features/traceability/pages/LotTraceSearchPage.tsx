@@ -15,7 +15,7 @@ import { searchLots } from "@/features/traceability/services/lotTracingService";
 import { ORIGIN_STATE } from "@/features/traceability/utils/lotTraceText";
 
 /**
- * Truy vết lô hàu (TRACE-02 bước 1), cho Quản lý vùng, Chủ HTX và Kế toán: tìm lô theo đầu mã lô hoặc theo mã hóa đơn bán
+ * Truy vết lô hàu (TRACE-02 bước 1), cho Quản lý vùng và Chủ HTX: tìm lô theo đầu mã lô hoặc theo mã hóa đơn bán
  * có lô đó, trong các vùng người dùng được xem. Mở được từ màn khác với `?lot=<mã lô>` để tìm ngay.
  */
 function LotTraceSearchPage() {

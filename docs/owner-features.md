@@ -98,11 +98,11 @@ Quyền hiện mục trên menu chỉnh theo backend: `reports` theo `HARVEST_LO
 Nhóm Lương (bảng lương, trả lương và tạm ứng, phiếu lương, bảng giá công) đã gỡ khỏi mobile ngày 29/11/2026 theo yêu cầu của
 chủ dự án: các việc này chỉ làm trên bản web. Cài đặt chấm công vẫn thêm được loại việc kèm tiền công mỗi giờ, vì backend bắt buộc trường này.
 
-### Còn để trang "chưa có" (bản dev mở dữ liệu mẫu)
+### Chưa có trên điện thoại
 
 | Chức năng | Lý do |
 |---|---|
-| Lịch nhận hàng (`pickup`), gửi thông báo (`broadcast`) | Backend chưa có API. |
+| Lịch nhận hàng (`pickup`), gửi thông báo (`broadcast`) | Backend chưa có API. Đã gỡ hẳn ngày 06/12/2026 (chủ dự án chốt) cùng nhóm "Sắp có" và màn dữ liệu mẫu, để bản gửi Zalo duyệt không còn chức năng "đang làm". |
 | Báo cáo doanh thu | Quyền `SALES_REPORTS` có trong danh mục nhưng chưa có API nào dùng. |
 | Trả hàng, giảm giá sau khiếu nại | Backend chỉ ghi đề xuất; phiếu trả hàng (CLAIM-03) và giảm giá (SALE-07) chưa có API. |
 
@@ -156,9 +156,5 @@ có cảnh báo); một số đo nháp ở `DEMO-02`; 2 nhà cung cấp; 2 phi�
 
 ## Công cụ chỉ có ở bản dev
 
-- **Màn dữ liệu mẫu** (`src/features/mock`, route `/mock/:key`): mọi chức năng backend chưa có API đều mở được, có ghi rõ
-  dữ liệu mẫu, thao tác chỉ giữ trong bộ nhớ. Bản production không chứa các màn này và vẫn mở trang "chưa có".
-  Khi có API thật: làm màn thật, thêm vào `FEATURE_ROUTES` và bỏ khỏi `MOCK_FEATURES`.
-- **Thử vai trò** trên trang chủ: Chủ HTX, Quản lý vùng, Nhân viên, Thương lái dùng công cụ `api/me/test-role` của backend
-  (bật bằng `Development__TestRoles__Enabled=true` và `Development__TestRoles__OwnerAccountId=<id Chủ HTX đã liên kết Zalo>`).
-  Kế toán dùng tài khoản demo `ketoan`, mật khẩu đặt ở `VITE_DEV_DEMO_PASSWORD` trong `.env.development.local` (không đặt ở `.env`, vì Vite đóng gói mọi biến `VITE_` vào bản production).
+- Khung "Thử vai trò" (công cụ `api/me/test-role` của backend) đã gỡ ngày 07/12/2026. Thử từng vai trò bằng năm tài khoản demo ở màn
+  liên kết của bản dev (`src/features/auth/data/demoAccounts.ts`).

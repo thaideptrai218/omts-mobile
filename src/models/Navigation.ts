@@ -11,7 +11,7 @@ export type Feature = {
 
 export type FeatureKey = keyof typeof FEATURES;
 
-/** Khu vực chức năng, mỗi khu vực một màu và một hình: vùng nuôi, mua hàng, bán hàng, nhân công, tổ chức, sắp có. */
+/** Khu vực chức năng, mỗi khu vực một màu và một hình: vùng nuôi, mua hàng, bán hàng, nhân công, tổ chức, và màu xám trung tính (dòng Xóa dữ liệu). */
 export type AreaKey = "farm" | "buy" | "sell" | "people" | "org" | "stone";
 
 /**

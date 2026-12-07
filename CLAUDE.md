@@ -22,6 +22,9 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   vào `window.APP_CONFIG`, khôi phục phiên, theo dõi mạng rồi mount `App` vào `#app`.
 - `src/App.tsx` ghép provider, layout và router. `src/layouts/MainLayout.tsx` giữ `ZMPRouter`,
   `SessionGuard`, trạng thái mạng và `BottomNav`; `src/routes/AppRoutes.tsx` ghép các màn bằng `AnimationRoutes`.
+  Mỗi màn trong `AppRoutes` bọc `PageErrorBoundary` (`src/components/PageErrorBoundary`): màn lỗi khi vẽ thì chỉ màn đó
+  hiện báo lỗi có "Thử lại", "Về trang chủ", thanh dưới và các màn khác vẫn dùng được, không trắng cả app. Main gọi
+  `applyAppView()` (`configAppView`) để Android báo chiều cao thật của thanh trạng thái cho đầu trang tự vẽ.
   `Splash` phủ lên trang chủ đã render sẵn rồi mờ dần. Provider hiện có nằm trong `src/contexts/AppProviders.tsx`;
   Jotai tiếp tục dùng store mặc định. Main phải import rõ `@/App.tsx` để Windows không nhầm với `app.ts`.
 - **Phiên và tài khoản (ACS)**: `src/services/httpClient.ts` gọi OMTS.Api (Bearer, tự làm mới access token
@@ -51,9 +54,13 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   quyết định `FeatureKey` nào hiện (mã chức năng của backend, chủ HTX, thương lái). `ROLES`
   (`src/constants/roles.ts`) chỉ còn cung cấp `actions` theo vai trò gần nhất (`roleKeyFor`), là `FeatureKey` lấy từ
   `FEATURES` (`src/constants/features.ts`). Số liệu trang chủ chỉ lấy từ API, không để số mẫu. `useOpenFeature`
-  mở `trace` ở tab `/trace`, còn lại mở `/feature/:key` (`src/pages/FeaturePage.tsx`, chỉ là khung "đang xây dựng").
-  Thêm chức năng: thêm vào `FEATURES` và `FEATURE_ACCESS`, gắn vào role; khi có màn hình thật thì thêm route riêng
-  trong nhóm tương ứng ở `src/routes/`. Chưa liên kết tài khoản thì trang chủ chỉ có ô tra cứu truy xuất.
+  mở màn của chức năng theo `FEATURE_ROUTES`. `FEATURE_ROUTES` có đủ mọi `FeatureKey` (TypeScript bắt), nên không còn trang
+  dự phòng "sắp có" `/feature/:key` (gỡ 07/12/2026).
+  Mobile không có vai trò Kế toán (gỡ 07/12/2026, việc kế toán làm trên web): tài khoản chỉ có vai trò Kế toán dùng bộ chức năng
+  của Nhân viên, vẫn lọc theo quyền thật; "Chi phí" (chỉ Kế toán có) đã xóa, các chức năng Kế toán dùng chung với Chủ HTX vẫn giữ.
+  Mọi chức năng trên menu đều có màn thật: ngày 06/12/2026 đã gỡ "Lịch nhận hàng", "Gửi thông báo", nhóm "Sắp có" và
+  màn dữ liệu mẫu `/mock`, vì Zalo từ chối app có tính năng dở dang hay demo. Thêm chức năng chỉ khi đã có màn hình thật:
+  thêm vào `FEATURES`, `FEATURE_ACCESS`, `FEATURE_ROUTES`, gắn vào role và thêm route trong nhóm tương ứng ở `src/routes/`. Chưa liên kết tài khoản thì trang chủ chỉ có ô tra cứu truy xuất.
 - **Chạy với backend local**: `npm start` proxy `/api` sang `API_PROXY_TARGET` (mặc định `http://localhost:5198`,
   xem `vite.config.mts`, `.env.example`); trong Zalo đặt `VITE_API_BASE_URL` (HTTPS) và backend phải trả CORS
   cho `https://h5.zdn.vn`. Mã SMS/email giả đọc ở `GET /api/dev/sms`, `GET /api/dev/email` của backend.
@@ -70,6 +77,8 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   16px (không viết dưới `0.9375rem`). Nút và ô nhập tối thiểu 56px (đã áp toàn cục cho ZaUI trong `app.scss`), nút phụ
   48px, cách nhau tối thiểu 12px; dòng menu tối thiểu 72px. Danh sách chức năng dùng dòng ngắn `FEATURE_HINTS`, câu dài
   để ở trang của chức năng. Mức độ (gấp, cần chú ý, mới) là nhãn có viền và chữ, không chỉ dựa vào màu.
+  Nhiều thẻ khu vực (`AreaCard`) đứng liền nhau phải nằm trong lưới `.area-cards` (cách 16px), không đặt thẳng trong `screen__body`:
+  thẻ chỉ có `margin-bottom` 5px cho gờ, đặt thẳng thì dính vào nhau.
   Cỡ chữ và line-height viết bằng **rem**, vì lựa chọn "Cỡ chữ" (`src/services/textSizeService.ts`) đổi `font-size` của
   thẻ `<html>` qua `data-text-size`. Viết px thì chữ sẽ không phóng theo lựa chọn này.
   Mọi tab dùng `PageHeader` nền biển, trang phụ dùng `ManagePage` (thanh "Quay lại" và tiêu đề lớn trên nền màu khu vực), nên
@@ -81,7 +90,9 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 ## 1. Phạm vi app
 
 - OMTS (Oyster Management and Traceability System) của **HTX Thủy sản Trung Nam**. Tên Mini App (chốt 24/11/2026):
-  "Truy xuất nguồn gốc hàu và quản lý hàu Trung Nam"; "OMTS" là tên hệ thống, giữ trong câu chữ của app.
+  "Truy xuất nguồn gốc hàu và quản lý hàu Trung Nam". Chữ hiện cho người dùng gọi hệ thống là "HTX Thủy Sản Trung Nam" (chốt
+  07/12/2026), hoặc "app" khi nói về chính Mini App; không viết "OMTS". "OMTS" chỉ còn trong tên kỹ thuật (khóa `omts.*` của
+  nativeStorage, tiền tố mã QR điểm danh `OMTS-PLAN` do backend quy định, `__OMTS_FAKE_ZALO__`) và trong tài liệu.
 - Đây là app **quản trị kết hợp truy xuất nguồn gốc**, không phải cửa hàng bán thực phẩm.
 - Ba nhóm người dùng:
   - Người tiêu dùng quét QR trên sản phẩm để truy xuất: công khai, không cần đăng nhập.
@@ -180,6 +191,10 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   **một** giá trị, không nối nhiều origin bằng dấu phẩy.
 - API server-to-server (đổi token số điện thoại/vị trí, gửi thông báo, Open API, trạng thái đơn
   Checkout SDK) **chỉ gọi từ backend**. Không bao giờ đặt app secret hay private key trong Mini App.
+- **Mọi biến `VITE_*` đọc được lúc build đều nằm trong gói gửi Zalo**: Jotai (bản ESM) đọc cả đối tượng `import.meta.env`, nên
+  Vite đóng nguyên đối tượng vào bundle. Chỉ để ở `.env` những gì được phép công khai (`VITE_API_BASE_URL`, khóa bản đồ VIETMAP);
+  biến chỉ dùng khi dev (`VITE_DEV_DEMO_PASSWORD`, `VITE_PAYMENT_SANDBOX_URL`) để ở `.env.development.local`. `build.emptyOutDir`
+  dọn `www` mỗi lần build, để file của lần build cũ không bị gửi lên Zalo.
 - Ảnh phải `import` để Vite đóng gói, không dùng đường dẫn kiểu `/public/...`.
   **Mọi ảnh để chung trong `src/assets/images`.**
 - `index.html` **không được dùng trên Zalo**; mọi thứ khởi tạo phải nằm trong JS/CSS
@@ -190,6 +205,8 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 - Gặp lỗi dynamic import trên iOS thì tắt polyfill module preload trong `vite.config.mts`.
 - Debug bản đang chạy thật: thêm `zDebug=true` vào deeplink.
 - Deeplink: `https://zalo.me/s/<miniAppId>/?param=value`. Dùng dạng này cho QR truy xuất trên bao bì.
+  Mở app từ link nào cũng bắt đầu ở màn chính (chốt 07/12/2026): link có đường dẫn màn (`.../s/<id>/account/...`) bị bỏ phần
+  đường dẫn trước khi router đọc (`homeOnLaunch`, `src/utils/launchPath.ts`), giữ nguyên phần sau `?`.
 - Trình duyệt và simulator không chạy được `getAccessToken`, `CheckoutSDK.createOrder`;
   phải thử bên trong Zalo (Device mode hoặc `zmp deploy` rồi quét QR).
 - `app-config.json`: `title` bắt buộc; `actionBarHidden: true` đang bật nên header do app tự vẽ;
@@ -313,11 +330,13 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 ## 11. Việc còn tồn đọng
 
 - `POST api/auth/zalo/link`, `POST api/auth/zalo/login`, `DELETE api/me/zalo-link` và CORS cho `https://h5.zdn.vn`
-  đã viết ở backend (28/10/2026) nhưng chưa vào `develop`: chờ mã Jira để mở PR. Development dùng `Zalo:Provider = Fake`
+  đã có trên `develop` của backend (kiểm 06/12/2026). Development dùng `Zalo:Provider = Fake`
   (token `fake:<id>`, `fake:<số>`); thử với Zalo thật cần `Zalo:Provider = Graph` và secret key của Zalo App.
-- Kênh Push chưa chốt (OMTS-215): `PUSH_PROVIDER` trong `src/constants/env.ts` đang là `"none"`, màn tùy chọn thông
-  báo hiện Push là chưa khả dụng; đổi sang `"zalo"` thì luồng xin quyền + đăng ký thiết bị trong
-  `src/features/notifications/services/pushService.ts` được bật.
+- Kênh thông báo đã chốt (06/12/2026, OMTS-215): Zalo ZNS/OA, do backend gửi. App không xin quyền nhận thông báo và không
+  đăng ký thiết bị (backend đã bỏ `api/me/devices` dạng POST/DELETE token); màn tùy chọn thông báo chỉ lưu loại nào gửi qua Zalo.
+  Backend chưa có bộ gửi Zalo cho các thông báo này (ZNS lời mời làm việc thì đã có).
+  Bấm tin Zalo chỉ mở màn chính, không mở thẳng màn của thông báo (chốt 07/12/2026); người dùng xem bằng chuông, chuông tải lại
+  số chưa đọc mỗi khi quay lại app. Link trong tin chỉ cần `https://zalo.me/s/<miniAppId>/`.
 - **Mọi chữ hiện cho người dùng bằng tiếng Việt** (chốt 28/10/2026), kể cả thông báo MSGxx: backend trả chữ tiếng
   Anh trong `detail` nhưng app không hiện chữ đó, mà dịch theo `code` ở `errorText` (`src/utils/errorText.ts`,
   một chỗ duy nhất). Thêm mã lỗi mới ở backend thì thêm chữ tiếng Việt vào `SERVER_TEXT`; thêm loại thông báo
@@ -327,15 +346,19 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   Tra cứu truy xuất đọc trang công khai `GET /api/public/provenance/{mã QR}` (không đăng nhập), mở từ mã QR của hóa đơn hoặc dán đường link; chưa tra được bằng mã lô gõ tay (chốt 10/11/2026).
 - `nativeStorage` của zmp-sdk không ghi gì khi chạy ngoài Zalo (`npm start`): phiên chỉ sống trong một lần
   mở trang, tải lại trang là mất; trong Zalo cần quyền native storage được duyệt.
-- Thông tin HTX trong `src/constants/cooperative.ts` (mã số, địa chỉ, điện thoại, kênh hỗ trợ) là dữ liệu mẫu,
-  phải thay bằng thông tin thật trước khi gửi duyệt (xem mục 4).
+- Thông tin HTX (mục 4) đọc từ hồ sơ HTX công khai `GET api/public/landing` (07/12/2026): Chủ HTX sửa tên, địa chỉ, điện thoại,
+  email ở "Hồ sơ HTX". `src/constants/cooperative.ts` giữ giá trị dự phòng khi chưa tải được hoặc ô còn trống (điện thoại
+  `0333612888`, email `htxthuysantrungnam68@gmail.com`, chủ dự án xác nhận 07/12/2026), mã Zalo OA của HTX (`1516989846787639736`,
+  mở bằng `openChat`) và mã số thuế `5702032964` (API công khai không trả số này). Hồ sơ trên staging vẫn là dữ liệu demo, nên
+  sheet sẽ hiện số và email demo cho tới khi Chủ HTX nhập thông tin thật.
 
 - Splash (`src/components/Splash/Splash.tsx`) đã rút còn 0,6 giây giữ ảnh và 0,3 giây mờ dần. Vẫn nên bỏ qua splash
   khi mở từ QR truy xuất, và cân nhắc `selfControlLoading` (xem mục 8).
 - "Cỡ chữ" lưu bằng `nativeStorage`, mà quyền này phải xin Zalo duyệt (mục 5). Chưa duyệt thì lựa chọn chỉ
   giữ trong lần mở app hiện tại.
 - Nội dung "Điều khoản sử dụng" trong `src/features/account/pages/AccountPage.tsx` là bản nháp, HTX cần duyệt trước khi gửi Zalo.
-- "Xóa dữ liệu của tôi" mới mở chính sách bảo mật (hướng dẫn gọi HTX), chưa xóa được trong app như mục 6 yêu cầu.
+- "Xóa dữ liệu của tôi" (chốt 07/12/2026) gỡ liên kết Zalo bằng `DELETE api/me/zalo-link` (máy chủ kết thúc mọi phiên Mini App của
+  tài khoản) và xóa phiên trên máy. Tài khoản và giấy tờ nghiệp vụ vẫn giữ; muốn xóa hẳn tài khoản thì liên hệ HTX.
 - Tên Mini App ở Mini App Center vẫn là tên cũ cho tới khi ticket đổi tên được duyệt (xem mục 3). Code đã dùng tên mới.
 - Header do app tự vẽ phải chừa vùng menu Zalo ở góc trên bên phải.
 

@@ -3,13 +3,13 @@ import type { IconName } from "@/models/UI";
 import NotificationBell from "@/features/notifications/components/NotificationBell/NotificationBell";
 import { useAtomValue } from "jotai";
 import { useState } from "react";
-import { Button, Icon, Modal, Page, Sheet, useNavigate, useSnackbar } from "zmp-ui";
+import { Button, Icon, Modal, Page, useNavigate, useSnackbar } from "zmp-ui";
 
 import { Actions } from "@/components/Actions/Actions";
 import PageHeader from "@/components/PageHeader/PageHeader";
 import TextSizeSheet from "@/components/TextSizeSheet/TextSizeSheet";
-import TestRoleSwitcher from "@/features/development/components/TestRoleSwitcher/TestRoleSwitcher";
 import { COOPERATIVE } from "@/constants/cooperative";
+import CooperativeInfoSheet from "@/features/account/components/CooperativeInfoSheet/CooperativeInfoSheet";
 import { describeGrants } from "@/utils/featureAccess";
 
 import { useLogout } from "@/features/auth/hooks/useLogout";
@@ -58,17 +58,22 @@ function AccountPage() {
   const [sizeOpen, setSizeOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [unlinkOpen, setUnlinkOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
   const { openSnackbar } = useSnackbar();
 
-  // Gỡ Zalo ID khỏi tài khoản (quy định Zalo: người dùng tự xóa được dữ liệu của mình) rồi rời phiên.
-  const unlink = async () => {
+  /**
+   * Gỡ Zalo ID khỏi tài khoản (quy định Zalo: người dùng tự xóa được dữ liệu của mình): máy chủ kết thúc mọi phiên Mini App
+   * của tài khoản trên mọi máy, app xóa phiên lưu trên máy này. Tài khoản và giấy tờ nghiệp vụ vẫn còn.
+   */
+  const unlink = async (done: string) => {
     setUnlinking(true);
     try {
       await unlinkZaloAccount();
       setUnlinkOpen(false);
+      setDeleteOpen(false);
       navigate("/", { replace: true });
-      openSnackbar({ text: "Đã hủy liên kết Zalo. Muốn dùng lại, bấm Liên kết tài khoản.", type: "success", duration: 5000 });
+      openSnackbar({ text: done, type: "success", duration: 5000 });
     } catch (err) {
       openSnackbar({ text: errorText(err), type: "error", duration: 6000 });
     } finally {
@@ -130,11 +135,12 @@ function AccountPage() {
           </div>
         )}
 
-        {session && import.meta.env.DEV && <TestRoleSwitcher key={session.accountId} />}
         {session && import.meta.env.DEV && (
-          <Button fullWidth variant="secondary" size="large" onClick={() => navigate("/dev/payment-sandbox")}>
-            Thử thanh toán · bản dev
-          </Button>
+          <div className="block">
+            <Button fullWidth variant="secondary" size="large" onClick={() => navigate("/dev/payment-sandbox")}>
+              Thử thanh toán · bản dev
+            </Button>
+          </div>
         )}
 
         <section className="block">
@@ -143,48 +149,14 @@ function AccountPage() {
             <MenuRow icon="zi-info-circle" area="farm" label="Thông tin HTX và hỗ trợ" onClick={() => setInfoOpen(true)} />
             <MenuRow icon="zi-shield-solid" area="org" label="Chính sách bảo mật" onClick={() => setPolicyOpen(true)} />
             <MenuRow icon="zi-note" area="people" label="Điều khoản sử dụng" onClick={() => setTermsOpen(true)} />
-            {session && <MenuRow icon="zi-delete" area="stone" label="Xóa dữ liệu của tôi" onClick={() => setPolicyOpen(true)} />}
+            {session && <MenuRow icon="zi-delete" area="stone" label="Xóa dữ liệu của tôi" onClick={() => setDeleteOpen(true)} />}
           </ul>
         </section>
 
         <p className="screen__note">Phiên bản {COOPERATIVE.appVersion}</p>
       </div>
 
-      <Sheet visible={infoOpen} onClose={() => setInfoOpen(false)} autoHeight mask handler swipeToClose title="Thông tin HTX">
-        {/* Nội dung sheet của ZaUI không tự cuộn: bọc trong .sheet-form để thấy được tới dòng "Phiên bản" Zalo bắt buộc hiện. */}
-        <div className="sheet-form">
-          <dl className="info info--flat">
-            <div>
-              <dt>Đơn vị</dt>
-              <dd>{COOPERATIVE.name}</dd>
-            </div>
-            <div>
-              <dt>Đăng ký</dt>
-              <dd>{COOPERATIVE.registrationNo}</dd>
-            </div>
-            <div>
-              <dt>Địa chỉ</dt>
-              <dd>{COOPERATIVE.address}</dd>
-            </div>
-            <div>
-              <dt>Điện thoại</dt>
-              <dd>{COOPERATIVE.phone}</dd>
-            </div>
-            <div>
-              <dt>Dịch vụ</dt>
-              <dd>{COOPERATIVE.service}</dd>
-            </div>
-            <div>
-              <dt>Hỗ trợ và khiếu nại</dt>
-              <dd>{COOPERATIVE.support}</dd>
-            </div>
-            <div>
-              <dt>Phiên bản</dt>
-              <dd>{COOPERATIVE.appVersion}</dd>
-            </div>
-          </dl>
-        </div>
-      </Sheet>
+      <CooperativeInfoSheet visible={infoOpen} onClose={() => setInfoOpen(false)} />
 
       <Modal
         visible={policyOpen}
@@ -198,7 +170,10 @@ function AccountPage() {
             Ứng dụng chỉ dùng tên hiển thị, email và số điện thoại bạn đăng ký với HTX để liên kết tài khoản Zalo và gửi thông báo về công
             việc, đơn hàng. Dữ liệu được lưu trên máy chủ đặt tại Việt Nam và không chia sẻ cho bên thứ ba khi chưa có sự đồng ý của bạn.
           </p>
-          <p>Bạn có thể yêu cầu xóa dữ liệu của mình bất cứ lúc nào bằng cách liên hệ HTX qua số {COOPERATIVE.phone}.</p>
+          <p>
+            Bạn tự xóa được dữ liệu Zalo của mình bất cứ lúc nào ở Tài khoản, mục “Xóa dữ liệu của tôi”. Muốn xóa hẳn tài khoản, liên hệ HTX theo
+            mục “Thông tin HTX và hỗ trợ”.
+          </p>
         </div>
       </Modal>
 
@@ -216,14 +191,14 @@ function AccountPage() {
             Các chức năng quản lý chỉ dành cho nhân viên và thương lái đã được HTX cấp tài khoản và đã liên kết với Zalo của mình. Bạn chịu trách
             nhiệm về các thông tin mình nhập vào ứng dụng.
           </p>
-          <p>Mọi thắc mắc và khiếu nại, vui lòng liên hệ: {COOPERATIVE.support}</p>
+          <p>Mọi thắc mắc và khiếu nại, vui lòng gọi điện hoặc nhắn tin Zalo cho HTX theo mục “Thông tin HTX và hỗ trợ”.</p>
         </div>
       </Modal>
 
       <Modal
         visible={logoutOpen}
         title="Đăng xuất"
-        description="Đăng xuất khỏi OMTS trên máy này? Dữ liệu bảo vệ đang hiện sẽ bị xóa khỏi máy."
+        description="Đăng xuất tài khoản HTX Thủy Sản Trung Nam trên máy này? Dữ liệu bảo vệ đang hiện sẽ bị xóa khỏi máy."
         onClose={() => setLogoutOpen(false)}
         actions={[
           { text: "Ở lại", close: true },
@@ -242,13 +217,32 @@ function AccountPage() {
       <Modal
         visible={unlinkOpen}
         title="Hủy liên kết Zalo"
-        description="Tài khoản OMTS của bạn vẫn còn, chỉ không còn gắn với Zalo này. Bạn sẽ phải liên kết lại để dùng app."
+        description="Tài khoản HTX Thủy Sản Trung Nam của bạn vẫn còn, chỉ không còn gắn với Zalo này. Bạn sẽ phải liên kết lại để dùng app."
         onClose={() => setUnlinkOpen(false)}
         actions={[
           { text: "Giữ liên kết", close: true },
-          { text: "Hủy liên kết", highLight: true, disabled: unlinking, onClick: () => void unlink() },
+          { text: "Hủy liên kết", highLight: true, disabled: unlinking, onClick: () => void unlink("Đã hủy liên kết Zalo. Muốn dùng lại, bấm Liên kết tài khoản.") },
         ]}
       />
+
+      {/* Zalo bắt buộc người dùng tự xóa được dữ liệu của mình (CLAUDE.md mục 6). Giấy tờ nghiệp vụ không bao giờ xóa cứng. */}
+      <Modal
+        visible={deleteOpen}
+        title="Xóa dữ liệu của tôi"
+        onClose={() => { if (!unlinking) setDeleteOpen(false); }}
+        actions={[
+          { text: "Giữ lại", close: true, disabled: unlinking },
+          { text: unlinking ? "Đang xóa…" : "Xóa dữ liệu", danger: true, disabled: unlinking, onClick: () => void unlink("Đã xóa dữ liệu Zalo của bạn khỏi hệ thống của HTX Thủy Sản Trung Nam. Muốn dùng lại, bấm Liên kết tài khoản.") },
+        ]}
+      >
+        <div className="policy">
+          <p>Khi xóa, Zalo của bạn được gỡ khỏi tài khoản HTX Thủy Sản Trung Nam. App đăng xuất trên mọi điện thoại bạn đã liên kết và xóa phiên đăng nhập lưu trên máy này.</p>
+          <p>
+            HTX vẫn giữ tài khoản và các giấy tờ đã ghi như hóa đơn, phiếu cân, chấm công, công nợ, vì pháp luật buộc lưu. Muốn xóa hẳn tài khoản, liên
+            hệ HTX theo mục “Thông tin HTX và hỗ trợ”.
+          </p>
+        </div>
+      </Modal>
 
       <TextSizeSheet visible={sizeOpen} onClose={() => setSizeOpen(false)} />
     </Page>

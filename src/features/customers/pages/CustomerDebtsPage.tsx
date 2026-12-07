@@ -15,7 +15,7 @@ import { debtLabel } from "@/features/customers/utils/customerText";
 import "@/features/customers/styles/customers.scss";
 
 /**
- * Công nợ thương lái (DEBT-03 bước 1), cho Kế toán và Chủ HTX: hồ sơ còn nợ hoặc HTX còn nợ lại, nợ lâu nhất lên đầu rồi
+ * Công nợ thương lái (DEBT-03 bước 1), cho Chủ HTX (Kế toán làm trên web): hồ sơ còn nợ hoặc HTX còn nợ lại, nợ lâu nhất lên đầu rồi
  * nợ nhiều nhất (thứ tự của backend). Tổng phải thu và tổng nợ lại là của cả HTX, không đổi theo ô tìm (BR-DEBT-02).
  */
 function CustomerDebtsPage() {

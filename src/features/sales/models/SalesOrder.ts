@@ -1,5 +1,8 @@
 import type { Paged } from "@/models/Pagination";
 
+/** Đã giao bao nhiêu trên số đã đặt, theo từng đơn vị ("60/100 kg"). */
+export type OrderProgress = { unitName: string; ordered: number; delivered: number };
+
 /** Một đơn hàng để gắn vào phiếu cân (`GET api/sales-orders`): chỉ các trường màn chọn đơn dùng. */
 export type SalesOrderOption = {
   id: string;
@@ -9,7 +12,7 @@ export type SalesOrderOption = {
   pickupAt: string | null;
   customerName: string | null;
   walkInCustomer: boolean;
-  progress: { unitName: string; ordered: number; delivered: number }[];
+  progress: OrderProgress[];
 };
 
 export type SalesOrderOptionPage = Paged<SalesOrderOption>;
@@ -18,3 +21,128 @@ export type SalesOrderOptionPage = Paged<SalesOrderOption>;
 export type LotOrderRefs = {
   references: { salesOrders: { id: string; code: string }[] } | null;
 };
+
+/** Nguồn đặt của đơn: khách đặt qua ứng dụng, gọi điện, hoặc đến tận cảng. */
+export type OrderSource = "App" | "Phone" | "AtPort";
+
+/** Lọc danh sách đơn: đang mở là Phiếu tạm và Đang giao. */
+export type SalesOrderFilter = "open" | "completed" | "cancelled" | "all";
+
+/** Một dòng của danh sách đơn đặt hàng (`GET api/sales-orders`). */
+export type SalesOrderRow = {
+  id: string;
+  code: string;
+  statusId: number;
+  status: string;
+  orderedAt: string;
+  pickupAt: string | null;
+  customerCode: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  walkInCustomer: boolean;
+  source: OrderSource;
+  total: number;
+  invoicedTotal: number;
+  customerPaid: number;
+  progress: OrderProgress[];
+};
+
+export type SalesOrderPage = Paged<SalesOrderRow>;
+
+/** Một dòng hàng của đơn: số lượng và giá theo đơn vị của dòng (kg, Lồng...), giá chưa có thuế GTGT. */
+export type SalesOrderLine = {
+  id: string;
+  lineNumber: number;
+  productCode: string;
+  productName: string;
+  unitName: string;
+  quantity: number;
+  unitPrice: number;
+  listPrice: number;
+  amount: number;
+  deliveredQuantity: number;
+  note: string | null;
+  vatRateName?: string | null;
+  vatPercent?: number | null;
+  vatAmount?: number;
+};
+
+/** Một đơn đặt hàng (`GET api/sales-orders/{id}`): chỉ các trường màn chi tiết trên điện thoại dùng. */
+export type SalesOrderView = {
+  id: string;
+  code: string;
+  statusId: number;
+  status: string;
+  orderedAt: string;
+  pickupAt: string | null;
+  customer: { id: string; code: string; name: string; phoneNumber: string | null } | null;
+  walkInCustomer: boolean;
+  source: OrderSource;
+  receivedBy: { id: string; name: string };
+  createdBy: { id: string; name: string } | null;
+  note: string | null;
+  subtotal: number;
+  vatTotal?: number;
+  discount: number;
+  total: number;
+  invoicedTotal: number;
+  customerPaid: number;
+  lines: SalesOrderLine[];
+  progress: OrderProgress[];
+  invoices: { id: string; code: string; invoicedAt: string; total: number; statusId: number; status: string }[];
+  cancelReason: string | null;
+  rowVersion: string;
+};
+
+/** Một dòng gửi lên khi lưu đơn. `priceDecidedByOwner`: Chủ HTX đã đồng ý giá khác giá niêm yết của đơn vị. */
+export type SaveSalesOrderLine = {
+  productId: string;
+  unitId: string;
+  quantity: number;
+  unitPrice: number;
+  priceDecidedByOwner: boolean;
+  note: string | null;
+};
+
+/**
+ * Thân `POST api/sales-orders`. Khách lẻ thì `customerId` rỗng và `walkInCustomer` bật. Mã đơn để trống cho hệ thống tự cấp; người nhận
+ * đặt và thời gian đặt là người lập và lúc lưu. `deduplicationKey` giữ nguyên cho mọi lần gửi lại của cùng một form.
+ */
+export type SaveSalesOrder = {
+  code: null;
+  customerId: string | null;
+  walkInCustomer: boolean;
+  source: OrderSource;
+  pickupAt: string | null;
+  note: string | null;
+  discount: number;
+  discountDecidedByOwner: boolean;
+  lines: SaveSalesOrderLine[];
+  deduplicationKey: string;
+};
+
+export type SalesOrderSaved = { order: SalesOrderView; message: string; messageCode: string };
+
+/** Khách có hồ sơ được chọn cho đơn. */
+export type OrderCustomer = { id: string; code: string; name: string; phone: string | null };
+
+/** Một dòng hàng trên form: số lượng và đơn giá giữ nguyên chữ người dùng gõ. */
+export type OrderDraftLine = { key: number; productId: string; unitId: string; quantity: string; unitPrice: string };
+
+/** Form tạo đơn. `pickupAt` là giá trị của ô ngày giờ ("2026-12-05T07:30"), rỗng là chưa hẹn. */
+export type OrderDraft = {
+  walkIn: boolean;
+  customer: OrderCustomer | null;
+  lines: OrderDraftLine[];
+  pickupAt: string;
+  source: OrderSource;
+  discount: string;
+  note: string;
+  deduplicationKey: string;
+};
+
+/** Câu trả lời cho câu hỏi của máy chủ: Chủ HTX đã đồng ý giá của dòng nào (theo vị trí) và khoản giảm giá. */
+export type OrderDecisions = { lines: number[]; discount: boolean };
+
+/** Câu hỏi lại của máy chủ (409 MSG-SALE-10): trường cần bật khi gửi lại và câu hỏi bằng tiếng Việt. */
+export type OrderQuestion = { field: string; title: string; text: string };

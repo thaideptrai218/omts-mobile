@@ -14,6 +14,8 @@ export default () => {
     plugins: [zaloMiniApp(), react()],
     build: {
       assetsInlineLimit: 0,
+      // www nằm ngoài root (src) nên Vite mặc định không dọn: file của các lần build cũ sẽ nằm lại và bị gửi lên Zalo khi deploy.
+      emptyOutDir: true,
     },
     resolve: {
       alias: [

@@ -55,7 +55,7 @@ function AccountsPage() {
           );
         }}
       </PagedList>
-      <p className="screen__note">Tạo tài khoản mới và đặt lại mật khẩu thực hiện trên bản web của OMTS.</p>
+      <p className="screen__note">Tạo tài khoản mới và đặt lại mật khẩu thực hiện trên trang web của HTX Thủy Sản Trung Nam.</p>
     </ManagePage>
   );
 }

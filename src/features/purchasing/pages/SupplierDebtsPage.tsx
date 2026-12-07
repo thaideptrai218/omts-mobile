@@ -15,7 +15,7 @@ import { supplierDebtLabel } from "@/features/purchasing/utils/paymentText";
 import "@/features/purchasing/styles/purchasing.scss";
 
 /**
- * Công nợ nhà cung cấp (PURCHASE-04 bước 1), cho Chủ HTX và Kế toán: các nhà cung cấp có công nợ khác 0 hôm nay, theo
+ * Công nợ nhà cung cấp (PURCHASE-04 bước 1), cho Chủ HTX (Kế toán làm trên web): các nhà cung cấp có công nợ khác 0 hôm nay, theo
  * thứ tự của backend. Tổng HTX còn nợ và tổng đã trả trước tính trên mọi nhà cung cấp khớp ô tìm, không chỉ trang đang xem.
  */
 function SupplierDebtsPage() {

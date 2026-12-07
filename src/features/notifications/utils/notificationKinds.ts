@@ -1,5 +1,4 @@
 import type { NotificationKind as Kind, NotificationParam, NotificationView as N } from "@/features/notifications/models/Notification";
-import { EMPLOYEE_WORK_ENABLED } from "@/constants/features";
 import { date, dateTime, money, num } from "@/utils/format";
 
 /*
@@ -33,8 +32,8 @@ const customer = (name: string) => (name === "a walk-in customer" ? "khách lẻ
 /** Trang của bản ghi khi thông báo có mã bản ghi; không có thì `fallback` (null: hiện nội dung đầy đủ). */
 const recordPage = (base: string, fallback: string | null) => (n: N) => (n.relatedRecordId ? `${base}/${n.relatedRecordId}` : fallback);
 const page = (path: string) => () => path;
-/** Màn "Công việc của tôi" đang ẩn thì thông báo không mở màn nào. */
-const myWorkPage = EMPLOYEE_WORK_ENABLED ? page("/account/work") : undefined;
+/** Màn "Công việc của tôi" của nhân viên: phân công, chấm công, yêu cầu và ca mua hàng được mời. */
+const myWorkPage = page("/account/work");
 /** Kế hoạch ngày làm mà thông báo nói tới, mở ở màn Hôm nay của người quản lý. */
 const workPlanPage = (n: N) =>
   n.relatedRecordType === "WorkDayPlan" && n.relatedRecordId ? `/manage/work-plans?plan=${encodeURIComponent(n.relatedRecordId)}` : "/manage/work-plans";
@@ -152,6 +151,70 @@ function employeeRequest(n: N) {
   return `${text(n, "employee_name")} gửi yêu cầu ${what}.${tail("Lý do", text(n, "reason"))}`;
 }
 
+/** Câu máy chủ viết sẵn cho thông báo không có mã SRS (`MINI_APP_NOTIFICATION`, tham số `text`); thông báo cũ để câu ở `body`. */
+const said = (n: N) => (text(n, "text") || n.body || "").trim();
+/** Lý do người dùng gõ, có dấu chấm cuối câu. */
+const stop = (value: string) => {
+  const v = value.trim();
+  return v && !/[.!?…]$/.test(v) ? `${v}.` : v;
+};
+/** Số con giống trong câu tiếng Anh của máy chủ ("12000", "1234.5"), viết kiểu Việt Nam; đọc không được thì giữ nguyên. */
+const pieces = (raw: string) => {
+  const value = Number(raw);
+  return Number.isFinite(value) ? num(value) : raw;
+};
+const percent = (raw: string) => (raw === "not entered" ? "chưa nhập" : raw.replace(".", ","));
+
+/**
+ * LANE_DAMAGED, LANE_OUT_OF_SERVICE, LANE_PROGRESS_CHANGED (`LaneIncidentNotifier`): câu tiếng Anh cố định, đọc lại mã bè, số luống, lý do và
+ * phần trăm để viết tiếng Việt như bản web. Câu khác mẫu thì null, app hiện câu ngắn của loại.
+ */
+function laneNotice(n: N): string | null {
+  const s = said(n);
+  let m = /^Raft (\S+), lane (\d+) is reported damaged: ([\s\S]*)\. Seeding and harvest on it are blocked until it is repaired\.$/.exec(s);
+  if (m) return `Bè ${m[1]}, luống ${m[2]} được báo hư hỏng: ${stop(m[3])} Thả giống và thu hoạch trên luống bị chặn cho tới khi sửa xong.`;
+  m = /^Raft (\S+), lane (\d+) is out of service: ([\s\S]*?)\.( The seed on it is recorded as lost\.)?$/.exec(s);
+  if (m) return `Bè ${m[1]}, luống ${m[2]} đã ngừng sử dụng: ${stop(m[3])}${m[4] ? " Giống trên luống được ghi là mất." : ""}`;
+  // Phần thay đổi không có ngoặc nên dừng ở dấu "(" đầu tiên: lý do có ngoặc vẫn đọc đúng.
+  m = /^Raft (\S+), lane (\d+): ([\s\S]*?) \(([\s\S]*)\)\.$/.exec(s);
+  if (!m) return null;
+  const changes = [...m[3].matchAll(/(seeded|harvested) (not entered|[\d.]+%) to (not entered|[\d.]+%)/g)]
+    .map((c) => `${c[1] === "seeded" ? "thả giống" : "thu hoạch"} từ ${percent(c[2])} thành ${percent(c[3])}`);
+  return `Bè ${m[1]}, luống ${m[2]}: ${changes.length ? `sửa tay ${changes.join(", ")}` : "tiến độ đã được sửa tay"}. Lý do: ${stop(m[4])}`;
+}
+
+/** NURSERY_RECORDED (`NurseryNotifier`): sáu câu tiếng Anh cố định của một đợt ươm giống (bắt đầu, sửa, hủy, xong, đóng, sửa số con còn sống). */
+const NURSERY_RULES: [RegExp, (m: RegExpExecArray) => string][] = [
+  [/^Nursery batch (\S+) started in zone (\S+): (\S+) pieces\.$/, (m) => `Đợt ươm ${m[1]} bắt đầu ở vùng ${m[2]}: ${pieces(m[3])} con.`],
+  [/^Nursery batch (\S+) in zone (\S+) was edited: (\S+) pieces\.$/, (m) => `Đợt ươm ${m[1]} ở vùng ${m[2]} đã được sửa: ${pieces(m[3])} con.`],
+  [/^Nursery batch (\S+) in zone (\S+) was cancelled: ([\s\S]*)\. The pieces are back in the stock\.$/,
+    (m) => `Đợt ươm ${m[1]} ở vùng ${m[2]} đã bị hủy: ${stop(m[3])} Số con đã trả về kho.`],
+  [/^Nursery batch (\S+) in zone (\S+) is done: about (\S+) of (\S+) pieces survived \(counted by eye\) and are ready to be seeded\.$/,
+    (m) => `Đợt ươm ${m[1]} ở vùng ${m[2]} đã xong: còn sống khoảng ${pieces(m[3])} trên ${pieces(m[4])} con (đếm bằng mắt), sẵn sàng thả giống.`],
+  [/^Nursery batch (\S+) in zone (\S+) was closed: (\S+) pieces left were written off as an estimated loss(?: \(([\s\S]*)\))?\.$/,
+    (m) => `Đợt ươm ${m[1]} ở vùng ${m[2]} đã đóng: ${pieces(m[3])} con còn lại được ghi hao hụt ước tính${m[4] ? ` (${m[4]})` : ""}.`],
+  [/^Nursery batch (\S+) in zone (\S+): survivors corrected from (\S+) to (\S+) pieces \(([\s\S]*)\)\.$/,
+    (m) => `Đợt ươm ${m[1]} ở vùng ${m[2]}: số con còn sống sửa từ ${pieces(m[3])} thành ${pieces(m[4])} con. Lý do: ${stop(m[5])}`],
+];
+function nurseryNotice(n: N): string | null {
+  const s = said(n);
+  for (const [pattern, build] of NURSERY_RULES) {
+    const m = pattern.exec(s);
+    if (m) return build(m);
+  }
+  return null;
+}
+
+/** MSG-CLAIM-05: phiếu trả hàng bán, số kg nhập lại để bán và số kg bỏ, công nợ của khách sau phiếu. */
+function salesReturn(n: N) {
+  const name = customer(text(n, "customer_name"));
+  return `${text(n, "user_name")} đã ghi phiếu trả ${text(n, "return_code")} của hóa đơn ${text(n, "invoice_code")} (${name}, ${money(amount(n, "return_value"))}): `
+    + `${num(amount(n, "back_for_sale_kg"), "kg")} nhập lại để bán, ${num(amount(n, "discarded_kg"), "kg")} bỏ. ${debtAfter(name, amount(n, "debt_amount") ?? 0)}`;
+}
+
+/** `action_text` của MSG-SALE-18: việc làm trên hóa đơn khiến HTX nợ lại khách. */
+const INVOICE_ACTIONS: Record<string, string> = { cancelled: "hủy", corrected: "hiệu chỉnh", edited: "sửa", "cut the price of": "giảm giá" };
+
 export const KINDS: Record<string, Kind> = {
   // Kế hoạch ngày làm: máy chủ viết sẵn câu tiếng Việt cho các loại mới. Người phụ trách mở kế hoạch; nhân viên được mời mở màn
   // "Lời mời làm việc" để nhận việc hoặc từ chối (quyết định 30/11/2026). Ba loại WORK_PLAN_* của luồng cũ vẫn
@@ -162,11 +225,28 @@ export const KINDS: Record<string, Kind> = {
   // thẻ nói đúng lý do và kế hoạch hiện ra nếu còn trong danh sách.
   WORK_DAY_PLAN_UNSUCCESSFUL: { title: "Lời mời không thành công", body: (n) => n.body || `Lời mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"} không thành công. Bấm để xem lý do.`, icon: "zi-calendar", tone: "neutral", to: invitationPage },
   WORK_DAY_PLAN_CHANGED: { title: "Lịch làm việc thay đổi", body: (n) => n.body || `Kế hoạch ${n.relatedRecordCode ?? "ngày làm"} của bạn có thay đổi (đổi giờ, nơi làm, đã chốt, mở lại hoặc đã hủy). Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: invitationPage },
+  // Kế hoạch được người khác chốt: người phụ trách nhận lệnh làm việc (việc, nơi, ngày giờ, đội, tới nơi thì mở điểm danh).
+  WORK_DAY_PLAN_ORDER: { title: "Lệnh làm việc", body: (n) => said(n) || `Bạn phụ trách kế hoạch ${n.relatedRecordCode ?? "ngày làm"}. Tới nơi thì mở điểm danh vào ca.`, icon: "zi-calendar", tone: "warning", to: workPlanPage },
   WORK_PLAN_REQUESTED: { title: "Kế hoạch ngày làm", body: () => "Có kế hoạch ngày làm giao cho bạn phụ trách. Bấm để xem kế hoạch và người tham gia.", icon: "zi-calendar", tone: "neutral", to: workPlanPage },
   WORK_PLAN_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Kế hoạch ngày làm có cập nhật. Bấm để xem kế hoạch.", icon: "zi-calendar", tone: "neutral", to: workPlanPage },
   WORK_PLAN_STAFF_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Nhân viên đã phản hồi ca thuộc kế hoạch bạn phụ trách. Bấm để xem kế hoạch.", icon: "zi-user-check", tone: "neutral", to: workPlanPage },
   TRADER_ACCESS_REQUESTED: { title: "Thương lái xin tài khoản", body: () => "Có yêu cầu tài khoản thương lái mới từ Zalo. Bấm để xem và duyệt.", icon: "zi-user-check", tone: "warning", to: page("/account/trader-requests") },
   TRADER_ACCESS_APPROVED: { title: "Tài khoản đã được duyệt", body: () => "HTX đã duyệt tài khoản thương lái của bạn. Bạn đã dùng được các chức năng của thương lái.", icon: "zi-check-circle", tone: "success" },
+  // Câu tiếng Việt của máy chủ (tên và số điện thoại đã che): nhân viên liên kết Zalo bằng số trong hồ sơ nên có tài khoản; mở hồ sơ để Chủ HTX kiểm tra.
+  EMPLOYEE_ACCOUNT_CREATED_VIA_ZALO: {
+    title: "Nhân viên có tài khoản qua Zalo",
+    body: (n) => said(n) || "Một nhân viên vừa liên kết Zalo và được tạo tài khoản. Bấm để xem hồ sơ.",
+    icon: "zi-user-check",
+    tone: "neutral",
+    to: recordPage("/manage/employees", "/manage/employees"),
+  },
+  // Zalo từ chối mã truy cập của OA nên tin ZNS (lời mời làm việc) chưa tới điện thoại nhân viên; cập nhật mã trên bản web.
+  ZALO_ZNS_AUTH_FAILED: {
+    title: "Zalo chưa gửi được tin nhắn",
+    body: (n) => said(n) || "Zalo từ chối tài khoản OA nên chưa gửi được tin ZNS. Hãy cập nhật mã truy cập của OA trên bản web.",
+    icon: "zi-warning",
+    tone: "danger",
+  },
   WATER_ALERT: {
     title: "Cảnh báo chất lượng nước",
     body: (n) => has(n)
@@ -189,7 +269,7 @@ export const KINDS: Record<string, Kind> = {
   WATER_MEASUREMENT_OVERDUE: {
     title: "Quá hạn đo nước",
     body: (n) => has(n)
-      ? `Vùng ${text(n, "zone_name")} chưa có số đo nước nào từ ngày ${day(n, "last_date")}. Hãy đo nước và ghi vào OMTS.`
+      ? `Vùng ${text(n, "zone_name")} chưa có số đo nước nào từ ngày ${day(n, "last_date")}. Hãy đo nước và ghi số đo vào app.`
       : `Vùng ${n.relatedRecordCode ?? ""} đã hơn 1 tháng chưa có số đo nước được xác nhận. Vui lòng đo và ghi nhận.`,
     icon: "zi-clock-1",
     tone: "warning",
@@ -217,6 +297,7 @@ export const KINDS: Record<string, Kind> = {
   },
   WORK_ASSIGNMENT: { title: "Cập nhật phân công", body: () => "Công việc của bạn vừa được cập nhật. Bấm để xem phân công mới nhất.", icon: "zi-list-1", tone: "neutral", to: myWorkPage },
   PURCHASE_SHIFT_INVITED: { title: "Mời xác nhận ca làm", body: (n) => `Người phụ trách mời bạn tham gia ca cho ${n.relatedRecordCode ?? "đơn hàng"}. Bấm để đồng ý hoặc từ chối.`, icon: "zi-calendar", tone: "warning", to: myWorkPage },
+  PURCHASE_SHIFT_ASSIGNED: { title: "Được phân ca làm", body: (n) => said(n) || `Bạn được phân ca cho ${n.relatedRecordCode ?? "đơn hàng"}. Bấm để xem.`, icon: "zi-calendar", tone: "neutral", to: myWorkPage },
   PURCHASE_SHIFT_RESPONDED: { title: "Nhân viên phản hồi ca", body: (n) => `Có phản hồi ca cho ${n.relatedRecordCode ?? "đơn hàng"}. Kiểm tra số người đồng ý trước khi nhận đơn.`, icon: "zi-user-check", tone: "neutral", to: purchaseRequestPage("/manage/purchase-requests") },
   PURCHASE_SHIFT_CLOSED: { title: "Ca làm đã đóng", body: (n) => `${n.relatedRecordCode ?? "Đơn hàng"} đã hủy hoặc bị từ chối. Ca này không còn giữ lịch làm việc.`, icon: "zi-recall", tone: "warning", to: myWorkPage },
   PURCHASE_SHIFT_CONFIRMED: { title: "HTX đã nhận đơn", body: (n) => `Chủ HTX đã nhận ${n.relatedRecordCode ?? "đơn hàng"}. Bấm để xem trạng thái ca của bạn.`, icon: "zi-check-circle", tone: "success", to: myWorkPage },
@@ -403,6 +484,35 @@ export const KINDS: Record<string, Kind> = {
     icon: "zi-check-circle",
     tone: "neutral",
   },
+  // Sự cố luống và tiến độ sửa tay (chỉ Chủ HTX, trừ khi chính Chủ HTX làm): mở bè của luống.
+  LANE_DAMAGED: {
+    title: "Luống bị hư hỏng",
+    body: (n) => laneNotice(n) ?? "Một luống được báo hư hỏng. Thả giống và thu hoạch trên luống bị chặn cho tới khi sửa xong.",
+    icon: "zi-warning",
+    tone: "warning",
+    to: recordPage("/manage/rafts", null),
+  },
+  LANE_OUT_OF_SERVICE: {
+    title: "Luống ngừng sử dụng",
+    body: (n) => laneNotice(n) ?? "Một luống đã ngừng sử dụng.",
+    icon: "zi-warning",
+    tone: "warning",
+    to: recordPage("/manage/rafts", null),
+  },
+  LANE_PROGRESS_CHANGED: {
+    title: "Đã sửa tiến độ luống",
+    body: (n) => laneNotice(n) ?? "Phần trăm thả giống hoặc thu hoạch của một luống vừa được sửa tay.",
+    icon: "zi-note",
+    tone: "neutral",
+    to: recordPage("/manage/rafts", null),
+  },
+  // Ươm giống chỉ làm trên bản web nên không mở màn nào, hiện nội dung đầy đủ.
+  NURSERY_RECORDED: {
+    title: "Cập nhật ươm giống",
+    body: (n) => nurseryNotice(n) ?? `Đợt ươm ${n.relatedRecordCode ?? "giống"} vừa được cập nhật.`,
+    icon: "zi-note",
+    tone: "neutral",
+  },
   PURCHASE_RECEIPT_COMPLETED: {
     title: "Phiếu mua hàng mới",
     body: (n) => has(n)
@@ -428,6 +538,15 @@ export const KINDS: Record<string, Kind> = {
     tone: "neutral",
     to: page("/manage/supplier-payments"),
   },
+  // MSG-PURCHASE-11: tin nhắn thanh toán nhà cung cấp trong ngày đã tới ngưỡng báo của ngân sách (một lần mỗi ngày).
+  SUPPLIER_SMS_BUDGET: {
+    title: "Sắp hết tin nhắn thanh toán trong ngày",
+    body: (n) => has(n)
+      ? `Hôm nay đã gửi ${num(amount(n, "sent_count"))} trên ${num(amount(n, "daily_budget"))} tin nhắn thanh toán nhà cung cấp (${num(amount(n, "percent"))}% ngân sách trong ngày).`
+      : "Tin nhắn thanh toán nhà cung cấp hôm nay đã dùng gần hết ngân sách trong ngày.",
+    icon: "zi-warning",
+    tone: "warning",
+  },
   SALE_COMPLETED: {
     title: "Có hóa đơn bán mới",
     body: (n) => has(n)
@@ -444,6 +563,38 @@ export const KINDS: Record<string, Kind> = {
     tone: "neutral",
     // Một phiếu thu có mã phiếu; xác nhận nhiều khoản cùng lúc thì không có mã, hiện nội dung đầy đủ.
     to: recordPage("/manage/customer-payments", null),
+  },
+  // MSG-SALE-24 (quyết định 17/11/2026): người bán và Chủ HTX, để tiền mặt hay hàng đã đưa kèm đơn không bị quên. Không có bản ghi để mở.
+  PENDING_SALE_STOPPED: {
+    title: "Đơn bán bị dừng cuối ngày",
+    body: (n) => {
+      if (!has(n)) return "Một đơn bán đã bị dừng cuối ngày vì tiền chuyển khoản chưa về.";
+      const cash = amount(n, "cash_amount") ?? 0;
+      return `Đơn bán ${text(n, "invoice_code")} (${money(amount(n, "total_amount"))}) đã bị dừng cuối ngày vì tiền chuyển khoản chưa về.${cash > 0 ? ` Tiền mặt ${money(cash)} đã được ghi cùng đơn.` : ""}`;
+    },
+    icon: "zi-warning",
+    tone: "warning",
+  },
+  // Gửi Chủ HTX và Kế toán: MSG-SALE-18 khi hóa đơn bị hủy, hiệu chỉnh, sửa hay giảm giá; MSG-CLAIM-05 khi phiếu trả hàng làm HTX nợ lại khách.
+  CUSTOMER_MONEY_OWED_BACK: {
+    title: "HTX cần trả lại tiền cho khách",
+    body: (n) => {
+      if (!has(n)) return "Sau một thay đổi, HTX đang nợ một khách hàng. Hãy trả lại tiền cho khách.";
+      if (n.messageCode === "MSG-CLAIM-05") return `${salesReturn(n)} Hãy trả lại tiền cho khách.`;
+      const name = customer(text(n, "customer_name"));
+      return `${text(n, "user_name")} đã ${INVOICE_ACTIONS[text(n, "action_text")] ?? "thay đổi"} hóa đơn ${text(n, "invoice_code")} của ${name}. HTX đang nợ ${name} ${money(amount(n, "owed_back_amount"))}. Hãy trả lại tiền cho khách.`;
+    },
+    icon: "zi-warning",
+    tone: "warning",
+    to: page("/manage/customer-payments/pay-back"),
+  },
+  // MSG-CLAIM-05: phiếu trả hàng bán, chỉ gửi Chủ HTX; mở hóa đơn của phiếu.
+  SALES_RETURN_RECORDED: {
+    title: "Có phiếu trả hàng bán",
+    body: (n) => (has(n) ? salesReturn(n) : `Có phiếu trả hàng bán mới của hóa đơn ${n.relatedRecordCode ?? ""}.`),
+    icon: "zi-recall",
+    tone: "neutral",
+    to: recordPage("/manage/invoices", null),
   },
   // MSG-CLAIM-01: thương lái gửi khiếu nại, báo Chủ HTX.
   QUALITY_CLAIM_NEW: {

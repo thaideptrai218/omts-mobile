@@ -105,7 +105,7 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
     try {
       // Không lấy được token trong Zalo (từ chối quyền, Zalo lỗi tạm) thì vẫn gửi không kèm token: máy chủ trả LOCATION_REQUIRED (hoặc mở phiên nếu HTX không bắt buộc vị trí).
       const [access, location] = await Promise.all([zaloAccessTokenOrNull(), zaloLocationTokenOrNull()]);
-      if (!access && !insideZalo()) { setError("Chỉ mở mã được khi mở OMTS trong Zalo."); return; }
+      if (!access && !insideZalo()) { setError("Chỉ mở mã được khi mở app trong Zalo."); return; }
       const opened = await openAttendanceSession(plan.id, { action, zaloAccessToken: access ?? undefined, locationToken: location ?? undefined });
       setAsking(null);
       setShown({ action, live: { ...opened, scanned: [], refused: [] } });
