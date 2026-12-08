@@ -14,7 +14,7 @@ import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
 import { myClaimBlocks } from "@/features/claims/services/claimService";
-import { CLAIM_BLOCK_TEXT } from "@/features/claims/utils/claimText";
+import { CLAIM_BLOCK_TEXT, claimWindowOver, claimWindowOverText } from "@/features/claims/utils/claimText";
 import { PurchasePager } from "@/features/sales/components/PurchaseRequest/PurchaseRequest";
 import { myInvoice, myInvoices } from "@/features/sales/services/invoiceService";
 import { useLoad } from "@/hooks/useLoad";
@@ -65,6 +65,8 @@ export default function MyInvoicesPage() {
 
   if (opened) {
     const token = originTokenFrom(opened.qrUrl ?? "");
+    const late = !claimBlock && claimWindowOver(opened.claimDeadline);
+    const until = opened.claimDeadline ? ` Gửi được đến hết ngày ${date(opened.claimDeadline)}.` : "";
     return (
       <ManagePage title={`Hóa đơn ${opened.code}`} onBack={() => setOpened(null)}
         footer={token ? <Button fullWidth size="large" onClick={() => navigate(`/trace?origin=${encodeURIComponent(token)}`)}>Xem nguồn gốc hàng đã mua</Button> : undefined}>
@@ -101,8 +103,10 @@ export default function MyInvoicesPage() {
         {/* CLAIM-01: hóa đơn đã hủy không khiếu nại được; đã trả hàng theo khiếu nại hoặc đang có khiếu nại chưa xong thì mở khiếu nại đó. */}
         {opened.isPaid !== null && (
           <Section title="Hàng có vấn đề?">
-            <p className="form__hint">{claimBlock ? CLAIM_BLOCK_TEXT[claimBlock.reason] : "Gửi khiếu nại kèm ảnh, HTX sẽ kiểm tra và trả lời bạn."}</p>
-            <Actions>
+            <p className="form__hint">
+              {claimBlock ? CLAIM_BLOCK_TEXT[claimBlock.reason] : late ? claimWindowOverText(opened.claimDeadline) : `Gửi khiếu nại kèm ảnh, HTX sẽ kiểm tra và trả lời bạn.${until}`}
+            </p>
+            {!late && <Actions>
               {claimBlock ? (
                 <Button variant="secondary" size="large" onClick={() => navigate(`/account/claims/${claimBlock.claimId}`)}>
                   Xem khiếu nại của hóa đơn này
@@ -112,7 +116,7 @@ export default function MyInvoicesPage() {
                   Gửi khiếu nại về hóa đơn này
                 </Button>
               )}
-            </Actions>
+            </Actions>}
           </Section>
         )}
       </ManagePage>
