@@ -88,6 +88,8 @@ export type FinishSalesInvoice = {
 
 export type MyInvoiceRow = {
   id: string;
+  /** Ngày cuối còn gửi được khiếu nại ("2026-12-08"); vắng mặt khi backend chưa có hạn. */
+  claimDeadline?: string;
   code: string;
   invoicedAt: string;
   invoiceDate: string;
@@ -119,6 +121,8 @@ export type MyInvoiceLine = {
 
 export type MyInvoice = {
   id: string;
+  /** Ngày cuối còn gửi được khiếu nại ("2026-12-08"); vắng mặt khi backend chưa có hạn. */
+  claimDeadline?: string;
   code: string;
   invoicedAt: string;
   invoiceDate: string;

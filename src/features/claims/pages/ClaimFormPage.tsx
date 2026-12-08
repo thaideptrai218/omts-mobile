@@ -18,7 +18,7 @@ import { errorText } from "@/utils/errorText";
 import { date, money, num } from "@/utils/format";
 import { ClaimsGate } from "@/features/claims/components/ClaimsGate/ClaimsGate";
 import { CLAIM_LIMITS, claimDraftError, myClaimBlocks, preparePhoto, submitClaim } from "@/features/claims/services/claimService";
-import { CLAIM_BLOCK_TEXT } from "@/features/claims/utils/claimText";
+import { CLAIM_BLOCK_TEXT, claimWindowOver, claimWindowOverText } from "@/features/claims/utils/claimText";
 import { myInvoice, myInvoices } from "@/features/sales/services/invoiceService";
 import "@/features/claims/styles/claims.scss";
 
@@ -85,7 +85,7 @@ function InvoicePicker({ onPick }: { onPick: (id: string) => void }) {
               key={row.id}
               title={`${row.code} · ${money(row.total)}`}
               meta={`${date(row.invoiceDate)} · ${num(row.totalKg, "kg")}`}
-              badge={waiting ? <Badge text="Đang khiếu nại" tone="warning" /> : undefined}
+              badge={waiting ? <Badge text="Đang khiếu nại" tone="warning" /> : claimWindowOver(row.claimDeadline) ? <Badge text="Quá hạn" tone="neutral" /> : undefined}
               onClick={() => (waiting ? navigate(`/account/claims/${waiting.claimId}`) : onPick(row.id))}
             />
           );
@@ -142,6 +142,7 @@ function ClaimEditor({ invoiceId, onBack }: { invoiceId: string; onBack?: () => 
   const loaded = invoice.data;
   const cancelled = loaded?.isPaid === null;
   const blocked = blocks.data?.get(invoiceId) ?? null;
+  const late = claimWindowOver(loaded?.claimDeadline);
 
   return (
     <ManagePage
@@ -152,7 +153,7 @@ function ClaimEditor({ invoiceId, onBack }: { invoiceId: string; onBack?: () => 
           <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/account/claims/${blocked.claimId}`)}>
             Xem khiếu nại của hóa đơn này
           </Button>
-        ) : loaded && blocks.data && !cancelled ? (
+        ) : loaded && blocks.data && !cancelled && !late ? (
           <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void send()}>
             Gửi khiếu nại
           </Button>
@@ -170,8 +171,10 @@ function ClaimEditor({ invoiceId, onBack }: { invoiceId: string; onBack?: () => 
                 ["Tổng tiền", money(inv.total)],
               ]}
             />
-            {cancelled || blocked ? (
-              <p className="card form__intro">{blocked ? CLAIM_BLOCK_TEXT[blocked.reason] : "Hóa đơn này đã hủy nên không gửi khiếu nại được."}</p>
+            {cancelled || blocked || late ? (
+              <p className="card form__intro">
+                {blocked ? CLAIM_BLOCK_TEXT[blocked.reason] : cancelled ? "Hóa đơn này đã hủy nên không gửi khiếu nại được." : claimWindowOverText(inv.claimDeadline)}
+              </p>
             ) : (
               <div className="card form">
                 <Input.TextArea

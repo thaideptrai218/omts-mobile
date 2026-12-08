@@ -434,6 +434,10 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
     const reasonCode = String(d.reasonCode ?? "");
     const sentence = SERVER_SENTENCE_REASONS.has(reasonCode) || (reasonCode === "BUSY_ELSEWHERE" && d.otherPlanCode);
     if (sentence && VIETNAMESE.test(detail)) return detail;
+    if (reasonCode === "CLAIM_WINDOW_OVER") {
+      const until = typeof d.claimDeadline === "string" ? ` (hạn đến hết ngày ${date(d.claimDeadline)})` : "";
+      return `Hóa đơn này đã quá hạn gửi khiếu nại${until}.`;
+    }
     const planReason = PLAN_REASON[reasonCode];
     if (planReason) return planReason;
     const weighing = weighingReason(d);

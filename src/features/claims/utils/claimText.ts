@@ -3,7 +3,7 @@ import type {
 } from "@/features/claims/models/QualityClaim";
 import type { Label } from "@/models/UI";
 
-import { money } from "@/utils/format";
+import { date, money, todayIso } from "@/utils/format";
 
 /**
  * Mã trạng thái của khiếu nại trong danh mục Status (STD-QUALITY-CLAIM). Phản hồi rồi thì không đổi được (BR-CLAIM-02).
@@ -96,6 +96,15 @@ export function claimBlocks(claims: QualityClaimRow[]): Map<string, InvoiceClaim
       blocks.set(c.invoice.id, { reason: "waiting", claimId: c.id });
   });
   return blocks;
+}
+
+/** Đã qua hạn gửi khiếu nại của hóa đơn chưa (HTX đặt số ngày, cả ngày cuối vẫn gửi được). Không có hạn thì coi như còn. */
+export function claimWindowOver(deadline: string | undefined, today = todayIso()) {
+  return !!deadline && today > deadline;
+}
+
+export function claimWindowOverText(deadline: string | undefined) {
+  return `Đã quá hạn gửi khiếu nại (hạn đến hết ngày ${date(deadline)}). Hàng có vấn đề thì bạn liên hệ HTX.`;
 }
 
 /** Câu giải thích khi hóa đơn không gửi khiếu nại được. */

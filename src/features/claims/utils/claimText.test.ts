@@ -2,7 +2,7 @@ import type { QualityClaimOffer, QualityClaimRow } from "@/features/claims/model
 import { describe, expect, it } from "vitest";
 
 import type { QualityClaimRound } from "@/features/claims/models/QualityClaim";
-import { CLAIM_STATUS, claimBlocks, claimStatus, maxPriceCut, offerText, roundText } from "@/features/claims/utils/claimText";
+import { CLAIM_STATUS, claimBlocks, claimStatus, claimWindowOver, maxPriceCut, offerText, roundText } from "@/features/claims/utils/claimText";
 
 const claim = (id: string, invoiceId: string, statusId: number, offer: QualityClaimOffer | null = null): QualityClaimRow => ({
   id,
@@ -94,5 +94,16 @@ describe("maxPriceCut", () => {
   it("is half the invoice total, rounded down to the dong, as the backend checks", () => {
     expect(maxPriceCut(300_000)).toBe(150_000);
     expect(maxPriceCut(300_501)).toBe(150_250);
+  });
+});
+
+describe("claimWindowOver", () => {
+  it("keeps the whole last day open and closes the day after", () => {
+    expect(claimWindowOver("2026-12-08", "2026-12-08")).toBe(false);
+    expect(claimWindowOver("2026-12-08", "2026-12-09")).toBe(true);
+  });
+
+  it("stays open when the server sends no deadline", () => {
+    expect(claimWindowOver(undefined, "2030-01-01")).toBe(false);
   });
 });
