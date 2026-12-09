@@ -1,4 +1,4 @@
-import type { CustomerType, CustomerView, Gender } from "@/features/customers/models/Customer";
+import type { CustomerType, CustomerView, Gender, InvoiceBuyerType } from "@/features/customers/models/Customer";
 import type { CustomerPaymentMethod, StatementEntry, StatementEntryKind } from "@/features/customers/models/CustomerDebt";
 import type { Label } from "@/models/UI";
 
@@ -8,6 +8,13 @@ export const CUSTOMER_STATUS = { inUse: 101, discontinued: 102 } as const;
 export const CUSTOMER_TYPE_TEXT: Record<CustomerType, string> = {
   Individual: "Cá nhân",
   Company: "Công ty",
+};
+
+/** Người mua trên hóa đơn điện tử, cùng chữ với bản web. */
+export const INVOICE_BUYER_TEXT: Record<InvoiceBuyerType, string> = {
+  Consumer: "Người tiêu dùng",
+  Individual: "Cá nhân",
+  Organization: "Doanh nghiệp / Tổ chức",
 };
 
 export const GENDER_TEXT: Record<Gender, string> = {

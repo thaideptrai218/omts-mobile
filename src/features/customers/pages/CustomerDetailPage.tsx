@@ -13,7 +13,7 @@ import { useLoad } from "@/hooks/useLoad";
 import { date, money } from "@/utils/format";
 import { CustomerPhoto } from "@/features/customers/components/CustomerPhoto/CustomerPhoto";
 import { getCustomer, setCustomerInUse } from "@/features/customers/services/customerService";
-import { CUSTOMER_STATUS, CUSTOMER_TYPE_TEXT, customerStatus, debtLabel, GENDER_TEXT } from "@/features/customers/utils/customerText";
+import { CUSTOMER_STATUS, CUSTOMER_TYPE_TEXT, customerStatus, debtLabel, GENDER_TEXT, INVOICE_BUYER_TEXT } from "@/features/customers/utils/customerText";
 import "@/features/customers/styles/customers.scss";
 
 /**
@@ -93,9 +93,19 @@ function CustomerDetailPage() {
                   ["Địa chỉ", [c.address, c.ward, c.province].filter(Boolean).join(", ")],
                   ["Giới tính", c.gender ? GENDER_TEXT[c.gender] : null],
                   ["Ngày sinh", c.birthDate ? date(c.birthDate) : null],
-                  ["Số CCCD", c.identityNumber],
-                  ["Tên công ty", c.companyName],
+                  ["Người mua trên hóa đơn", INVOICE_BUYER_TEXT[c.invoiceBuyerType] ?? c.invoiceBuyerType],
+                  ["Tên trên hóa đơn", c.invoiceBuyerType === "Consumer" ? null : c.invoiceName],
                   ["Mã số thuế", c.taxCode],
+                  ["Mã số thuế cá nhân", c.personalTaxId],
+                  ["Email nhận hóa đơn", c.invoiceEmail],
+                  [
+                    "Địa chỉ trên hóa đơn",
+                    c.invoiceBuyerType === "Consumer"
+                      ? null
+                      : c.invoiceAddressSameAsContact
+                        ? "Giống địa chỉ liên hệ"
+                        : [c.invoiceStreet, c.invoiceWardName, c.invoiceProvinceName].filter(Boolean).join(", "),
+                  ],
                   ["Tài khoản nhận tiền trả lại", c.bankAccountNumber ? `${c.bankName ?? c.bankBin ?? ""} · ${c.bankAccountNumber}` : null],
                   ["Tài khoản thương lái", c.traderAccount ? `${c.traderAccount.displayName}${c.traderAccount.username ? ` (${c.traderAccount.username})` : ""}` : null],
                   ["Ghi chú", c.note],

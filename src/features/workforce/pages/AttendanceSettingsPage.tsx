@@ -1,4 +1,4 @@
-import type { AttendanceRoundingUnit, AttendanceSettingsVersion } from "@/features/workforce/models/Attendance";
+import type { AttendanceRoundingUnit, AttendanceSettingsVersion, AttendanceTier } from "@/features/workforce/models/Attendance";
 import { useEffect, useState } from "react";
 import { Button, Input, Select } from "zmp-ui";
 import FormError from "@/components/FormError/FormError";
@@ -19,6 +19,7 @@ import { isApiError } from "@/services/errors";
 import { errorText } from "@/utils/errorText";
 import { date, money, parseNumber, todayIso } from "@/utils/format";
 import { addJobType, attendanceSettings, jobTypes, saveAttendanceSettings } from "@/features/workforce/services/workforceService";
+import { congText, DEFAULT_SHIFT_MINUTES, durationText, roundedShiftTiers, shiftsFor, tiersName } from "@/features/workforce/utils/attendanceTiers";
 import "@/features/workforce/styles/workforce.scss";
 
 const ROUNDING: [AttendanceRoundingUnit, string][] = [["None", "Không làm tròn"], ["Minutes15", "15 phút"], ["Minutes30", "30 phút"], ["Hour1", "1 giờ"]];
@@ -26,6 +27,13 @@ const JOB_IN_USE = 101;
 const roundingText = (unit: AttendanceRoundingUnit) => unit === "None" ? "Không làm tròn" : `Làm tròn xuống ${ROUNDING.find(r => r[0] === unit)?.[1] ?? unit}`;
 const breakText = (v: Pick<AttendanceSettingsVersion, "breakStart" | "breakEnd">) =>
   v.breakStart ? `Nghỉ ${v.breakStart.slice(0, 5)} – ${v.breakEnd?.slice(0, 5) ?? "—"}` : "Không trừ giờ nghỉ";
+/** Các mức của bảng quy đổi, mỗi mức một dòng: khoảng giờ làm trong ngày và số công. */
+const tierFacts = (tiers: AttendanceTier[]): [string, string][] =>
+  tiers.map(t => [t.toMinutes === null ? `Từ ${durationText(t.fromMinutes)} trở lên` : `${durationText(t.fromMinutes)} đến dưới ${durationText(t.toMinutes)}`, congText(t.shifts)]);
+/** Vài ngày làm mẫu để Chủ HTX thấy bảng tính ra bao nhiêu công. */
+const EXAMPLE_MINUTES = [120, 270, 420, 450, 480];
+const exampleText = (tiers: AttendanceTier[]) =>
+  "Ví dụ: " + EXAMPLE_MINUTES.map(m => `làm ${durationText(m)} được ${congText(shiftsFor(tiers, m))}`).join("; ") + ".";
 
 export default function SettingsPage() { return <WorkforceGate mode="owner"><SettingsContent /></WorkforceGate>; }
 
@@ -43,6 +51,9 @@ function SettingsContent() {
   const [breakFrom, setBreakFrom] = useState("");
   const [breakTo, setBreakTo] = useState("");
   const [round, setRound] = useState<AttendanceRoundingUnit>("None");
+  // Bảng quy đổi mới Chủ HTX vừa điền; null là giữ bảng đang áp dụng (không gửi `tiers`).
+  const [tiers, setTiers] = useState<AttendanceTier[] | null>(null);
+  const [shiftHours, setShiftHours] = useState(String(DEFAULT_SHIFT_MINUTES / 60));
   const [prefilled, setPrefilled] = useState(false);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -84,11 +95,21 @@ function SettingsContent() {
     if (!!breakFrom !== !!breakTo || (breakFrom && breakTo <= breakFrom)) { fail("settings", "Chọn cả giờ bắt đầu nghỉ và giờ hết nghỉ (giờ hết nghỉ sau giờ bắt đầu), hoặc để trống cả hai."); return; }
     setError(""); setSuccess(""); setAsking(true);
   };
+  /** Điền bảng tròn theo ca: mỗi ca dài số giờ đã nhập, lẻ từ nửa ca trở lên tính thêm một ca (chốt 09/12/2026). */
+  const fillRounded = () => {
+    const hours = parseNumber(shiftHours);
+    if (hours === null || hours < 1 || hours > 12) { fail("settings", "Nhập độ dài một ca từ 1 đến 12 giờ."); return; }
+    setError(""); setSuccess("");
+    setTiers(roundedShiftTiers(Math.round(hours * 60)));
+  };
   const save = () => {
     const rowVersion = settings.data?.rowVersion;
     setAsking(false);
     if (!rowVersion) return;
-    void run("settings", "Đã lưu cài đặt chấm công.", () => saveAttendanceSettings({ breakStart: breakFrom || null, breakEnd: breakTo || null, roundingUnit: round, effectiveFrom: effective, rowVersion }));
+    void run("settings", "Đã lưu cài đặt chấm công.", async () => {
+      await saveAttendanceSettings({ breakStart: breakFrom || null, breakEnd: breakTo || null, roundingUnit: round, effectiveFrom: effective, rowVersion, ...(tiers ? { tiers } : {}) });
+      setTiers(null);
+    });
   };
 
   return <ManagePage title="Cài đặt chấm công">
@@ -110,13 +131,14 @@ function SettingsContent() {
         {result("job")}
       </div>
     </div></Section>
-    <Section title="Giờ nghỉ và làm tròn"><div className="workforce-cards">
-      <p className="form__hint">Mặc định không trừ giờ nghỉ, không làm tròn. Giờ được cộng theo từng loại việc rồi làm tròn xuống một lần trong ngày. Phiên bản cũ được giữ lại.</p>
+    <Section title="Giờ nghỉ, làm tròn và quy đổi công"><div className="workforce-cards">
+      <p className="form__hint">Mặc định không trừ giờ nghỉ, không làm tròn. Giờ được cộng theo từng loại việc rồi làm tròn xuống một lần trong ngày, sau đó đổi ra công theo bảng quy đổi. Phiên bản cũ được giữ lại.</p>
       <Loadable data={settings.data} error={settings.error} reload={() => void settings.reload()}>{data => <>
         <div className="card form"><Facts items={[
           ["Đang áp dụng", data.current.effectiveFrom ? "Từ " + date(data.current.effectiveFrom) : "Từ khi bắt đầu dùng hệ thống"],
           ["Giờ nghỉ", breakText(data.current)],
           ["Làm tròn", roundingText(data.current.roundingUnit)],
+          ["Quy đổi ra công", tiersName(data.current.tiers)],
         ]} /></div>
         <div className="card form">
           <DateField label="Áp dụng từ ngày" value={effective} onChange={setEffective} />
@@ -125,18 +147,26 @@ function SettingsContent() {
           <Select label="Đơn vị làm tròn xuống" value={round} onChange={v => setRound(String(v) as AttendanceRoundingUnit)} closeOnSelect>
             {ROUNDING.map(([value, title]) => <Select.Option key={value} value={value} title={title} />)}
           </Select>
+          <h3 className="block__title">Quy đổi giờ làm ra công</h3>
+          <p className="form__hint">{tiers ? `Bảng mới (${tiersName(tiers)}), chưa lưu:` : `Bảng đang áp dụng (${tiersName(data.current.tiers)}):`} giờ làm của mỗi người trong một ngày rơi vào mức nào thì được số công của mức đó.</p>
+          <Facts items={tierFacts(tiers ?? data.current.tiers)} />
+          <p className="form__hint">{exampleText(tiers ?? data.current.tiers)}</p>
+          <Input label="Một ca dài (giờ)" inputMode="decimal" value={shiftHours} disabled={busy} maxLength={4} onChange={e => setShiftHours(e.target.value)} />
+          <p className="form__hint">Bảng tròn theo ca: phần lẻ từ nửa ca trở lên tính thêm một ca, dưới nửa ca thì bỏ. Ví dụ ca 3 giờ: làm 7 giờ 30 phút (2,5 ca) được 3 công, làm 7 giờ được 2 công.</p>
+          <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={fillRounded}>Điền bảng tròn theo ca</Button>
+          {tiers && <Button fullWidth size="large" variant="tertiary" disabled={busy} onClick={() => setTiers(null)}>Giữ bảng đang áp dụng</Button>}
           <Button fullWidth size="large" disabled={busy} loading={busy && place === "settings"} onClick={ask}>Lưu cài đặt</Button>
           {result("settings")}
         </div>
         {data.versions.length ? <Rows>{data.versions.map(v => <Row key={v.effectiveFrom ?? "setup"} title={v.effectiveFrom ? "Từ " + date(v.effectiveFrom) : "Lúc bắt đầu dùng hệ thống"}
-          meta={`${breakText(v)} · ${roundingText(v.roundingUnit)}`}
+          meta={`${breakText(v)} · ${roundingText(v.roundingUnit)} · ${tiersName(v.tiers)}`}
           badge={v.effectiveFrom && v.effectiveFrom > todayIso() ? <Badge text="Sắp áp dụng" tone="warning" />
             : v.effectiveFrom === data.current.effectiveFrom ? <Badge text="Đang áp dụng" tone="success" /> : undefined} />)}</Rows>
           : <Empty title="Chưa lưu phiên bản cài đặt nào" />}
       </>}</Loadable>
     </div></Section>
     <ConfirmSheet visible={asking} title="Lưu cài đặt chấm công?"
-      message={<p>Từ ngày {date(effective)}: {breakText({ breakStart: breakFrom || null, breakEnd: breakTo || null })}, {roundingText(round).toLowerCase()}. Giờ công từ ngày này tính theo cài đặt mới; nếu ngày này đã có cài đặt thì cài đặt đó được thay.</p>}
+      message={<p>Từ ngày {date(effective)}: {breakText({ breakStart: breakFrom || null, breakEnd: breakTo || null })}, {roundingText(round).toLowerCase()}{tiers ? `, quy đổi ra công theo bảng mới (${tiersName(tiers).toLowerCase()})` : ""}. Giờ công từ ngày này tính theo cài đặt mới; nếu ngày này đã có cài đặt thì cài đặt đó được thay.</p>}
       confirmText="Lưu cài đặt" cancelText="Không, quay lại"
       onClose={() => setAsking(false)} onConfirm={save} />
   </ManagePage>;

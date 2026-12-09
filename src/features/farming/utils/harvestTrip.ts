@@ -101,6 +101,6 @@ export function addToTripBody(plan: HarvestPlan, orders: HarvestPlanOrder[], ope
   };
 }
 
-/** Bè của kế hoạch đã chốt mà lịch của bè chưa chốt (bè vừa thêm vào chuyến): chưa ghi thu được trong ngày, phải mời đủ người rồi chốt lịch. */
+/** Bè của kế hoạch đã chốt mà bè chưa chốt người (bè vừa thêm vào chuyến): chưa ghi thu được trong ngày, phải mời đủ người rồi chốt người. */
 export const lineNeedsLock = (line: HarvestPlanLine): boolean =>
   line.state === "Open" && (line.workPlan?.status === "Staffing" || line.workPlan?.status === "Ready");

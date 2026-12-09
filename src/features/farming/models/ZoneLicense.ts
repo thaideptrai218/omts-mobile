@@ -30,7 +30,8 @@ export type ZoneLicenseView = {
   legalScope: string | null;
   asOf: string;
   state: LicenseState;
-  zones: ZoneRef[];
+  /** Vùng của giấy tờ: một giấy tờ thuộc đúng một vùng (`zones` dạng danh sách của backend đã cũ, sắp bỏ). */
+  zone: ZoneRef;
   replacesDocumentId: string | null;
   replacedByDocumentId: string | null;
   fileUrl: string | null;

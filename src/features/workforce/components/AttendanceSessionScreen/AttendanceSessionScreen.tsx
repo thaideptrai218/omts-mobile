@@ -156,7 +156,7 @@ export function AttendanceSessionScreen({ plan, action, initial, onPlan, onRefre
         </div>
         : <div className="card form" role="status">
           <Badge text={state === "closed" ? "Phiên đã đóng" : "Phiên đã hết giờ"} tone="warning" />
-          <p>{state === "closed" ? "Các mã cũ không còn dùng được. Quay lại và mở mã mới nếu còn cần." : "Mã đã dừng. Bấm Gia hạn để mở tiếp, hoặc Đóng phiên rồi Mở mã để mở phiên mới."}</p>
+          <p>{state === "closed" ? "Các mã cũ không còn dùng được. Quay lại và mở mã mới nếu còn cần." : "Mã đã dừng. Bấm Gia hạn để mở tiếp, hoặc Đóng phiên rồi mở mã lần nữa để mở phiên mới."}</p>
         </div>}
       {!stopped && <div className="session-screen__time" role="timer" aria-live="off">
         <p className="block__title">Phiên còn {countdownText(left)}</p>

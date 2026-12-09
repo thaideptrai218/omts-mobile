@@ -12,7 +12,7 @@ import WorkforceGate from "@/features/workforce/components/WorkforceGate/Workfor
 import WorkDayPlanDetail from "@/features/workforce/components/WorkDayPlanDetail/WorkDayPlanDetail";
 import WorkDayPlanForm from "@/features/workforce/components/WorkDayPlanForm/WorkDayPlanForm";
 import { workDayPlans } from "@/features/workforce/services/workDayPlanService";
-import { KIND_TEXT, peopleText, planHours, planPlace, planStatus, workPlansPath } from "@/features/workforce/utils/workPlanText";
+import { peopleText, planHours, planKindText, planPlace, planStatus, workPlansPath } from "@/features/workforce/utils/workPlanText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { todayIso } from "@/utils/format";
@@ -25,7 +25,7 @@ const byOrder = (a: WorkDayPlan, b: WorkDayPlan) =>
 
 /**
  * "Hôm nay": kế hoạch ngày làm của các vùng người dùng được xem, theo ngày (mặc định hôm nay). Bấm một kế hoạch để xem người
- * tham gia, chấm công và ghi nhận. Chủ HTX và Quản lý vùng tạo kế hoạch Ươm giống và Thả giống; Chủ HTX còn tạo kế hoạch Thu hoạch
+ * tham gia, chấm công và ghi nhận. Chủ HTX và Quản lý vùng tạo kế hoạch Ươm giống, Thả giống và Việc khác; Chủ HTX còn tạo kế hoạch Thu hoạch
  * cho một yêu cầu mua (`?create=Harvest&request=<id>` mở thẳng form chỉ cho yêu cầu đó, không chọn yêu cầu khác hay thêm đơn mới). Kế hoạch Thu hoạch của KHT chỉ xem ở đây. Ngày và kế hoạch đang xem nằm trên đường dẫn (`?date=&plan=<id>`): thông báo mở thẳng kế hoạch, và màn
  * Thả giống mở từ kế hoạch quay lại đúng chi tiết kế hoạch. Đổi ngày hay kế hoạch thay mục lịch sử hiện tại, không thêm mục mới.
  */
@@ -59,7 +59,7 @@ function Today() {
           <div className="button-stack"><p className="form__hint">Kế hoạch ngày làm của các vùng bạn được xem. Bấm một kế hoạch để mời người, chấm công và ghi nhận.</p></div>
           <Loadable data={list.data} error={list.error} reload={() => void list.reload()}>{items => items.length
             ? <Rows>{[...items].sort(byOrder).map(p => <Row key={p.id}
-              title={`${p.code} · ${KIND_TEXT[p.kind]}`}
+              title={`${p.code} · ${planKindText(p)}`}
               meta={`${planPlace(p)} · ${planHours(p)} · ${peopleText(p)}`}
               badge={<Badge {...planStatus(p.status)} />}
               onClick={() => go(day, p.id)} />)}</Rows>

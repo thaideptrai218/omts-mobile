@@ -42,7 +42,7 @@ export function PlanMembers({ plan, onPlan }: { plan: WorkDayPlan; onPlan: (plan
   const [requiredError, setRequiredError] = useState("");
   const members = plan.members ?? [];
   const staff = plan.allowed.canStaff && isOpenPlan(plan);
-  // Lịch đã chốt: không mời, không xác nhận thêm (409 PLAN_LOCKED); chỉ gỡ người được. Muốn thêm người thì mở lại lịch.
+  // Đã chốt người: không mời, không xác nhận thêm (409 PLAN_LOCKED); chỉ gỡ người được. Muốn thêm người thì bỏ chốt người.
   const locked = plan.status === "Locked";
   const done = (text: string) => openSnackbar({ text, type: "success", duration: 4000 });
 
@@ -89,7 +89,7 @@ export function PlanMembers({ plan, onPlan }: { plan: WorkDayPlan; onPlan: (plan
       </div>)}</div>
       : <p className="form__hint">Chưa mời ai vào kế hoạch này.</p>}
     {staff && !locked && <div className="button-stack"><Button fullWidth size="large" disabled={busy} onClick={() => setInviting(true)}>Mời thêm người</Button></div>}
-    {staff && locked && <p className="form__hint">Lịch đã chốt nên không mời hay xác nhận thêm người được. Bấm “Mở lại lịch” ở cuối trang nếu cần thêm người.</p>}
+    {staff && locked && <p className="form__hint">Đã chốt người nên không mời hay xác nhận thêm người được. Bấm “Bỏ chốt người” ở cuối trang nếu cần thêm người.</p>}
     {!plan.allowed.canStaff && isOpenPlan(plan) && <p className="form__hint">Bạn chỉ xem được người tham gia kế hoạch này.</p>}
 
     <PlanInviteSheet plan={plan} visible={inviting} onClose={() => setInviting(false)} onInvited={onPlan} />

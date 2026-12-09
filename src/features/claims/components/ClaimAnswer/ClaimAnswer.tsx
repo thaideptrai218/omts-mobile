@@ -24,10 +24,12 @@ function nextStep(statusId: number, returned: boolean, amount: string, forTrader
       return forTrader
         ? `Hai bên đã thống nhất ${amount}. HTX sẽ ghi giảm giá vào hóa đơn và gửi lại hóa đơn cho bạn.`
         : `Đã thống nhất ${amount}. Bấm "Ghi giảm giá vào hóa đơn" để trừ vào hóa đơn.`;
+    // Chỉ còn ở khiếu nại cũ: từ 01/12/2026 không đồng ý là trả hàng (khiếu nại thành Đã chấp nhận với phương án trả hàng). Khiếu nại cũ kết thúc
+    // ở đây, không có phiếu trả hàng hay giảm giá; khiếu nại mới chỉ gửi được khi hóa đơn còn trong hạn khiếu nại.
     case CLAIM_STATUS.offerDeclined:
       return forTrader
-        ? "Bạn đã không đồng ý. Hóa đơn và công nợ không đổi. Gọi HTX để trao đổi thêm, hoặc gửi khiếu nại mới cho hóa đơn."
-        : "Thương lái không đồng ý. Hóa đơn và công nợ không đổi; thương lái có thể gửi khiếu nại mới.";
+        ? "Bạn đã không đồng ý đề xuất của HTX. Khiếu nại này đã kết thúc, hóa đơn và công nợ giữ nguyên. Gọi HTX để trao đổi thêm, hoặc gửi khiếu nại mới nếu hóa đơn còn trong hạn khiếu nại."
+        : "Thương lái đã không đồng ý đề xuất. Khiếu nại này đã kết thúc, hóa đơn và công nợ giữ nguyên; thương lái gửi được khiếu nại mới nếu hóa đơn còn trong hạn khiếu nại.";
     case CLAIM_STATUS.resolved:
       return forTrader ? "Đã xử lý xong: HTX đã lập phiếu trả hàng hoặc giảm giá cho hóa đơn." : "Đã xử lý xong.";
     default:

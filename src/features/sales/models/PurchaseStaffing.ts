@@ -1,5 +1,5 @@
 /** Mã trạng thái của đơn trong danh mục: lời mời ca vẫn trả mã chữ này, không có `statusId`. */
-export type PurchaseRequestStatusCode = "AWAITING_RESPONSE" | "AWAITING_STAFF" | "ACCEPTED" | "DECLINED" | "CANCELLED";
+export type PurchaseRequestStatusCode = "AWAITING_RESPONSE" | "AWAITING_STAFF" | "ACCEPTED" | "DECLINED" | "CANCELLED" | "ORDERED" | "AWAITING_TRADER_AGREEMENT";
 
 export type PurchaseStaffing = {
   cages: number;

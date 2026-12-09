@@ -8,6 +8,8 @@ export const getInvoice = (id: string) => api<SalesInvoice>(`/api/sales-invoices
 export const publishCheck = (id: string) => api<InvoicePublishCheck>(`/api/sales-invoices/${id}/publish-check`);
 /** Kết thúc bán (SALE-05 bước 9-11): có mã QR thì công bố nguồn gốc các lô đủ thông tin và gửi hóa đơn cho thương lái. */
 export const finishInvoice = (id: string, body: FinishSalesInvoice) => api<SalesInvoiceSent>(`/api/sales-invoices/${id}/finish`, { method: "POST", body });
+/** Gửi lại hóa đơn cho khách với giá trị mới nhất (SALE-06.1); máy chủ trả 409 khi lần gửi trước còn đang gửi hoặc hóa đơn đã hủy. */
+export const resendInvoice = (id: string) => api<SalesInvoiceSent>(`/api/sales-invoices/${id}/resend`, { method: "POST" });
 
 export const myInvoices = (page = 1) => api<MyInvoiceList>(`/api/me/invoices?page=${page}&pageSize=20`);
 export const myInvoice = (id: string) => api<MyInvoice>(`/api/me/invoices/${id}`);

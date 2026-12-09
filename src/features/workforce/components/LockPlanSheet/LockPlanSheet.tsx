@@ -8,8 +8,8 @@ import { useAction } from "@/hooks/useAction";
 import { isApiError } from "@/services/errors";
 
 /**
- * Hỏi chốt lịch ngay từ màn ghi nhận khi máy chủ từ chối vì kế hoạch chưa chốt (PLAN_NOT_LOCKED). Hiện câu của máy chủ; bấm
- * "Chốt lịch ngay" thì tải kế hoạch (lấy phiên bản mới) rồi chốt. Kế hoạch còn thiếu người thì máy chủ trả CONFIRM_SHORT: sheet
+ * Hỏi chốt người ngay (máy chủ gọi là chốt lịch) từ màn ghi nhận khi máy chủ từ chối vì kế hoạch chưa chốt (PLAN_NOT_LOCKED). Hiện câu của máy chủ; bấm
+ * "Chốt người ngay" thì tải kế hoạch (lấy phiên bản mới) rồi chốt. Kế hoạch còn thiếu người thì máy chủ trả CONFIRM_SHORT: sheet
  * hỏi lại "Còn thiếu n người, vẫn chốt?" rồi gửi với `confirmShort`. Chốt xong gọi `onLocked`; màn ghi nhận giữ nguyên phiếu đã nhập để
  * người dùng bấm lưu lại.
  *
@@ -26,7 +26,7 @@ export function LockPlanSheet({ request, canLock, askText, onClose, onLocked }: 
   const { busy, run } = useAction();
   // Số người còn thiếu khi máy chủ hỏi lại; null là chưa hỏi.
   const [missing, setMissing] = useState<number | null>(null);
-  // Máy chủ báo bạn không có quyền chốt lịch kế hoạch này.
+  // Máy chủ báo bạn không có quyền chốt người của kế hoạch này.
   const [denied, setDenied] = useState(false);
   // Đóng sheet (hoặc đổi kế hoạch) thì quên câu hỏi thiếu người và lần bị từ chối trước.
   useEffect(() => { setMissing(null); setDenied(false); }, [request]);
@@ -52,7 +52,7 @@ export function LockPlanSheet({ request, canLock, askText, onClose, onLocked }: 
   };
 
   if (!canLock || denied) {
-    return <Sheet visible={request !== null} onClose={onClose} autoHeight mask handler swipeToClose maskClosable title="Chưa chốt lịch">
+    return <Sheet visible={request !== null} onClose={onClose} autoHeight mask handler swipeToClose maskClosable title="Chưa chốt người">
       <div className="sheet-form form">
         <div className="form__intro"><p>{request?.sentence} {askText}</p></div>
         <div className="sheet-actions">
@@ -62,7 +62,7 @@ export function LockPlanSheet({ request, canLock, askText, onClose, onLocked }: 
     </Sheet>;
   }
 
-  return <ConfirmSheet visible={request !== null} busy={busy} title={missing ? "Vẫn chốt lịch?" : "Chốt lịch trước"} confirmText={missing ? "Vẫn chốt lịch" : "Chốt lịch ngay"}
-    message={<p>{request?.sentence}{missing ? ` Còn thiếu ${missing} người, vẫn chốt?` : ""} Chốt lịch: lời mời chưa trả lời sẽ không thành công và cả đội nhận thông báo. Phiếu bạn đã nhập vẫn còn, chốt xong bấm lưu lại.</p>}
+  return <ConfirmSheet visible={request !== null} busy={busy} title={missing ? "Vẫn chốt người?" : "Chốt người trước"} confirmText={missing ? "Vẫn chốt người" : "Chốt người ngay"}
+    message={<p>{request?.sentence}{missing ? ` Còn thiếu ${missing} người, vẫn chốt?` : ""} Chốt người: lời mời chưa trả lời sẽ không thành công và cả đội nhận thông báo. Phiếu bạn đã nhập vẫn còn, chốt xong bấm lưu lại.</p>}
     onClose={() => { if (!busy) onClose(); }} onConfirm={() => void lock()} />;
 }

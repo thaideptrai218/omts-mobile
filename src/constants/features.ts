@@ -53,7 +53,7 @@ export const FEATURES = {
   harvestPlans: {
     title: "Kế hoạch thu hoạch",
     icon: "zi-calendar",
-    description: "Nhận kế hoạch thu hoạch của đơn, ghi nhận thu từng bè thành lô chờ cân, rồi bàn giao cho Chủ HTX.",
+    description: "Ghi nhận thu từng bè của kế hoạch thu hoạch, mỗi bè thu xong thành một lô chờ cân.",
   },
   portWeighing: {
     title: "Cân tại cảng",

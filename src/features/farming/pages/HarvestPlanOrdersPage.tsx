@@ -108,7 +108,7 @@ function OrdersForm({ plan, reload, rafts, orders, asked }: { plan: HarvestPlan;
   const save = async () => {
     const saved = await run(
       () => updateHarvestPlan(plan.id, addToTripBody(plan, drafts.map((d) => d.salesOrder), open, cages, newLines)),
-      `Đã gắn đơn ${codes} vào kế hoạch ${plan.code}.${newLines.length > 0 ? " Mời người và chốt lịch cho bè mới." : ""}`,
+      `Đã gắn đơn ${codes} vào kế hoạch ${plan.code}.${newLines.length > 0 ? " Mời người và chốt người cho bè mới." : ""}`,
     );
     setAsking(false);
     if (saved) openPlan();
@@ -237,7 +237,7 @@ function OrdersForm({ plan, reload, rafts, orders, asked }: { plan: HarvestPlan;
 
               <Section title="Thêm bè khác">
                 <div className="form">
-                  <p className="form__hint">Bè mới có lịch riêng: mời đủ người rồi chốt lịch trước khi ghi nhận thu. Người đã có việc ở bè khác cùng giờ có thể không xếp vào được.</p>
+                  <p className="form__hint">Bè mới có lịch riêng: mời đủ người rồi chốt người trước khi ghi nhận thu. Người đã có việc ở bè khác cùng giờ có thể không xếp vào được.</p>
                   {newLines.map((line, i) => (
                     <HarvestLineEditor
                       key={line.key}

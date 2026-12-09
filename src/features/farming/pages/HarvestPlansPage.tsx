@@ -10,7 +10,7 @@ import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
-import { assignedHarvestPlans, listHarvestPlans, PLAN_STATUS } from "@/features/farming/services/harvestPlanService";
+import { assignedHarvestPlans } from "@/features/farming/services/harvestPlanService";
 import { executorText, planStatusLabel, progressText } from "@/features/farming/utils/harvestPlanText";
 import { useLoad } from "@/hooks/useLoad";
 import { dateTime } from "@/utils/format";
@@ -49,20 +49,19 @@ function PlanRows({ plans }: { plans: PlanRow[] }) {
 }
 
 /**
- * Kế hoạch thu hoạch (KHT) trên điện thoại: chỉ phần thực hiện (chốt 26/11/2026). Chủ HTX lập và giao kế hoạch trên web; ở đây người
- * thực hiện nhận kế hoạch, ghi nhận thu từng bè, rồi bàn giao. Lô vừa thu chờ Chủ HTX cân ở "Cân tại cảng". Chủ HTX thấy thêm các
- * kế hoạch Quản lý vùng đã bàn giao để bấm hoàn thành.
+ * Kế hoạch thu hoạch (KHT) đang làm. Chủ HTX lập kế hoạch từ đơn đặt hàng; người thu ghi nhận thu từng bè, mỗi bè thu xong thành một lô
+ * chờ cân ở "Cân tại cảng". Kế hoạch tự hoàn thành khi mọi bè xong: máy chủ đã bỏ bước nhận, bàn giao và hoàn thành bằng tay, nên không
+ * còn mục "Đã bàn giao, chờ hoàn thành".
  */
 export default function HarvestPlansPage() {
   const permissions = useAtomValue(permissionsAtom);
   const owner = !!permissions?.isCooperativeOwner;
   const active = useLoad(assignedHarvestPlans, []);
-  const handedOver = useLoad(() => (owner ? listHarvestPlans([PLAN_STATUS.handedOver]) : Promise.resolve(null)), [owner]);
 
   return (
     <ManagePage title="Kế hoạch thu hoạch">
       <p className="form__intro">
-        Chủ HTX lập và giao kế hoạch trên bản web. Ở đây bạn nhận kế hoạch, ghi nhận thu từng bè; mỗi bè thu xong thành một lô {owner ? "chờ cân ở \"Cân tại cảng\"" : "chờ Chủ HTX cân ở cảng"}.
+        Chủ HTX lập kế hoạch từ đơn đặt hàng. Ở đây bạn ghi nhận thu từng bè; mỗi bè thu xong thành một lô {owner ? "chờ cân ở \"Cân tại cảng\"" : "chờ Chủ HTX cân ở cảng"}. Mọi bè xong thì kế hoạch tự hoàn thành.
       </p>
       <Section title="Đang thực hiện">
         <Loadable data={active.data} error={active.error} reload={() => void active.reload()}>
@@ -75,19 +74,6 @@ export default function HarvestPlansPage() {
           }
         </Loadable>
       </Section>
-      {owner && (
-        <Section title="Đã bàn giao, chờ hoàn thành">
-          <Loadable data={handedOver.data} error={handedOver.error} reload={() => void handedOver.reload()}>
-            {(page) =>
-              !page || page.items.length === 0 ? (
-                <p className="form__hint">Không có kế hoạch nào đang chờ Chủ HTX hoàn thành.</p>
-              ) : (
-                <PlanRows plans={page.items} />
-              )
-            }
-          </Loadable>
-        </Section>
-      )}
     </ManagePage>
   );
 }

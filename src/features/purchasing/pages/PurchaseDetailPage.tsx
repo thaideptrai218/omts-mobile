@@ -168,6 +168,8 @@ function PurchaseDetailPage() {
                   items={[
                     ["Tiền hàng", money(r.total)],
                     ["Giảm giá cả phiếu", r.discount > 0 ? money(r.discount) : null],
+                    // Phải trả đã cộng thuế GTGT mua vào; phiếu giống không chịu thuế (KCT), như bản web.
+                    ["Thuế GTGT", r.kind === "Seed" ? "KCT" : money(r.vatTotal)],
                     ["Phải trả", money(r.payable)],
                     ["Trả hàng", r.returned > 0 ? money(r.returned) : null],
                     ["Đã trả", isCompleted ? money(r.paid) : null],

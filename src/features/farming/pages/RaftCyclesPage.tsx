@@ -16,7 +16,7 @@ import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { date, num } from "@/utils/format";
 
-/** Các chu kỳ của một bè (CYCLE-05.1) và nút bắt đầu chu kỳ mới (CYCLE-01.0). */
+/** Các chu kỳ của một bè (CYCLE-05.1) và nút bắt đầu chu kỳ mới (CYCLE-01.0): chọn loại hàu, sản lượng mục tiêu, ghi chú và ảnh kế hoạch. */
 export default function RaftCyclesPage() {
   const { raftId = "" } = useParams();
   const navigate = useNavigate();
@@ -33,7 +33,7 @@ export default function RaftCyclesPage() {
   const { busy, run } = useAction();
 
   const save = async () => {
-    const problem = cycleDraftError(draft);
+    const problem = cycleDraftError(draft, null);
     setError(problem);
     if (problem || busy) return;
     const started = await run(() => startCycle(raftId, draft), "Đã bắt đầu chu kỳ nuôi.");
@@ -56,7 +56,7 @@ export default function RaftCyclesPage() {
       <Loadable data={raft.data} error={raft.error} reload={() => void raft.reload()}>
         {({ view }) =>
           form ? (
-            <CycleForm draft={draft} error={error} busy={busy} onChange={(d) => { setDraft(d); setError(""); }} />
+            <CycleForm cycle={null} draft={draft} error={error} busy={busy} onChange={(d) => { setDraft(d); setError(""); }} />
           ) : (
             <>
               <Facts items={[

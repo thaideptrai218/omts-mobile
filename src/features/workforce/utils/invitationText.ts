@@ -72,7 +72,7 @@ function endedLabel(row: MyWorkDayInvitation, now: number): Label {
   // Hạn của chính bạn đã qua, hoặc đã được ghi là hết hạn: không đổ lỗi cho kế hoạch.
   const left = msLeft(row, now);
   if (row.state === "Expired" || (row.state === "Invited" && left !== null && left <= 0)) return ENDED("Hết hạn");
-  if (row.planStatus === "Locked") return ENDED("Lịch đã chốt");
+  if (row.planStatus === "Locked") return ENDED("Đã chốt người");
   if (row.planStatus === "Ready") return ENDED("Đã đủ người");
   if (row.planStatus === "InProgress") return ENDED("KNL đang làm");
   if (left !== null && left <= 0) return ENDED("Hết hạn");

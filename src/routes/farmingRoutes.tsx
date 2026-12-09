@@ -12,6 +12,7 @@ export const ROUTES: ManageRoute[] = [
   { path: "/manage/zones/:id/rafts/new", element: lazyPage(() => import("@/features/farming/pages/RaftFormPage")) },
   { path: "/manage/rafts/:raftId", element: lazyPage(() => import("@/features/farming/pages/RaftDetailPage")) },
   { path: "/manage/rafts/:raftId/edit", element: lazyPage(() => import("@/features/farming/pages/RaftFormPage")) },
+  { path: "/manage/rafts/:raftId/seeding", element: lazyPage(() => import("@/features/farming/pages/SeedingPage")) },
   { path: "/manage/licenses/new", element: lazyPage(() => import("@/features/farming/pages/LicenseFormPage")) },
   { path: "/manage/licenses/:id", element: lazyPage(() => import("@/features/farming/pages/LicenseDetailPage")) },
   { path: "/manage/licenses/:id/edit", element: lazyPage(() => import("@/features/farming/pages/LicenseFormPage")) },

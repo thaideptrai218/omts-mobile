@@ -1,10 +1,10 @@
-import type { Bank, ReceivingBankAccountSaved, ReceivingBankAccountView, SaveReceivingBankAccount } from "@/features/finance/models/ReceivingBankAccount";
+import type { CashAccount, ReceivingBankAccountSaved, ReceivingBankAccountView, SaveReceivingBankAccount } from "@/features/finance/models/ReceivingBankAccount";
 
 import { api } from "@/services/httpClient";
 
-/** DEBT-01 bước 2: danh sách ngân hàng của form (chỉ Chủ HTX). */
-export function listBanks() {
-  return api<Bank[]>("/api/banks");
+/** DEBT-01 bước 2: các tài khoản ngân hàng đang dùng của Sổ quỹ để chọn làm tài khoản nhận tiền (tài khoản chỉ thêm, sửa ở Sổ quỹ). */
+export function listBankCashAccounts() {
+  return api<CashAccount[]>("/api/cash-accounts?kind=Bank");
 }
 
 export function getReceivingBankAccount() {

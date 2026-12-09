@@ -65,11 +65,17 @@ export type EmployeeView = {
   bankAccount: BankAccount | null;
   account: LinkedAccount | null;
   rowVersion: string;
+  /** Mã tỉnh và mã phường/xã khi địa chỉ chọn từ danh mục đơn vị hành chính (trên web); null khi gõ tay. */
+  provinceCode: number | null;
+  wardCode: number | null;
 };
 
 /**
- * Thêm hoặc sửa nhân viên. Thêm thì bắt buộc loại nhân viên và ít nhất một vùng. Sửa thì `jobTypeIds` thay cả danh sách
+ * Thêm hoặc sửa nhân viên. Thêm thì bắt buộc loại nhân viên; loại Nhân viên phải có ít nhất một vùng (cả khi sửa), lao động thời vụ
+ * không cần vùng (quyết định 25/11/2026). Sửa thì `jobTypeIds` thay cả danh sách
  * loại việc, nên phải gửi lại loại việc đang có. `ownerApproved` là câu trả lời của Quản lý vùng cho MSG-LABOR-01 khi thêm.
+ * Số điện thoại bắt buộc khi nhân viên đang làm. Đổi loại nhân viên khi sửa phải kèm `employeeTypeFrom` (ngày loại mới bắt đầu).
+ * Lưu thay cả `provinceCode`, `wardCode`: không gửi thì mã địa chỉ chọn trên web bị xóa.
  */
 export type SaveEmployee = {
   fullName: string;
@@ -83,9 +89,12 @@ export type SaveEmployee = {
   workingZoneIds: string[];
   bankAccount: BankAccount | null;
   employeeType: EmployeeType | null;
+  employeeTypeFrom: string | null;
   jobTypeIds: string[];
   ownerApproved: boolean;
   rowVersion: string | null;
+  provinceCode: number | null;
+  wardCode: number | null;
 };
 
 export type EmployeeSaved = {
@@ -100,6 +109,8 @@ export type EmploymentChanged = {
 export type EmployeeForm = {
   fullName: string;
   employeeType: EmployeeType | null;
+  /** Ngày loại nhân viên mới bắt đầu; chỉ dùng khi sửa và đổi loại. */
+  employeeTypeFrom: string | null;
   phoneNumber: string;
   birthday: string | null;
   address: string;
