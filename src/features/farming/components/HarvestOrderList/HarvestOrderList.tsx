@@ -11,6 +11,7 @@ import { SearchBox } from "@/components/SearchBox/SearchBox";
 import { orderForPlan } from "@/features/farming/services/harvestPlanService";
 import { mergeNeeds, needText } from "@/features/farming/utils/harvestNeeds";
 import { openSalesOrders } from "@/features/sales/services/salesOrderService";
+import { orderedText } from "@/features/sales/utils/salesOrderText";
 import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
 import { date, dateTime, num } from "@/utils/format";
@@ -120,7 +121,7 @@ function OrderRows({ search, hiddenIds, onPick }: { search: string; hiddenIds: s
                 <Row
                   key={o.id}
                   title={o.customerName || "Khách lẻ"}
-                  meta={[`đơn ${o.code}`, o.pickupAt ? `giao ${date(o.pickupAt)}` : null, ...o.progress.map((p) => `đặt ${num(p.ordered, p.unitName)}`)].filter(Boolean).join(" · ")}
+                  meta={[`đơn ${o.code}`, o.pickupAt ? `giao ${date(o.pickupAt)}` : null, ...o.progress.map((p) => `đặt ${orderedText(p)}`)].filter(Boolean).join(" · ")}
                   onClick={() => onPick(o.id)}
                 />
               ))}

@@ -49,21 +49,35 @@ function PlanRows({ plans }: { plans: PlanRow[] }) {
 }
 
 /**
- * Kế hoạch thu hoạch (KHT) trên điện thoại: chỉ phần thực hiện (chốt 26/11/2026). Chủ HTX lập và giao kế hoạch trên web; ở đây người
- * thực hiện nhận kế hoạch, ghi nhận thu từng bè, rồi bàn giao. Lô vừa thu chờ Chủ HTX cân ở "Cân tại cảng". Chủ HTX thấy thêm các
- * kế hoạch Quản lý vùng đã bàn giao để bấm hoàn thành.
+ * Kế hoạch thu hoạch (KHT) trên điện thoại: người thực hiện nhận kế hoạch, ghi nhận thu từng bè, rồi bàn giao. Lô vừa thu chờ Chủ HTX cân ở
+ * "Cân tại cảng". Chủ HTX lập kế hoạch từ đơn đặt hàng hoặc yêu cầu mua (hay trên web), nên thấy thêm các kế hoạch nháp để mời người rồi chốt, và
+ * các kế hoạch Quản lý vùng đã bàn giao để bấm hoàn thành.
  */
 export default function HarvestPlansPage() {
   const permissions = useAtomValue(permissionsAtom);
   const owner = !!permissions?.isCooperativeOwner;
   const active = useLoad(assignedHarvestPlans, []);
+  const drafts = useLoad(() => (owner ? listHarvestPlans([PLAN_STATUS.draft]) : Promise.resolve(null)), [owner]);
   const handedOver = useLoad(() => (owner ? listHarvestPlans([PLAN_STATUS.handedOver]) : Promise.resolve(null)), [owner]);
 
   return (
     <ManagePage title="Kế hoạch thu hoạch">
       <p className="form__intro">
-        Chủ HTX lập và giao kế hoạch trên bản web. Ở đây bạn nhận kế hoạch, ghi nhận thu từng bè; mỗi bè thu xong thành một lô {owner ? "chờ cân ở \"Cân tại cảng\"" : "chờ Chủ HTX cân ở cảng"}.
+        {owner ? "Lập kế hoạch từ màn Đơn đặt hàng hoặc yêu cầu mua, mời đủ người rồi chốt." : "Chủ HTX lập và giao kế hoạch."} Ở đây nhận kế hoạch, ghi nhận thu từng bè; mỗi bè thu xong thành một lô {owner ? "chờ cân ở \"Cân tại cảng\"" : "chờ Chủ HTX cân ở cảng"}.
       </p>
+      {owner && (
+        <Section title="Nháp, chưa chốt">
+          <Loadable data={drafts.data} error={drafts.error} reload={() => void drafts.reload()}>
+            {(page) =>
+              !page || page.items.length === 0 ? (
+                <p className="form__hint">Không có kế hoạch nháp nào. Mở đơn đặt hàng và bấm "Lập kế hoạch thu hoạch".</p>
+              ) : (
+                <PlanRows plans={page.items} />
+              )
+            }
+          </Loadable>
+        </Section>
+      )}
       <Section title="Đang thực hiện">
         <Loadable data={active.data} error={active.error} reload={() => void active.reload()}>
           {({ plans }) =>

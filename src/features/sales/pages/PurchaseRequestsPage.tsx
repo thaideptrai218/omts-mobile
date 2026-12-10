@@ -92,7 +92,8 @@ function Inbox() {
       {owner && selected.workPlan && <PurchaseWorkPlan row={selected} />}
       {owner && selected.salesOrderId && ((!selected.workPlan && allowsHarvestPlan(selected.statusId)) || selected.statusId === PURCHASE_STATUS.accepted) && (
         <OrderHarvestPlans key={`plans-${selected.id}`} salesOrderId={selected.salesOrderId} salesOrderCode={selected.salesOrderCode ?? null}
-          plans={orderPlans.data} error={orderPlans.error} reload={() => void orderPlans.reload()} canCreate={!selected.workPlan && allowsHarvestPlan(selected.statusId)} />
+          plans={orderPlans.data} error={orderPlans.error} reload={() => void orderPlans.reload()} canCreate={!selected.workPlan && allowsHarvestPlan(selected.statusId)}
+          nextStep="mời đủ người rồi mới nhận đơn." />
       )}
       {canDecide && !waitingTrader && !canAccept && <div className="button-stack"><p className="form__hint">Chưa nhận đơn được: cần kế hoạch thu hoạch đủ người ở mọi bè. Không đủ người thì gửi điều chỉnh số lồng cho thương lái.</p></div>}
       {(canPropose || (owner && selected.canCancel)) && <div className="button-stack">

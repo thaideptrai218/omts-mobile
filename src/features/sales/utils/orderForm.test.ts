@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "@/services/errors";
 import {
   buildOrderBody, defaultUnit, lineAmount, lineVat, listPriceOf, newOrderDraft, newOrderLine, NO_DECISIONS, orderDiscount, orderPrice, orderQuantity, orderQuestion,
-  orderTotals, validateOrder, withAnswer, withProduct,
+  orderTotals, validateOrder, withAnswer, withEstimatedCage, withProduct,
 } from "@/features/sales/utils/orderForm";
 
 const kg = { unitId: "u-kg", name: "kg", factor: 1, isBase: true, salePrice: 50_000 };
@@ -65,6 +65,27 @@ describe("units and prices", () => {
   });
 });
 
+describe("a product with no Lồng unit", () => {
+  const caged = withEstimatedCage(plain, 12.5);
+
+  it("is still ordered in cages, at its price per kg", () => {
+    const filled = withProduct(newOrderLine(), caged);
+    expect(defaultUnit(caged)).toMatchObject({ name: "Lồng", factor: 12.5, estimatedCage: true });
+    expect(filled.unitPrice).toBe("30.000");
+    expect(orderTotals([{ ...filled, quantity: "20" }], [caged], 0).subtotal).toBe(7_500_000);
+  });
+
+  it("is sent as the kg of its cages", () => {
+    const body = buildOrderBody(draft({ lines: [{ ...withProduct(newOrderLine(), caged), quantity: "20" }] }), [caged], NO_DECISIONS);
+    expect(body.lines[0]).toMatchObject({ unitId: "u-kg", quantity: 250, unitPrice: 30_000 });
+  });
+
+  it("stays in kg when the kg of a cage is not known, and a product with a Lồng unit keeps its own", () => {
+    expect(withEstimatedCage(plain, null)).toBe(plain);
+    expect(withEstimatedCage(oyster, 12.5)).toBe(oyster);
+  });
+});
+
 describe("checking the form before it is sent", () => {
   const now = "2026-12-04T09:30";
 
@@ -88,7 +109,7 @@ describe("checking the form before it is sent", () => {
 
 describe("the body sent to the server", () => {
   it("sends a walk-in buyer with no profile, the pickup at +07:00 and the answers of the Owner", () => {
-    const body = buildOrderBody(draft({ walkIn: true, lines: [line(oyster, "2,5", "1.900.000"), line(plain, "3")], pickupAt: "2026-12-05T07:30", note: "  giao sớm ", discount: "" }),
+    const body = buildOrderBody(draft({ walkIn: true, lines: [line(oyster, "2,5", "1.900.000"), line(plain, "3")], pickupAt: "2026-12-05T07:30", note: "  giao sớm ", discount: "" }), products,
       { lines: [0], discount: false });
     expect(body).toMatchObject({ code: null, customerId: null, walkInCustomer: true, source: "Phone", pickupAt: "2026-12-05T07:30:00+07:00", note: "giao sớm", discount: 0, deduplicationKey: "key-1" });
     expect(body.lines).toEqual([
@@ -98,7 +119,7 @@ describe("the body sent to the server", () => {
   });
 
   it("sends the customer chosen and a Zone Manager's order as taken at the port", () => {
-    const body = buildOrderBody({ ...draft({ lines: [line(plain, "1")] }), source: newOrderDraft(false, "k").source }, NO_DECISIONS);
+    const body = buildOrderBody({ ...draft({ lines: [line(plain, "1")] }), source: newOrderDraft(false, "k").source }, products, NO_DECISIONS);
     expect(body).toMatchObject({ customerId: "c1", walkInCustomer: false, source: "AtPort", pickupAt: null, note: null });
   });
 });

@@ -8,9 +8,12 @@ import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
+import { harvestPlansOfOrder } from "@/features/farming/services/harvestPlanService";
+import OrderHarvestPlans from "@/features/sales/components/OrderHarvestPlans/OrderHarvestPlans";
 import SalesGate from "@/features/sales/components/SalesGate/SalesGate";
 import { getSalesOrder } from "@/features/sales/services/salesOrderService";
-import { orderStatus, progressText, SOURCE_TEXT } from "@/features/sales/utils/salesOrderText";
+import { lineQuantityText, orderStatus, progressText, SOURCE_TEXT } from "@/features/sales/utils/salesOrderText";
+import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { dateTime, money, num } from "@/utils/format";
 import { statusLabel } from "@/utils/labels";
@@ -19,18 +22,20 @@ import "@/features/sales/styles/sales.scss";
 /** Hóa đơn đã hủy (`StatusIds.SalesInvoice.Cancelled`). */
 const INVOICE_CANCELLED = 3502;
 
-/** Chi tiết một đơn đặt hàng (`/manage/sales-orders/:id`): khách, hàng đặt, tiền và tiến độ giao. Sửa, hủy, tạo hóa đơn từ đơn làm trên bản web. */
+/** Chi tiết một đơn đặt hàng (`/manage/sales-orders/:id`): khách, hàng đặt, kế hoạch thu hoạch, tiền và tiến độ giao. Sửa, hủy, tạo hóa đơn từ đơn làm trên bản web. */
 export default function SalesOrderDetailPage() { return <SalesGate mode="orders"><OrderDetail /></SalesGate>; }
 
 function OrderDetail() {
   const { id = "" } = useParams();
   const order = useLoad(() => getSalesOrder(id), [id]);
+  const seesPlans = useBusinessPermission()("HARVEST_PLANS", "View");
   return (
     <ManagePage title={order.data ? `Đơn ${order.data.code}` : "Đơn đặt hàng"}>
       <Loadable data={order.data} error={order.error} reload={() => void order.reload()}>
         {(value) => (
           <div className="form">
             <OrderFacts order={value} />
+            {seesPlans && <OrderPlans order={value} />}
             <OrderLines order={value} />
             <OrderMoney order={value} />
             {value.invoices.length > 0 && <OrderInvoices order={value} />}
@@ -59,6 +64,15 @@ function OrderFacts({ order }: { order: SalesOrderView }) {
   );
 }
 
+/** Tạo đơn chưa sinh kế hoạch nào, vì phải có người chọn thu ở bè nào: Chủ HTX lập ngay tại đây. */
+function OrderPlans({ order }: { order: SalesOrderView }) {
+  const plans = useLoad(() => harvestPlansOfOrder(order.id), [order.id]);
+  return (
+    <OrderHarvestPlans salesOrderId={order.id} salesOrderCode={order.code} plans={plans.data} error={plans.error} reload={() => void plans.reload()}
+      canCreate={order.allowedActions.includes("PlanHarvest")} nextStep="mỗi bè sẽ có kế hoạch ngày làm để mời người." />
+  );
+}
+
 function OrderLines({ order }: { order: SalesOrderView }) {
   return (
     <Section title="Hàng đặt">
@@ -66,7 +80,7 @@ function OrderLines({ order }: { order: SalesOrderView }) {
         {order.lines.map((line) => (
           <div key={line.id} className="card form">
             <p className="weighing-lot__title">{line.productName}</p>
-            <p>{num(line.quantity, line.unitName)} × {money(line.unitPrice)} = {money(line.amount)}</p>
+            <p>{lineQuantityText(line)} × {money(line.unitPrice)}/{line.unitName} = {money(line.amount)}</p>
             {line.unitPrice !== line.listPrice && <p className="form__hint">Giá niêm yết {money(line.listPrice)} mỗi {line.unitName}.</p>}
             {!!line.vatAmount && <p className="form__hint">Thuế GTGT{line.vatRateName ? ` ${line.vatRateName}` : ""}: {money(line.vatAmount)}</p>}
             {line.deliveredQuantity > 0 && <p className="form__hint">Đã giao {num(line.deliveredQuantity, line.unitName)}.</p>}

@@ -67,8 +67,8 @@ function OrderForm() {
     if (problem) { setError(problem); return; }
     lock.current = true; setBusy(true); setError("");
     try {
-      const saved = await createSalesOrder(buildOrderBody(draft, decisions));
-      openSnackbar({ text: `Đã tạo đơn ${saved.order.code}.`, type: "success", duration: 4000 });
+      const saved = await createSalesOrder(buildOrderBody(draft, items, decisions));
+      openSnackbar({ text: `Đã tạo đơn ${saved.order.code}.${owner ? " Lập kế hoạch thu hoạch cho đơn ở màn này." : ""}`, type: "success", duration: 4000 });
       navigate(`/manage/sales-orders/${saved.order.id}`, { replace: true });
     } catch (err) {
       const ask = orderQuestion(err);

@@ -21,7 +21,15 @@ export type SaveSalesProduct = {
 };
 
 /** Một đơn vị bán của sản phẩm (kg là đơn vị gốc). `salePrice`: giá niêm yết của một đơn vị, chưa có thuế GTGT. */
-export type OrderProductUnit = { unitId: string; name: string; factor: number; isBase: boolean; salePrice: number | null };
+export type OrderProductUnit = {
+  unitId: string;
+  name: string;
+  factor: number;
+  isBase: boolean;
+  salePrice: number | null;
+  /** Lồng ước tính của sản phẩm không có đơn vị Lồng: đặt theo lồng, giá theo kg, và đơn lưu bằng kg (số lồng × `factor`) như đơn từ yêu cầu mua. */
+  estimatedCage?: boolean;
+};
 
 /**
  * Sản phẩm để chọn khi tạo đơn (`GET api/products`): Chủ HTX và người được tạo đơn đọc được giá. `unitPrice` là giá niêm yết mỗi kg;
