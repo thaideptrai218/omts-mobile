@@ -71,7 +71,7 @@ export function getCustomerSettings() {
   return api<CustomerSettings>("/api/customer-settings");
 }
 
-/** Danh sách ngân hàng của form; backend chỉ mở cho Chủ HTX. */
+/** Danh sách ngân hàng của form; mọi tài khoản nhân viên đọc được. */
 export function listBanks() {
   return api<Bank[]>("/api/banks");
 }

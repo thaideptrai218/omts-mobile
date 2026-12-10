@@ -73,7 +73,10 @@ export const chooseReturn = (id: string, body: AnswerQualityClaimOffer) =>
 export const proposePriceCut = (id: string, body: ProposeQualityClaimPriceCut) =>
   api<QualityClaimSaved>(`/api/me/quality-claims/${id}/propose-price-cut`, { method: "POST", body });
 
-/** Thương lái không đồng ý đề xuất của HTX, kèm lời nhắn nếu có. Sau đó có thể gửi khiếu nại mới cho hóa đơn. */
+/**
+ * Thương lái không đồng ý đề xuất của HTX, kèm lời nhắn nếu có (quyết định 01/12/2026): hàng được trả lại, nên khiếu nại thành "Đã chấp nhận" với phương án
+ * trả toàn bộ hàng, như khi chọn trả hàng. Hóa đơn và công nợ đổi khi HTX lập phiếu trả hàng lúc nhận hàu về. Trạng thái "Không đồng ý" (3705) chỉ còn ở khiếu nại cũ.
+ */
 export const declineOffer = (id: string, body: AnswerQualityClaimOffer) =>
   api<QualityClaimSaved>(`/api/me/quality-claims/${id}/decline-offer`, { method: "POST", body });
 

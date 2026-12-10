@@ -5,7 +5,8 @@ export type CultivationLogPhoto = { key: string; sortOrder: number; url: string 
 
 export type CultivationLogView = {
   id: string;
-  cycleId: string;
+  /** Null khi ngày ghi bè không có chu kỳ nuôi. */
+  cycleId: string | null;
   raftId: string;
   raftCode: string;
   visitDate: string;

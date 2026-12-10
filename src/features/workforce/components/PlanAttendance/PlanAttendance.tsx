@@ -35,10 +35,10 @@ const status = (m: PlanMember): Label => attendanceStatus({ checkedInAt: m.check
 type Shown = { action: PlanAttendanceAction; live: AttendanceSessionLive };
 
 /**
- * Điểm danh của kế hoạch: người phụ trách hoặc Chủ HTX mở phiên "Mở mã vào ca" / "Mở mã ra ca" trong ngày làm, khi kế hoạch đã chốt hoặc đang làm
- * (`allowed.canTakeAttendance`). Mở phiên lấy vị trí của người mở (Zalo) làm nơi điểm danh, rồi hiện mã QR toàn màn cho người trong kế hoạch quét; ai không
- * quét được thì ghi tay. Đã có phiên mở thì vào thẳng phiên đó, không hỏi vị trí lại. Chưa chốt thì nút bị khóa kèm lời nhắc chốt lịch. "Bắt đầu cả tổ" (LABOR-04.8)
- * giữ cho người có quyền chấm công khi không có mặt ở bè lúc tổ bắt đầu.
+ * Điểm danh của kế hoạch: người phụ trách hoặc Chủ HTX mở phiên "Bắt đầu ngày làm (mở mã vào ca)" / "Mở mã ra ca" trong ngày làm, khi kế hoạch đã chốt người
+ * hoặc đang làm (`allowed.canTakeAttendance`). "Chốt người" là bước riêng ở cuối trang, làm trước (chốt 09/12/2026). Mở phiên lấy vị trí của người mở (Zalo) làm nơi
+ * điểm danh, rồi hiện mã QR toàn màn cho người trong kế hoạch quét; ai không quét được thì ghi tay. Đã có phiên mở thì vào thẳng phiên đó, không hỏi vị trí lại.
+ * Chưa chốt người thì nút bị khóa kèm lời nhắc chốt người trước. "Bắt đầu cả tổ" (LABOR-04.8) giữ cho người có quyền chấm công khi không có mặt ở bè lúc tổ bắt đầu.
  */
 export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan; onPlan: (plan: WorkDayPlan) => void; onRefresh: () => Promise<void> }) {
   const can = useBusinessPermission();
@@ -55,7 +55,7 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [locationHelp, setLocationHelp] = useState(false);
-  // Máy chủ từ chối mở phiên vì kế hoạch chưa chốt (bản kế hoạch trên màn đã cũ): mời chốt lịch ngay.
+  // Máy chủ từ chối mở phiên vì kế hoạch chưa chốt (bản kế hoạch trên màn đã cũ): mời chốt người ngay.
   const [lockAsk, setLockAsk] = useState<PlanLockRequest | null>(null);
   const [starting, setStarting] = useState(false);
   const [startTime, setStartTime] = useState("");
@@ -77,7 +77,7 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
   };
 
-  // Bấm "Mở mã": phiên còn mở thì vào thẳng (không hỏi vị trí); chưa có phiên (404) hoặc phiên cũ đã hết giờ mà chưa đóng thì mở phiên mới (máy chủ đóng phiên cũ),
+  // Bấm "Bắt đầu ngày làm" hoặc "Mở mã ra ca": phiên còn mở thì vào thẳng (không hỏi vị trí); chưa có phiên (404) hoặc phiên cũ đã hết giờ mà chưa đóng thì mở phiên mới (máy chủ đóng phiên cũ),
   // nên hỏi xác nhận trước khi xin vị trí.
   const begin = async (action: PlanAttendanceAction) => {
     if (busy) return;
@@ -126,18 +126,18 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
   const checkedOut = crew.filter(m => m.checkOutAt).length;
   return <Section title="Điểm danh">
     <p className="form__hint">{canOpen
-      ? `Đã vào ca ${checkedIn}/${crew.length}, đã ra ca ${checkedOut}/${crew.length}. Mở mã cho mọi người tự quét; ai không quét được thì bấm điểm danh hộ.`
+      ? `Đã vào ca ${checkedIn}/${crew.length}, đã ra ca ${checkedOut}/${crew.length}. Bấm “Bắt đầu ngày làm” để mở mã vào ca cho mọi người tự quét, cuối ngày mở mã ra ca; ai không quét được thì bấm điểm danh hộ.${plan.kind === "Harvest" ? " Lưu lô thu hoạch của bè thì ai còn trong ca được ghi ra ca luôn." : ""}`
       : taking
         ? `Đã vào ca ${checkedIn}/${crew.length}, đã ra ca ${checkedOut}/${crew.length}. Mã QR chỉ mở được trong ngày làm (${date(plan.workDate)}); ai chưa có giờ thì bấm điểm danh hộ.`
-        : "Người phụ trách kế hoạch mở mã QR điểm danh trong ngày làm, sau khi đã chốt lịch."}</p>
+        : "Người phụ trách chốt người trước, rồi trong ngày làm bấm “Bắt đầu ngày làm” để mở mã QR vào ca."}</p>
     {canOpen && <div className="action-row">
-      <Button size="large" disabled={busy} onClick={() => void begin("CheckIn")}>Mở mã vào ca</Button>
+      <Button size="large" disabled={busy} onClick={() => void begin("CheckIn")}>Bắt đầu ngày làm (mở mã vào ca)</Button>
       <Button size="large" variant="secondary" disabled={busy} onClick={() => void begin("CheckOut")}>Mở mã ra ca</Button>
     </div>}
     {!asking && !starting && <FormError text={error} />}
     {!taking && !attendanceOpen(plan) && isOpenPlan(plan) && plan.allowed.canLock && <div className="button-stack">
-      <Button fullWidth size="large" disabled>Chốt lịch trước</Button>
-      <p className="form__hint">Mã QR điểm danh và điểm danh hộ chỉ mở sau khi bạn chốt lịch ở cuối trang.</p>
+      <Button fullWidth size="large" disabled>Chốt người trước</Button>
+      <p className="form__hint">Bấm “Chốt người” ở cuối trang trước. Chốt xong, trong ngày làm mới bắt đầu ngày làm (mở mã vào ca) và điểm danh hộ được.</p>
     </div>}
     {crewStarting && plan.raft && notStarted.length > 0 && <div className="button-stack">
       <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => { setError(""); setStartTime(""); setReason(""); setStarting(true); }}>Bắt đầu cả tổ ({notStarted.length} người)</Button>
@@ -151,15 +151,15 @@ export function PlanAttendance({ plan, onPlan, onRefresh }: { plan: WorkDayPlan;
         <Button size="large" variant="secondary" disabled={busy || manual.busy} onClick={() => manual.open(m, true)}>Ra ca hộ</Button>
       </div>}
     </div>)}</div>
-    <ConfirmSheet visible={asking !== null} busy={busy} title={asking === "CheckOut" ? "Mở mã ra ca?" : "Mở mã vào ca?"} confirmText="Mở mã"
+    <ConfirmSheet visible={asking !== null} busy={busy} title={asking === "CheckOut" ? "Mở mã ra ca?" : "Bắt đầu ngày làm?"} confirmText={asking === "CheckOut" ? "Mở mã ra ca" : "Mở mã vào ca"}
       message={<>
-        <p>Zalo sẽ hỏi quyền dùng vị trí của bạn. Vị trí của bạn lúc này là nơi điểm danh: mọi người phải đứng gần đây khi quét mã mới được ghi giờ. Hãy mở mã khi bạn đang ở chỗ làm.</p>
+        <p>{asking === "CheckIn" ? "Bắt đầu ngày làm là mở mã QR vào ca cho đội tự quét. " : ""}Zalo sẽ hỏi quyền dùng vị trí của bạn. Vị trí của bạn lúc này là nơi điểm danh: mọi người phải đứng gần đây khi quét mã mới được ghi giờ. Hãy mở mã khi bạn đang ở chỗ làm.</p>
         <FormError text={error} />
         {locationHelp && <Button fullWidth size="large" variant="secondary" onClick={() => void openZaloPermissionSetting()}>Mở cài đặt quyền vị trí</Button>}
       </>}
       onClose={() => { if (!busy) { setAsking(null); setError(""); setLocationHelp(false); } }} onConfirm={() => void open()} />
     <LockPlanSheet request={lockAsk} canLock={canLockPlan(plan)} askText={askResponsibleText(plan)} onClose={() => setLockAsk(null)}
-      onLocked={(code) => { setLockAsk(null); void onRefresh(); openSnackbar({ text: `Đã chốt lịch ${code}. Bấm Mở mã để mở phiên điểm danh.`, type: "success", duration: 5000 }); }} />
+      onLocked={(code) => { setLockAsk(null); void onRefresh(); openSnackbar({ text: `Đã chốt người ${code}. Bấm “Bắt đầu ngày làm” để mở mã vào ca.`, type: "success", duration: 5000 }); }} />
     {shown && createPortal(<AttendanceSessionScreen plan={plan} action={shown.action} initial={shown.live} onPlan={onPlan} onRefresh={onRefresh} onClose={() => setShown(null)} />, document.body)}
     <Sheet visible={starting} onClose={() => { if (!busy) setStarting(false); }} autoHeight mask handler title="Bắt đầu cả tổ">
       <div className="sheet-form form workforce-sheet">

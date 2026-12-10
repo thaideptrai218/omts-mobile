@@ -66,13 +66,19 @@ export type InvoiceLotOrigin = {
   messageCode: string | null;
 };
 
+/**
+ * Trả lời của kết thúc bán và gửi lại (SALE-05 bước 11, SALE-06.1). `deliveryStatusId`: 1601 đang gửi, 1602 đã gửi, 1603 chưa gửi được. `message` (MSG-SALE-16) khi
+ * không có gì để gửi (khách lẻ, khách chưa có số điện thoại); `failureCode` khi dịch vụ gửi tin Zalo từ chối (NOT_CONFIGURED, ZNS_AUTH, ZNS_-124, HTTP_500…).
+ */
 export type SalesInvoiceSent = {
   invoice: SalesInvoice;
+  deliveryStatusId: number;
   deliveryStatus: string;
   qrUrl: string | null;
   lots: InvoiceLotOrigin[];
   message: string | null;
   messageCode: string | null;
+  failureCode?: string | null;
 };
 
 export type InvoicePublishCheck = {

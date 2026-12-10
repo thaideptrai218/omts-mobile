@@ -6,9 +6,11 @@ import { Facts } from "@/components/Facts/Facts";
 import { PURCHASE_STATUS, proposalEstimate } from "@/features/sales/services/salesService";
 import { date, dateTime, money, num } from "@/utils/format";
 
-export const PURCHASE_FILTERS: [PurchaseFilter, string][] = [["all", "Tất cả"], ["awaitingResponse", "Chờ phản hồi"], ["awaitingTraderAgreement", "Chờ thương lái đồng ý"], ["accepted", "Đã chấp nhận"], ["declined", "Từ chối"], ["cancelled", "Đã hủy"]];
+export const PURCHASE_FILTERS: [PurchaseFilter, string][] = [["all", "Tất cả"], ["awaitingResponse", "Chờ phản hồi"], ["awaitingTraderAgreement", "Chờ thương lái đồng ý"], ["accepted", "Đã chấp nhận"], ["ordered", "Đã đặt hàng"], ["declined", "Từ chối"], ["cancelled", "Đã hủy"]];
 const STATUS: Record<number, [string, Tone]> = {
   [PURCHASE_STATUS.awaitingResponse]: ["Chờ HTX phản hồi", "warning"], [PURCHASE_STATUS.accepted]: ["HTX đã chấp nhận", "success"],
+  // Chủ HTX đã lập đơn đặt hàng từ yêu cầu (như tin MSG-ORDER-04 "Đã đặt hàng"): yêu cầu kết thúc, đơn đi tiếp.
+  [PURCHASE_STATUS.ordered]: ["Đã đặt hàng", "success"],
   [PURCHASE_STATUS.declined]: ["HTX từ chối", "danger"], [PURCHASE_STATUS.cancelled]: ["Đã hủy", "neutral"],
   [PURCHASE_STATUS.awaitingStaff]: ["Chờ xác nhận nhân lực", "warning"],
   [PURCHASE_STATUS.awaitingTraderAgreement]: ["Chờ thương lái đồng ý", "warning"],

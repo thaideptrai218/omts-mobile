@@ -1,4 +1,4 @@
-import type { InputItem, InputItemSearchParams, SaveInputItem } from "@/features/purchasing/models/InputItem";
+import type { InputItem, InputItemSearchParams, SaveInputItem, SeedProductOption } from "@/features/purchasing/models/InputItem";
 import type {
   CancelPreview,
   CancelReceiptRequest,
@@ -95,6 +95,14 @@ export function updateInputItem(id: string, body: SaveInputItem) {
 
 export function setInputItemInUse(id: string, inUse: boolean) {
   return api<InputItem>(`/api/farming-input-items/${id}/${inUse ? "reactivate" : "discontinue"}`, { method: "POST" });
+}
+
+/**
+ * Loại hàu chọn được cho con giống: sản phẩm đang dùng, theo tên. Backend chỉ nhận sản phẩm chưa xóa và đang dùng
+ * (`FarmingInputItemService`); danh sách này chỉ Chủ HTX cần, mà Chủ HTX đọc được mọi sản phẩm.
+ */
+export function listSeedProducts() {
+  return api<SeedProductOption[]>(`/api/products${query({ statusId: STATUS_IN_USE })}`).then((rows) => rows.filter((p) => p.statusId === STATUS_IN_USE));
 }
 
 export function searchReceipts(filter: PurchaseReceiptSearchParams) {

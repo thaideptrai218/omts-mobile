@@ -1,4 +1,5 @@
 import type { NotificationKind as Kind, NotificationParam, NotificationView as N } from "@/features/notifications/models/Notification";
+import { lockStepWording } from "@/utils/errorText";
 import { date, dateTime, money, num } from "@/utils/format";
 
 /*
@@ -67,7 +68,14 @@ function waterValues(n: N) {
 /** Công nợ khách sau giao dịch (BR-DEBT-06). */
 const debtAfter = (name: string, debt: number) => (debt >= 0 ? `${name} còn nợ HTX ${money(debt)}.` : `HTX còn nợ ${name} ${money(-debt)}.`);
 
-/** MSG-DEBT-03: một khoản thu, khoản trả lại, lệnh hủy, hoặc một lượt xác nhận nhiều khoản. */
+/** "a, b và c": nối các phần của một câu. */
+const joinParts = (parts: string[]) => (parts.length <= 2 ? parts.join(" và ") : `${parts.slice(0, -1).join(", ")} và ${parts[parts.length - 1]}`);
+
+/**
+ * MSG-DEBT-03: một khoản thu, khoản trả lại, lệnh hủy, hoặc một lượt xác nhận nhiều khoản. Lượt xác nhận gồm khoản đã xác nhận, khoản hủy và khoản
+ * chuyển khoản chưa gắn khách đã xử lý (`settled_*`, DEBT-02.6: gắn vào hồ sơ khách hoặc trả lại tiền). `debts` là công nợ sau lượt của từng khách
+ * có khoản bị hủy hoặc được gắn vào hồ sơ, nên có thể có cả khi không hủy khoản nào.
+ */
 function customerPayment(n: N) {
   const who = text(n, "user_name");
   const kind = text(n, "transaction_kind");
@@ -78,9 +86,11 @@ function customerPayment(n: N) {
     };
     const confirmed = amount(n, "confirmed_count") ?? 0;
     const cancelled = amount(n, "cancelled_count") ?? 0;
+    const settled = amount(n, "settled_count") ?? 0;
     const parts = [
       confirmed ? `xác nhận ${confirmed} khoản thu (${codes("confirmed")}), tổng ${money(amount(n, "confirmed_amount"))}` : "",
       cancelled ? `hủy ${cancelled} khoản thu (${codes("cancelled")}), tổng ${money(amount(n, "cancelled_amount"))}` : "",
+      settled ? `xử lý ${settled} khoản chuyển khoản chưa gắn khách hàng (${codes("settled")}), tổng ${money(amount(n, "settled_amount"))}` : "",
     ].filter(Boolean);
     const debts = param(n, "debts");
     const named = Array.isArray(debts)
@@ -88,8 +98,10 @@ function customerPayment(n: N) {
         ? debtAfter(d.customer_name, d.debt_amount) : "")).filter(Boolean)
       : [];
     const moreDebts = amount(n, "debts_more_count") ?? 0;
-    const debtText = cancelled === 0 ? "Công nợ của khách không đổi." : [...named, moreDebts ? `Công nợ của ${moreDebts} khách khác cũng đã đổi.` : ""].filter(Boolean).join(" ");
-    return `${who} ${parts.join(" và ")}. ${debtText}`.trim();
+    const debtText = named.length === 0 && moreDebts === 0
+      ? (cancelled === 0 ? "Công nợ của khách không đổi." : "")
+      : [...named, moreDebts ? `Công nợ của ${moreDebts} khách khác cũng đã đổi.` : ""].filter(Boolean).join(" ");
+    return `${who} ${joinParts(parts)}. ${debtText}`.trim();
   }
   const paidBack = kind.startsWith("PaidBack");
   const name = text(n, "customer_name");
@@ -153,6 +165,9 @@ function employeeRequest(n: N) {
 
 /** Câu máy chủ viết sẵn cho thông báo không có mã SRS (`MINI_APP_NOTIFICATION`, tham số `text`); thông báo cũ để câu ở `body`. */
 const said = (n: N) => (text(n, "text") || n.body || "").trim();
+/** Câu máy chủ viết sẵn cho kế hoạch ngày làm, với bước khóa đội gọi là "chốt người" như trên app (máy chủ còn viết "chốt lịch"). */
+const planSaid = (n: N) => lockStepWording(said(n));
+const planBody = (n: N) => lockStepWording(n.body ?? "");
 /** Lý do người dùng gõ, có dấu chấm cuối câu. */
 const stop = (value: string) => {
   const v = value.trim();
@@ -219,14 +234,14 @@ export const KINDS: Record<string, Kind> = {
   // Kế hoạch ngày làm: máy chủ viết sẵn câu tiếng Việt cho các loại mới. Người phụ trách mở kế hoạch; nhân viên được mời mở màn
   // "Lời mời làm việc" để nhận việc hoặc từ chối (quyết định 30/11/2026). Ba loại WORK_PLAN_* của luồng cũ vẫn
   // có thể nằm trong hộp thư, bấm vào mở kế hoạch tương ứng.
-  WORK_DAY_PLAN_STAFFING: { title: "Kế hoạch ngày làm", body: (n) => n.body || `Kế hoạch ${n.relatedRecordCode ?? ""} có thay đổi về số người. Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: workPlanPage },
-  WORK_DAY_PLAN_INVITED: { title: "Mời làm việc", body: (n) => n.body || `Bạn được mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"}. Bấm để nhận việc hoặc từ chối.`, icon: "zi-calendar", tone: "warning", to: invitationPage },
+  WORK_DAY_PLAN_STAFFING: { title: "Kế hoạch ngày làm", body: (n) => planBody(n) || `Kế hoạch ${n.relatedRecordCode ?? ""} có thay đổi về số người. Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: workPlanPage },
+  WORK_DAY_PLAN_INVITED: { title: "Mời làm việc", body: (n) => planBody(n) || `Bạn được mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"}. Bấm để nhận việc hoặc từ chối.`, icon: "zi-calendar", tone: "warning", to: invitationPage },
   // Lời mời không thành công (kế hoạch đủ người hoặc đã chốt) và kế hoạch đổi, hủy, chốt, mở lại, gỡ người: nhân viên cũng mở màn lời mời, nơi
   // thẻ nói đúng lý do và kế hoạch hiện ra nếu còn trong danh sách.
-  WORK_DAY_PLAN_UNSUCCESSFUL: { title: "Lời mời không thành công", body: (n) => n.body || `Lời mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"} không thành công. Bấm để xem lý do.`, icon: "zi-calendar", tone: "neutral", to: invitationPage },
-  WORK_DAY_PLAN_CHANGED: { title: "Lịch làm việc thay đổi", body: (n) => n.body || `Kế hoạch ${n.relatedRecordCode ?? "ngày làm"} của bạn có thay đổi (đổi giờ, nơi làm, đã chốt, mở lại hoặc đã hủy). Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: invitationPage },
+  WORK_DAY_PLAN_UNSUCCESSFUL: { title: "Lời mời không thành công", body: (n) => planBody(n) || `Lời mời vào kế hoạch ${n.relatedRecordCode ?? "ngày làm"} không thành công. Bấm để xem lý do.`, icon: "zi-calendar", tone: "neutral", to: invitationPage },
+  WORK_DAY_PLAN_CHANGED: { title: "Lịch làm việc thay đổi", body: (n) => planBody(n) || `Kế hoạch ${n.relatedRecordCode ?? "ngày làm"} của bạn có thay đổi (đổi giờ, nơi làm, đã chốt người, bỏ chốt người hoặc đã hủy). Bấm để xem.`, icon: "zi-calendar", tone: "warning", to: invitationPage },
   // Kế hoạch được người khác chốt: người phụ trách nhận lệnh làm việc (việc, nơi, ngày giờ, đội, tới nơi thì mở điểm danh).
-  WORK_DAY_PLAN_ORDER: { title: "Lệnh làm việc", body: (n) => said(n) || `Bạn phụ trách kế hoạch ${n.relatedRecordCode ?? "ngày làm"}. Tới nơi thì mở điểm danh vào ca.`, icon: "zi-calendar", tone: "warning", to: workPlanPage },
+  WORK_DAY_PLAN_ORDER: { title: "Lệnh làm việc", body: (n) => planSaid(n) || `Bạn phụ trách kế hoạch ${n.relatedRecordCode ?? "ngày làm"}. Tới nơi thì bấm “Bắt đầu ngày làm” để mở mã vào ca.`, icon: "zi-calendar", tone: "warning", to: workPlanPage },
   WORK_PLAN_REQUESTED: { title: "Kế hoạch ngày làm", body: () => "Có kế hoạch ngày làm giao cho bạn phụ trách. Bấm để xem kế hoạch và người tham gia.", icon: "zi-calendar", tone: "neutral", to: workPlanPage },
   WORK_PLAN_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Kế hoạch ngày làm có cập nhật. Bấm để xem kế hoạch.", icon: "zi-calendar", tone: "neutral", to: workPlanPage },
   WORK_PLAN_STAFF_RESPONDED: { title: "Kế hoạch ngày làm", body: () => "Nhân viên đã phản hồi ca thuộc kế hoạch bạn phụ trách. Bấm để xem kế hoạch.", icon: "zi-user-check", tone: "neutral", to: workPlanPage },

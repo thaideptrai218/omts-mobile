@@ -1,6 +1,7 @@
 import type { RaftListItem, RaftSaved, RaftView, SaveRaft } from "@/features/farming/models/Raft";
 import type {
   RecordWater,
+  SetWaterThresholds,
   WaterChartData,
   WaterChartResponse,
   WaterDateRange,
@@ -10,7 +11,6 @@ import type {
   WaterRange,
   WaterCrop,
   WaterRecognition,
-  WaterThresholds,
   WaterZoneOverviewItem,
   ZoneWaterThresholds,
 } from "@/features/farming/models/WaterMeasurement";
@@ -21,10 +21,26 @@ import type { Paged } from "@/models/Pagination";
 
 import { api } from "@/services/httpClient";
 import { todayIso } from "@/utils/format";
-import { appendPhoto } from "@/utils/imageFile";
+import { appendPhoto, shrinkImage } from "@/utils/imageFile";
 import { groupWaterChart } from "@/features/farming/utils/waterChart";
 
 export const USAGE = { inUse: 101, discontinued: 102 } as const;
+
+/**
+ * Ảnh bè, ảnh máy đo và ảnh giấy tờ: backend nhận JPEG hoặc PNG tối đa 10 MB mỗi tệp (FileRules.Photos, FileRules.Documents), đọc theo
+ * nội dung tệp. Chừa 1 MB cho phần còn lại của form, như ảnh sơ đồ cấp phép.
+ */
+const UPLOAD_MAX_BYTES = 9 * 1024 * 1024;
+
+/**
+ * Ảnh JPEG, PNG đã đủ nhỏ được giữ nguyên (ảnh máy đo là bằng chứng); ảnh loại khác (WebP, HEIC) hoặc quá lớn được vẽ lại thành
+ * JPEG, cạnh dài 2560 px. Tệp PDF (giấy tờ tải từ bản web) gửi nguyên.
+ */
+function uploadable(file: Blob): Promise<Blob> {
+  if (file.type === "application/pdf") return Promise.resolve(file);
+  const accepted = file.type === "" || file.type === "image/jpeg" || file.type === "image/png";
+  return shrinkImage(file, accepted ? UPLOAD_MAX_BYTES : 0, 2560);
+}
 
 export function listZones(params: ZoneSearchParams) {
   return api<Paged<ZoneListItem>>(`/api/zones${query(params)}`);
@@ -76,9 +92,9 @@ export function updateRaft(id: string, body: SaveRaft) {
 }
 
 /** Thêm một ảnh bè (tối đa ba ảnh, chỉ Chủ HTX). Mỗi lần gửi một ảnh, trường `file`. */
-export function addRaftPhoto(id: string, photo: Blob) {
+export async function addRaftPhoto(id: string, photo: Blob) {
   const form = new FormData();
-  appendPhoto(form, "file", photo);
+  appendPhoto(form, "file", await uploadable(photo));
   return api<RaftSaved>(`/api/rafts/${id}/photos`, { method: "POST", form });
 }
 
@@ -99,25 +115,25 @@ export function getLicense(id: string) {
   return api<ZoneLicenseView>(`/api/zone-licenses/${id}`);
 }
 
-export function createLicense(values: SaveLicense, file: Blob | null) {
-  return api<ZoneLicenseView>("/api/zone-licenses", { method: "POST", form: licenseForm(values, file) });
+export async function createLicense(values: SaveLicense, file: Blob | null) {
+  return api<ZoneLicenseView>("/api/zone-licenses", { method: "POST", form: await licenseForm(values, file) });
 }
 
-export function updateLicense(id: string, values: SaveLicense, file: Blob | null) {
-  return api<ZoneLicenseView>(`/api/zone-licenses/${id}`, { method: "PUT", form: licenseForm(values, file) });
+export async function updateLicense(id: string, values: SaveLicense, file: Blob | null) {
+  return api<ZoneLicenseView>(`/api/zone-licenses/${id}`, { method: "PUT", form: await licenseForm(values, file) });
 }
 
-export function replaceLicense(id: string, values: SaveLicense, file: Blob | null) {
-  return api<ZoneLicenseView>(`/api/zone-licenses/${id}/replace`, { method: "POST", form: licenseForm(values, file) });
+export async function replaceLicense(id: string, values: SaveLicense, file: Blob | null) {
+  return api<ZoneLicenseView>(`/api/zone-licenses/${id}/replace`, { method: "POST", form: await licenseForm(values, file) });
 }
 
 /** Mỗi trường một ô form, trường bỏ trống thì không gửi; giấy tờ gắn một vùng (`zoneId`). */
-function licenseForm(fields: SaveLicense, file: Blob | null) {
+async function licenseForm(fields: SaveLicense, file: Blob | null) {
   const form = new FormData();
   Object.entries(fields).forEach(([name, value]) => {
     if (value) form.append(name, value);
   });
-  if (file) appendPhoto(form, "file", file);
+  if (file) appendPhoto(form, "file", await uploadable(file));
   return form;
 }
 
@@ -125,7 +141,8 @@ export function zoneThresholds(zoneId: string) {
   return api<ZoneWaterThresholds>(`/api/zones/${zoneId}/water-thresholds`);
 }
 
-export function setZoneThresholds(zoneId: string, body: WaterThresholds) {
+/** WATER-04: lưu là thay cả ba cặp ngưỡng; cặp nào để trống (hoặc không gửi) thì backend xóa cặp đó, nên luôn gửi đủ sáu số. */
+export function setZoneThresholds(zoneId: string, body: SetWaterThresholds) {
   return api<ZoneWaterThresholds>(`/api/zones/${zoneId}/water-thresholds`, { method: "PUT", body });
 }
 
@@ -157,9 +174,9 @@ export function getWater(id: string) {
  * Gửi ảnh máy đo: backend lưu cả ảnh và đọc số gợi ý (chỉ trong khung màn hình nếu người đo đã chọn), chưa lưu số đo nào.
  * Đọc không được vẫn trả `photoKey` để nhập tay.
  */
-export function recognizeWater(zoneId: string, photo: Blob, crop: WaterCrop | null) {
+export async function recognizeWater(zoneId: string, photo: Blob, crop: WaterCrop | null) {
   const form = new FormData();
-  appendPhoto(form, "photo", photo);
+  appendPhoto(form, "photo", await uploadable(photo));
   // Dạng "trái,trên,phải,dưới" với dấu chấm thập phân, như backend đọc.
   if (crop) form.append("crop", [crop.left, crop.top, crop.right, crop.bottom].map((v) => v.toFixed(4)).join(","));
   return api<WaterRecognition>(`/api/zones/${zoneId}/water-measurements/recognize`, { method: "POST", form });

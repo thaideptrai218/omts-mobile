@@ -22,19 +22,38 @@ import { placementOf } from "@/features/farming/utils/zoneBoundary";
 
 /** Số hàng tối đa backend nhận (RaftLaneChange.MaxLaneCount). */
 const MAX_LANES = 200;
+/** Giới hạn kích thước bè của backend (RaftGeometry), tính bằng mét. */
+const MAX_LENGTH_M = 500;
+const MAX_WIDTH_M = 200;
 
 const text = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n).replace(".", ","));
 
+/** Từ 1 mét đến `max`, tối đa 2 chữ số sau dấu phẩy (RaftGeometry.IsLengthInRange, IsWidthInRange). */
+const metresOk = (n: number | null, max: number): n is number => n !== null && n >= 1 && n <= max && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+
 /**
- * Thêm bè vào một vùng (`/manage/zones/:id/rafts/new`) hoặc sửa thông tin bè (`/manage/rafts/:id/edit`), FARM-04. Bè chỉ
- * lưu số hàng: sửa số hàng thì backend gỡ các hàng cuối (giữ dữ liệu cũ) hoặc dùng lại hàng đã gỡ. Tọa độ không bắt buộc.
+ * Tách "dài x rộng" từ chữ kích thước đọc được trên giấy ("24 m x 10 m", "24x10", "24,5 x 10 m"). Số đầu là chiều dài, như
+ * máy chủ đọc kích thước dạng chữ; null khi chữ không có dạng này (không đoán).
+ */
+function splitSize(size: string): [string, string] | null {
+  const match = /^\s*(\d+(?:[.,]\d{1,2})?)\s*m?\s*[x×X*]\s*(\d+(?:[.,]\d{1,2})?)\s*m?\s*$/.exec(size);
+  return match ? [match[1].replace(".", ","), match[2].replace(".", ",")] : null;
+}
+
+/**
+ * Thêm bè vào một vùng (`/manage/zones/:id/rafts/new`) hoặc sửa thông tin bè (`/manage/rafts/:id/edit`), FARM-04. Sửa số hàng
+ * thì backend gỡ các hàng cuối (giữ dữ liệu cũ) hoặc dùng lại hàng đã gỡ. Kích thước nhập bằng chiều dài và chiều rộng (mét) để
+ * máy chủ tính diện tích; bè cũ chỉ có kích thước dạng chữ thì để trống hai ô là giữ nguyên. Tọa độ không bắt buộc.
  */
 function RaftFormPage() {
   const { id: zoneId, raftId } = useParams();
   const navigate = useNavigate();
   const [raft, setRaft] = useState<RaftView | null>(null);
   const [code, setCode] = useState("");
-  const [size, setSize] = useState("");
+  const [length, setLength] = useState("");
+  const [width, setWidth] = useState("");
+  // Kích thước đọc từ ảnh mà không tách được chiều dài, chiều rộng: nhắc người dùng nhập tay.
+  const [sizeHint, setSizeHint] = useState("");
   const [location, setLocation] = useState("");
   const [notes, setNotes] = useState("");
   const [laneCount, setLaneCount] = useState("10");
@@ -53,7 +72,14 @@ function RaftFormPage() {
   const editing = !!raftId;
   const applyImport = (fields: RaftFormSuggestion) => {
     if (fields.code.trim()) setCode(fields.code.trim());
-    if (fields.size.trim()) setSize(fields.size.trim());
+    if (fields.size.trim()) {
+      const parts = splitSize(fields.size);
+      if (parts) {
+        setLength(parts[0]);
+        setWidth(parts[1]);
+      }
+      setSizeHint(parts ? "" : `Kích thước trên giấy ghi "${fields.size.trim()}", chưa tách được chiều dài và chiều rộng. Vui lòng nhập tay.`);
+    }
     if (fields.location.trim()) setLocation(fields.location.trim());
     if (fields.notes.trim()) setNotes(fields.notes.trim());
     if (fields.latitude && fields.longitude) { setLat(fields.latitude); setLng(fields.longitude); }
@@ -67,7 +93,8 @@ function RaftFormPage() {
       .then((r) => {
         setRaft(r);
         setCode(r.code ?? "");
-        setSize(r.size ?? "");
+        setLength(text(r.lengthM));
+        setWidth(text(r.widthM));
         setLocation(r.location ?? "");
         setNotes(r.conditionNotes ?? "");
         setLat(text(r.latitude));
@@ -100,22 +127,30 @@ function RaftFormPage() {
     const hasCoordinates = Boolean(lat.trim() || lng.trim());
     const position = hasCoordinates ? readCoordinates(lat, lng) : null;
     const count = parseNumber(laneCount);
+    const lengthM = parseNumber(length);
+    const widthM = parseNumber(width);
+    // Bè cũ chỉ có kích thước dạng chữ: để trống cả hai ô thì gửi lại chữ đã lưu, máy chủ giữ nguyên.
+    const keepOldSize = !length.trim() && !width.trim() && raft !== null && raft.lengthM == null && !!raft.size?.trim();
     const missing = !code.trim()
       ? "Mã bè"
-      : !size.trim()
-        ? "Kích thước"
-        : hasCoordinates && !position
-          ? "Tọa độ"
-          : count === null || !Number.isInteger(count) || count < 1 || count > MAX_LANES
-            ? "Số hàng"
-            : "";
+      : !keepOldSize && !metresOk(lengthM, MAX_LENGTH_M)
+        ? `Chiều dài (từ 1 đến ${MAX_LENGTH_M} m, tối đa 2 chữ số sau dấu phẩy)`
+        : !keepOldSize && !metresOk(widthM, MAX_WIDTH_M)
+          ? `Chiều rộng (từ 1 đến ${MAX_WIDTH_M} m, tối đa 2 chữ số sau dấu phẩy)`
+          : hasCoordinates && !position
+            ? "Tọa độ"
+            : count === null || !Number.isInteger(count) || count < 1 || count > MAX_LANES
+              ? "Số hàng"
+              : "";
     if (missing || count === null) {
       setError(MESSAGES.MSG01(missing || "Số hàng"));
       return;
     }
     const body = {
       code: code.trim(),
-      size: size.trim(),
+      size: keepOldSize ? raft.size : null,
+      lengthM: keepOldSize ? null : lengthM,
+      widthM: keepOldSize ? null : widthM,
       location: location.trim() || null,
       conditionNotes: notes.trim() || null,
       latitude: position?.latitude ?? null,
@@ -176,7 +211,12 @@ function RaftFormPage() {
               <Section step={2} title="Thông tin bè">
                 <div className="form">
                   <Input label="Mã bè (bắt buộc)" value={code} onChange={(e) => setCode(e.target.value)} maxLength={50} disabled={busy} />
-                  <Input label="Kích thước (bắt buộc)" placeholder="Ví dụ: 10 x 12 m" value={size} onChange={(e) => setSize(e.target.value)} maxLength={100} disabled={busy} />
+                  <NumberInput decimal label="Chiều dài, mét (bắt buộc)" value={length} onChange={(v) => { setLength(v); setSizeHint(""); }} disabled={busy} helperText={`Dọc theo dây treo hàu, từ 1 đến ${MAX_LENGTH_M} m`} />
+                  <NumberInput decimal label="Chiều rộng, mét (bắt buộc)" value={width} onChange={(v) => { setWidth(v); setSizeHint(""); }} disabled={busy} helperText={`Ngang qua các hàng, từ 1 đến ${MAX_WIDTH_M} m`} />
+                  {raft && raft.lengthM == null && raft.size && (
+                    <p className="form__hint">Kích thước đang lưu: {raft.size}. Nhập chiều dài và chiều rộng để hệ thống tính diện tích; để trống cả hai ô thì giữ nguyên như cũ.</p>
+                  )}
+                  {sizeHint && <p className="form__hint">{sizeHint}</p>}
                 </div>
               </Section>
               <Section step={3} title="Vị trí của bè">

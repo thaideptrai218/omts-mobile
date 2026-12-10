@@ -1,6 +1,7 @@
 /**
  * Tên ngắn của các ngân hàng hay gặp theo mã BIN của VietQR, để thương lái biết chuyển vào ngân hàng nào khi chép số tài
- * khoản bằng tay. Danh sách đầy đủ (`api/banks`) chỉ Chủ HTX đọc được; mã không có ở đây thì hiện nguyên mã.
+ * khoản bằng tay. Danh sách đầy đủ (`api/banks`) mọi tài khoản nhân viên đọc được nhưng thương lái thì không (`RequireStaff`);
+ * mã không có ở đây thì hiện nguyên mã.
  */
 export const BANK_NAMES: Record<string, string> = {
   "970436": "Vietcombank",

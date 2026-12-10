@@ -60,15 +60,15 @@ export type SupplierView = {
   note: string | null;
   companyName: string | null;
   taxCode: string | null;
-  /** CCCD: chỉ có ở màn chi tiết. */
-  identityNumber: string | null;
+  /** Mã số thuế cá nhân của người bán là cá nhân: chỉ có ở màn chi tiết. */
+  personalTaxId: string | null;
   createdAt: string;
   createdBy: string | null;
 };
 
 /**
  * Thêm hoặc sửa nhà cung cấp. Địa chỉ và email gửi gì lưu nấy (gửi lại giá trị cũ để giữ). Các trường không có trên
- * mobile (tỉnh, phường, tên công ty, mã số thuế, CCCD, mã) không gửi thì backend giữ nguyên khi sửa.
+ * mobile (tỉnh, phường, tên công ty, mã số thuế, mã số thuế cá nhân, mã) không gửi thì backend giữ nguyên khi sửa.
  */
 export type SaveSupplier = {
   name: string;

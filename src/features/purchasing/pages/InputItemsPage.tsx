@@ -3,24 +3,36 @@ import { useState } from "react";
 import { Button, Input, Select, Sheet } from "zmp-ui";
 
 import FormError from "@/components/FormError/FormError";
-import { num } from "@/utils/format";
+import { num, parseNumber } from "@/utils/format";
 import { Badge } from "@/components/Badge/Badge";
 import { Chips } from "@/components/Chips/Chips";
 import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
 import { Empty } from "@/components/Empty/Empty";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
+import { NumberInput } from "@/components/NumberInput/NumberInput";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { useLoad } from "@/hooks/useLoad";
-import { errorText } from "@/utils/errorText";
 import { MESSAGES } from "@/constants/messages";
 import { INPUT_GROUP, statusLabel } from "@/utils/labels";
-import { createInputItem, listInputItems, setInputItemInUse, STATUS_IN_USE, updateInputItem } from "@/features/purchasing/services/purchasingService";
+import {
+  createInputItem,
+  listInputItems,
+  listSeedProducts,
+  setInputItemInUse,
+  STATUS_IN_USE,
+  updateInputItem,
+} from "@/features/purchasing/services/purchasingService";
+import { inputItemErrorText } from "@/features/purchasing/utils/purchaseErrorText";
+
+/** Thời gian trưởng thành của con giống tối đa 3650 ngày (`FarmingInputItemService`). */
+const MAX_MATURITY_DAYS = 3650;
 
 /**
  * Danh mục vật tư dùng khi lập phiếu nhập: con giống, vật tư bè, khác. Thêm, sửa, ngừng dùng hoặc dùng lại trong
- * một sheet. Vật tư đã có phiếu nhập (`isUsed`) không đổi được mã, nhóm và đơn vị (backend kiểm tra).
+ * một sheet. Vật tư đã có phiếu nhập (`isUsed`) không đổi được mã, nhóm và đơn vị (backend kiểm tra). Con giống bắt buộc
+ * chọn loại hàu bán ra, thời gian trưởng thành không bắt buộc.
  */
 function InputItemsPage() {
   const [group, setGroup] = useState<InputItemGroup>("Material");
@@ -61,7 +73,7 @@ function InputItemsPage() {
                   <Row
                     key={x.id}
                     title={x.name}
-                    meta={`${x.code} · tồn ${num(x.onHand, x.unit)}${x.description ? ` · ${x.description}` : ""}`}
+                    meta={`${x.code} · tồn ${num(x.onHand, x.unit)}${x.product ? ` · ${x.product.name}` : ""}${x.description ? ` · ${x.description}` : ""}`}
                     badge={x.statusId !== STATUS_IN_USE ? <Badge text={st.text} tone={st.tone} /> : undefined}
                     onClick={() => setEditing(x)}
                   />
@@ -131,9 +143,17 @@ function ItemForm({
   const [group, setGroup] = useState<InputItemGroup>(existing?.group ?? defaultGroup);
   const [unit, setUnit] = useState(existing?.unit ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
+  const [productId, setProductId] = useState(existing?.productId ?? "");
+  const [maturityDays, setMaturityDays] = useState(existing?.maturityDays != null ? String(existing.maturityDays) : "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const locked = Boolean(existing?.isUsed);
+  const seed = group === "Seed";
+  // Loại hàu chỉ cần khi là con giống: tải khi chọn nhóm Con giống.
+  const products = useLoad(() => (seed ? listSeedProducts() : Promise.resolve([])), [seed]);
+  // Loại hàu đang gắn mà đã ngừng dùng: vẫn hiện để ô chọn không trống; lưu thì backend báo để chọn loại khác.
+  const keptProduct =
+    existing?.product && products.data && !products.data.some((p) => p.id === existing.product?.id) ? existing.product : null;
 
   const submit = async (action: () => Promise<InputItem>) => {
     setError("");
@@ -142,7 +162,7 @@ function ItemForm({
       onSaved(await action());
       onClose();
     } catch (err) {
-      setError(errorText(err));
+      setError(inputItemErrorText(err));
     } finally {
       setBusy(false);
     }
@@ -151,7 +171,14 @@ function ItemForm({
   const save = () => {
     if (!name.trim()) return setError(MESSAGES.MSG01("Tên"));
     if (!unit.trim()) return setError(MESSAGES.MSG01("Đơn vị"));
+    if (seed && !productId) return setError(MESSAGES.MSG01("Loại hàu bán ra"));
+    const daysText = seed ? maturityDays.trim() : "";
+    const days = daysText ? parseNumber(daysText) : null;
+    if (daysText && !(days !== null && Number.isInteger(days) && days >= 1 && days <= MAX_MATURITY_DAYS)) {
+      return setError(`Thời gian trưởng thành phải là số ngày từ 1 đến ${MAX_MATURITY_DAYS}.`);
+    }
     // Backend thay mọi trường khi lưu: gửi lại nhóm, ghi chú, định mức, giá vốn đã đặt trên web để không bị xóa.
+    // Loại hàu và thời gian trưởng thành chỉ có nghĩa với con giống; backend xóa hai trường này ở các nhóm khác.
     const body: SaveInputItem = {
       code: code.trim() || null,
       name: name.trim(),
@@ -163,6 +190,8 @@ function ItemForm({
       minQuantity: existing?.minQuantity ?? null,
       maxQuantity: existing?.maxQuantity ?? null,
       costPrice: existing?.costPrice ?? null,
+      productId: seed ? productId : null,
+      maturityDays: days,
       rowVersion: existing?.rowVersion,
     };
     void submit(() => (existing ? updateInputItem(existing.id, body) : createInputItem(body)));
@@ -181,6 +210,42 @@ function ItemForm({
         ))}
       </Select>
       <Input label="Đơn vị (bắt buộc)" helperText="Ví dụ: cái, cuộn, kg…" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={50} disabled={busy || locked} />
+      {seed && (
+        <>
+          {products.error ? (
+            <>
+              <FormError text={products.error} />
+              <Button fullWidth variant="secondary" size="large" disabled={busy} onClick={() => void products.reload()}>
+                Tải lại loại hàu
+              </Button>
+            </>
+          ) : (
+            <Select
+              label="Loại hàu bán ra (bắt buộc)"
+              placeholder={products.data ? "Chọn loại hàu" : "Đang tải loại hàu…"}
+              value={productId || undefined}
+              onChange={(v) => setProductId(String(v ?? ""))}
+              closeOnSelect
+              disabled={busy || !products.data}
+            >
+              {keptProduct && <Select.Option value={keptProduct.id} title={`${keptProduct.name} (ngừng dùng)`} />}
+              {(products.data ?? []).map((p) => (
+                <Select.Option key={p.id} value={p.id} title={p.name} />
+              ))}
+            </Select>
+          )}
+          {products.data && products.data.length === 0 && !keptProduct && (
+            <p className="form__hint">Chưa có loại hàu nào đang dùng. Thêm loại hàu ở danh mục sản phẩm trước.</p>
+          )}
+          <NumberInput
+            label="Thời gian trưởng thành (ngày, không bắt buộc)"
+            helperText="Số ngày từ lúc thả giống tới lúc thu hoạch được."
+            value={maturityDays}
+            onChange={setMaturityDays}
+            disabled={busy}
+          />
+        </>
+      )}
       <Input.TextArea label="Mô tả" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} showCount disabled={busy} />
       <FormError text={error} />
       <Button fullWidth size="large" loading={busy} disabled={busy} onClick={save}>

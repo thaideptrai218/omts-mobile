@@ -49,21 +49,20 @@ function PlanRows({ plans }: { plans: PlanRow[] }) {
 }
 
 /**
- * Kế hoạch thu hoạch (KHT) trên điện thoại: người thực hiện nhận kế hoạch, ghi nhận thu từng bè, rồi bàn giao. Lô vừa thu chờ Chủ HTX cân ở
- * "Cân tại cảng". Chủ HTX lập kế hoạch từ đơn đặt hàng hoặc yêu cầu mua (hay trên web), nên thấy thêm các kế hoạch nháp để mời người rồi chốt, và
- * các kế hoạch Quản lý vùng đã bàn giao để bấm hoàn thành.
+ * Kế hoạch thu hoạch (KHT) đang làm. Chủ HTX lập kế hoạch từ đơn đặt hàng, nên thấy thêm các kế hoạch nháp để mời người rồi chốt; người thu ghi
+ * nhận thu từng bè, mỗi bè thu xong thành một lô chờ cân ở "Cân tại cảng". Kế hoạch tự hoàn thành khi mọi bè xong: máy chủ đã bỏ bước nhận, bàn giao
+ * và hoàn thành bằng tay, nên không còn mục "Đã bàn giao, chờ hoàn thành".
  */
 export default function HarvestPlansPage() {
   const permissions = useAtomValue(permissionsAtom);
   const owner = !!permissions?.isCooperativeOwner;
   const active = useLoad(assignedHarvestPlans, []);
   const drafts = useLoad(() => (owner ? listHarvestPlans([PLAN_STATUS.draft]) : Promise.resolve(null)), [owner]);
-  const handedOver = useLoad(() => (owner ? listHarvestPlans([PLAN_STATUS.handedOver]) : Promise.resolve(null)), [owner]);
 
   return (
     <ManagePage title="Kế hoạch thu hoạch">
       <p className="form__intro">
-        {owner ? "Lập kế hoạch từ màn Đơn đặt hàng hoặc yêu cầu mua, mời đủ người rồi chốt." : "Chủ HTX lập và giao kế hoạch."} Ở đây nhận kế hoạch, ghi nhận thu từng bè; mỗi bè thu xong thành một lô {owner ? "chờ cân ở \"Cân tại cảng\"" : "chờ Chủ HTX cân ở cảng"}.
+        {owner ? "Lập kế hoạch từ màn Đơn đặt hàng hoặc yêu cầu mua, mời đủ người rồi chốt." : "Chủ HTX lập kế hoạch từ đơn đặt hàng."} Ở đây bạn ghi nhận thu từng bè; mỗi bè thu xong thành một lô {owner ? "chờ cân ở \"Cân tại cảng\"" : "chờ Chủ HTX cân ở cảng"}. Mọi bè xong thì kế hoạch tự hoàn thành.
       </p>
       {owner && (
         <Section title="Nháp, chưa chốt">
@@ -89,19 +88,6 @@ export default function HarvestPlansPage() {
           }
         </Loadable>
       </Section>
-      {owner && (
-        <Section title="Đã bàn giao, chờ hoàn thành">
-          <Loadable data={handedOver.data} error={handedOver.error} reload={() => void handedOver.reload()}>
-            {(page) =>
-              !page || page.items.length === 0 ? (
-                <p className="form__hint">Không có kế hoạch nào đang chờ Chủ HTX hoàn thành.</p>
-              ) : (
-                <PlanRows plans={page.items} />
-              )
-            }
-          </Loadable>
-        </Section>
-      )}
     </ManagePage>
   );
 }

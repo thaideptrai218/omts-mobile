@@ -53,7 +53,7 @@ function LicenseFormPage() {
         setIssuingAuthority(l.issuingAuthority ?? "");
         setHolder(l.holder ?? "");
         setLegalScope(l.legalScope ?? "");
-        setZoneId(l.zones[0]?.id ?? "");
+        setZoneId(l.zone.id);
         // Thay giấy tờ là một giấy tờ mới: số và ngày hiệu lực phải nhập lại.
         if (!replacing) {
           setDocumentNumber(l.documentNumber ?? "");

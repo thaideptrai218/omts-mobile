@@ -1,7 +1,7 @@
-import type { HarvestPlan, HarvestPlanLine, HarvestPlanStep } from "@/features/farming/models/HarvestPlan";
+import type { HarvestPlan, HarvestPlanLine, ShortWorkDayPlan } from "@/features/farming/models/HarvestPlan";
 import { useAtomValue } from "jotai";
 import { useState } from "react";
-import { Button, Input, Sheet, useNavigate, useParams } from "zmp-ui";
+import { Button, Input, Sheet, useNavigate, useParams, useSnackbar } from "zmp-ui";
 
 import { Badge } from "@/components/Badge/Badge";
 import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
@@ -12,7 +12,7 @@ import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { HarvestPlanTotals } from "@/features/farming/components/HarvestPlanTotals/HarvestPlanTotals";
-import { PLAN_STATUS, getHarvestPlan, skipPlanLanes, stepHarvestPlan, unskipPlanLanes, vnDayTime } from "@/features/farming/services/harvestPlanService";
+import { PLAN_STATUS, confirmHarvestPlan, getHarvestPlan, shortPlansOf, skipPlanLanes, unskipPlanLanes, vnDayTime } from "@/features/farming/services/harvestPlanService";
 import { plannedCagesHint } from "@/features/farming/utils/plannedCages";
 import { lineNeedsLock } from "@/features/farming/utils/harvestTrip";
 import { executorText, laneSummary, lineLabel, planStatusLabel, progressText } from "@/features/farming/utils/harvestPlanText";
@@ -21,35 +21,16 @@ import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { date, dateTime, num, todayIso } from "@/utils/format";
 
-/** Câu hỏi lại và chữ báo thành công của từng bước chuyển trạng thái. */
-const STEPS: Record<HarvestPlanStep, { button: string; title: string; message: string; done: string }> = {
-  confirm: {
-    button: "Chốt kế hoạch",
-    title: "Chốt kế hoạch thu hoạch?",
-    message: "Mọi bè đã đủ người. Chốt xong, Quản lý vùng của các vùng trong kế hoạch được báo để đi thu theo kế hoạch.",
-    done: "Đã chốt kế hoạch. Quản lý vùng đã được báo để đi thu.",
-  },
-  receive: {
-    button: "Nhận kế hoạch",
-    title: "Nhận kế hoạch thu hoạch?",
-    message: "Nhận rồi bạn ghi nhận thu được từng bè của kế hoạch.",
-    done: "Đã nhận kế hoạch. Bạn ghi nhận thu được từng bè.",
-  },
-  "hand-over": {
-    button: "Bàn giao cho Chủ HTX",
-    title: "Bàn giao kế hoạch?",
-    message: "Mọi bè đã có lô hoặc đã bỏ luống. Sau khi bàn giao, Chủ HTX kiểm tra và hoàn thành kế hoạch.",
-    done: "Đã bàn giao. Chủ HTX đã được báo để hoàn thành kế hoạch.",
-  },
-  finish: {
-    button: "Hoàn thành kế hoạch",
-    title: "Hoàn thành kế hoạch thu hoạch?",
-    message: "Mọi bè đã có lô hoặc đã bỏ luống. Các lô vẫn cân và bán như thường.",
-    done: "Kế hoạch đã hoàn thành. Bấm Cân ngay để cân các lô.",
-  },
+/**
+ * Câu hỏi lại và chữ báo thành công của "Chốt kế hoạch", bước duy nhất còn bấm tay: kế hoạch đã chốt ghi nhận thu ngay, và tự hoàn thành khi mọi bè
+ * xong (máy chủ không còn bước nhận, bàn giao, hoàn thành).
+ */
+const CONFIRM = {
+  button: "Chốt kế hoạch",
+  title: "Chốt kế hoạch thu hoạch?",
+  message: "Chốt xong, đội của từng bè được chốt theo kế hoạch ngày làm và Quản lý vùng của các vùng trong kế hoạch được báo để đi thu theo kế hoạch. Bè còn thiếu người sẽ được hỏi lại trước khi chốt.",
+  done: "Đã chốt kế hoạch. Quản lý vùng đã được báo để đi thu.",
 };
-
-const ACTION_OF: Record<HarvestPlanStep, "Confirm" | "Receive" | "HandOver" | "Finish"> = { confirm: "Confirm", receive: "Receive", "hand-over": "HandOver", finish: "Finish" };
 
 /** Nút "Cân ngay" của kế hoạch đã hoàn thành: một lô thì mở phiếu cân của lô đó, nhiều lô thì mở danh sách lô chờ cân. Null khi chưa hoàn thành hoặc không có lô. */
 function weighPath(p: HarvestPlan): string | null {
@@ -60,8 +41,8 @@ function weighPath(p: HarvestPlan): string | null {
 
 /**
  * Một kế hoạch thu hoạch: tiến độ, các đơn được phục vụ và từng bè. Bè chờ thu có nút "Ghi nhận thu hoạch"; bè đã thu hiện lô; Chủ HTX có nút
- * "Cân lô này" sang phiếu cân của lô (phiếu cân chỉ Chủ HTX xem). Mỗi bè có kế hoạch ngày làm riêng để mời người; mọi bè đủ người thì Chủ HTX bấm "Chốt kế hoạch" (chỉ hiện khi
- * backend cho phép). Chủ HTX thấy cần thu theo tổng các đơn và gắn thêm đơn được khi kế hoạch còn mở. Kế hoạch tự hoàn thành khi mọi bè xong, lúc đó Chủ HTX có nút "Cân ngay" ở cuối trang.
+ * "Cân lô này" sang phiếu cân của lô (phiếu cân chỉ Chủ HTX xem). Mỗi bè có kế hoạch ngày làm riêng để mời người; Chủ HTX bấm "Chốt kế hoạch" (chỉ hiện khi
+ * backend cho phép), bè còn thiếu người thì máy chủ hỏi lại (CONFIRM_SHORT) và Chủ HTX chọn vẫn chốt hay quay lại mời thêm người. Chủ HTX thấy cần thu theo tổng các đơn và gắn thêm đơn được khi kế hoạch còn mở. Kế hoạch tự hoàn thành khi mọi bè xong, lúc đó Chủ HTX có nút "Cân ngay" ở cuối trang.
  */
 export default function HarvestPlanPage() {
   const { id = "" } = useParams();
@@ -69,30 +50,47 @@ export default function HarvestPlanPage() {
   const plan = useLoad(() => getHarvestPlan(id), [id]);
   const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
   const { busy, run } = useAction();
-  const [asking, setAsking] = useState<HarvestPlanStep | null>(null);
+  const [asking, setAsking] = useState(false);
   const [skipping, setSkipping] = useState<HarvestPlanLine | null>(null);
+  // Bè còn thiếu người khi chốt kế hoạch (409 CONFIRM_SHORT): hỏi Chủ HTX có vẫn chốt không.
+  const [short, setShort] = useState<ShortWorkDayPlan[] | null>(null);
+  const { openSnackbar } = useSnackbar();
 
-  const step = async (p: HarvestPlan, s: HarvestPlanStep) => {
-    const saved = await run(() => stepHarvestPlan(p, s), STEPS[s].done);
-    setAsking(null);
-    if (saved) plan.setData(saved.plan);
-    else void plan.reload();
+  /** Chốt kế hoạch; `confirmShort` là Chủ HTX đã đồng ý chốt dù còn bè thiếu người. */
+  const confirm = async (p: HarvestPlan, confirmShort = false) => {
+    // Không truyền chữ thành công cho `run`: câu hỏi bè thiếu người không phải là đã chốt.
+    const result = await run(async () => {
+      try {
+        return await confirmHarvestPlan(p, confirmShort);
+      } catch (e) {
+        const plans = confirmShort ? null : shortPlansOf(e);
+        if (plans) return plans;
+        throw e;
+      }
+    });
+    setAsking(false);
+    if (Array.isArray(result)) { setShort(result); return; }
+    setShort(null);
+    if (result) {
+      openSnackbar({ text: CONFIRM.done, type: "success", duration: 4000 });
+      plan.setData(result.plan);
+    } else void plan.reload();
   };
 
-  const steps = (p: HarvestPlan) => (Object.keys(STEPS) as HarvestPlanStep[]).filter((s) => p.allowedActions.includes(ACTION_OF[s]));
+  const canConfirm = !!plan.data && plan.data.allowedActions.includes("Confirm");
   const weigh = plan.data && owner ? weighPath(plan.data) : null;
 
   return (
     <ManagePage
       title={plan.data ? `Kế hoạch ${plan.data.code}` : "Kế hoạch thu hoạch"}
       footer={
-        plan.data && (steps(plan.data).length > 0 || weigh) ? (
+        canConfirm || weigh ? (
           <div className="sheet-actions">
-            {steps(plan.data).map((s) => (
-              <Button key={s} fullWidth size="large" disabled={busy} onClick={() => setAsking(s)}>
-                {STEPS[s].button}
+            {canConfirm && (
+              <Button fullWidth size="large" disabled={busy} onClick={() => setAsking(true)}>
+                {CONFIRM.button}
               </Button>
-            ))}
+            )}
             {weigh && (
               <Button fullWidth size="large" disabled={busy} onClick={() => navigate(weigh)}>
                 Cân ngay
@@ -105,7 +103,6 @@ export default function HarvestPlanPage() {
       <Loadable data={plan.data} error={plan.error} reload={() => void plan.reload()}>
         {(p) => {
           const status = planStatusLabel(p.statusId);
-          const waitingReceive = p.allowedActions.includes("Receive");
           return (
             <>
               <Facts
@@ -121,9 +118,8 @@ export default function HarvestPlanPage() {
                 ]}
               />
               {p.statusId === PLAN_STATUS.draft && !p.allowedActions.includes("Confirm") && (
-                <p className="form__hint">Phiếu tạm: mời đủ người cho từng bè (nút ở mỗi bè bên dưới) rồi bấm "Chốt kế hoạch". Chốt xong mới đi thu được.</p>
+                <p className="form__hint">Phiếu tạm: mời người cho từng bè (nút ở mỗi bè bên dưới). Chủ HTX bấm "Chốt kế hoạch" rồi mới đi thu được.</p>
               )}
-              {waitingReceive && <p className="form__hint">Bấm "Nhận kế hoạch" ở cuối trang rồi mới ghi nhận thu được từng bè.</p>}
               {owner && p.allowedActions.includes("Edit") && (
                 <>
                   <HarvestPlanTotals plan={p} />
@@ -146,10 +142,19 @@ export default function HarvestPlanPage() {
                   ))}
                 </div>
               </Section>
-              {asking && (
-                <ConfirmSheet visible title={STEPS[asking].title} message={STEPS[asking].message} confirmText={STEPS[asking].button}
-                  busy={busy} onClose={() => setAsking(null)} onConfirm={() => void step(p, asking)} />
-              )}
+              <ConfirmSheet visible={asking} title={CONFIRM.title} message={CONFIRM.message} confirmText={CONFIRM.button}
+                busy={busy} onClose={() => setAsking(false)} onConfirm={() => void confirm(p)} />
+              <ConfirmSheet visible={short !== null} busy={busy} title="Vẫn chốt khi còn bè thiếu người?" confirmText="Vẫn chốt kế hoạch"
+                message={short && <>
+                  <p>{short.length ? "Các bè sau chưa đủ người:" : "Còn bè chưa đủ người."}</p>
+                  {short.map((row) => (
+                    <p key={row.planId}>
+                      {row.raftCode ? `Bè ${row.raftCode}` : `Kế hoạch ${row.planCode}`} còn thiếu {num(row.missing, "người")} ({row.present}/{row.required} người, kế hoạch {row.planCode}).
+                    </p>
+                  ))}
+                  <p>Chốt kế hoạch sẽ chốt luôn đội đang có của các bè này. Muốn mời thêm người thì bấm Không, quay lại.</p>
+                </>}
+                onClose={() => setShort(null)} onConfirm={() => void confirm(p, true)} />
               <SkipSheet plan={p} line={skipping} onClose={() => setSkipping(null)} onSaved={(next) => { setSkipping(null); plan.setData(next); }} />
             </>
           );
@@ -202,8 +207,8 @@ function LineCard({ plan, line, owner, busy, onSkip, onUnskip }: { plan: Harvest
       )}
       {plan.statusId !== PLAN_STATUS.draft && lineNeedsLock(line) && (
         <div>
-          <Badge text="Chưa chốt lịch" tone="warning" />
-          <p className="form__hint">Lịch của bè chưa chốt (bè thêm sau): mời đủ người rồi chốt lịch trước khi ghi nhận thu.</p>
+          <Badge text="Chưa chốt người" tone="warning" />
+          <p className="form__hint">Bè này chưa chốt người (bè thêm sau): mời đủ người rồi chốt người trước khi ghi nhận thu.</p>
         </div>
       )}
       {skipped.length > 0 && skipped[0].skipReason && <p className="form__hint">Lý do không thu: {skipped[0].skipReason}</p>}

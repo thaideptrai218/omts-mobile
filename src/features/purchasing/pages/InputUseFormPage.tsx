@@ -30,6 +30,10 @@ const emptyLine = (): Line => ({ key: ++lineKey, itemId: "", itemUnitId: null, q
  */
 const NONE = "none";
 
+/** Vì sao bè đang nuôi không nhận con giống, vật tư ở phiếu xuất dùng (quyết định 11/11/2026). */
+const OPEN_CYCLE_TEXT =
+  "Con giống thả cho bè này ghi ở màn Thả giống, vật tư dùng cho bè ghi ở màn Vật tư sử dụng; ở đây chỉ xuất được hàng khác.";
+
 /** Số lượng hợp lệ: lớn hơn 0, tối đa 2 chữ số thập phân (như bản web). */
 function quantityOf(text: string) {
   const n = parseNumber(text);
@@ -40,7 +44,8 @@ function quantityOf(text: string) {
  * Lập phiếu xuất dùng vật tư cho một bè (`/manage/input-uses/new`), bản gọn của màn lập phiếu trên web: chọn vùng, bè,
  * loại xuất, người nhận (không bắt buộc), thêm vật tư với số lượng và lô giống. Lưu là hoàn thành luôn (một lần gọi), nên
  * thiếu hàng thì không để lại phiếu tạm. Thời gian là lúc lưu, mã phiếu hệ thống tự cấp. Phiếu tạm, đổi giờ xuất, đặt mã
- * riêng, ghi chú từng dòng và sửa phiếu đã hoàn thành làm trên bản web.
+ * riêng, ghi chú từng dòng và sửa phiếu đã hoàn thành làm trên bản web. Bè đang có chu kỳ nuôi chỉ nhận hàng khác ở đây:
+ * con giống ghi ở màn Thả giống, vật tư ghi ở màn Vật tư sử dụng (quyết định 11/11/2026, `InputIssueService`).
  */
 function InputUseFormPage() {
   const allowed = useBusinessPermission();
@@ -99,6 +104,11 @@ function IssueForm({ choices }: { choices: Choices }) {
     setError("");
   };
 
+  // Bè có chu kỳ nuôi đang mở: con giống và vật tư dùng cho bè đi qua màn của chu kỳ (màn đó tự lập phiếu xuất), nên ở đây
+  // chỉ chọn được hàng khác; backend từ chối phiếu có con giống hoặc vật tư.
+  const raft = rafts.find((r) => r.id === raftId);
+  const openCycle = Boolean(raft?.currentCycle);
+  const itemAllowed = (item: InputItem) => !openCycle || item.group === "Other";
   const itemOf = (l: Line): InputItem | undefined => choices.items.find((x) => x.id === l.itemId);
   const unitOf = (l: Line, item = itemOf(l)) => item?.units.find((u) => (l.itemUnitId ? u.id === l.itemUnitId : u.isBase));
   const factorOf = (l: Line) => unitOf(l)?.factor ?? 1;
@@ -140,6 +150,8 @@ function IssueForm({ choices }: { choices: Choices }) {
     if (filled.length === 0) return MESSAGES.MSG01("Vật tư xuất");
     for (const [i, l] of filled.entries()) {
       if (!l.itemId) return MESSAGES.MSG01(`Vật tư ở dòng ${i + 1}`);
+      const item = itemOf(l);
+      if (item && !itemAllowed(item)) return `Dòng ${i + 1}: bè đang có chu kỳ nuôi nên không xuất ${item.group === "Seed" ? "con giống" : "vật tư"} ở đây. Bỏ dòng này hoặc chọn hàng khác.`;
       if (!quantityOf(l.quantity)) return `Dòng ${i + 1}: nhập số lượng lớn hơn 0, tối đa 2 chữ số sau dấu phẩy.`;
       if (l.seedLotLineId === null) {
         // Lần tải trước lỗi thì tải lại ngay.
@@ -195,7 +207,7 @@ function IssueForm({ choices }: { choices: Choices }) {
     const z = choices.zones.find((x) => x.id === id);
     return z ? `${z.code ?? ""} ${z.name ?? ""}`.trim() : "";
   };
-  const raftCode = rafts.find((r) => r.id === raftId)?.code ?? "";
+  const raftCode = raft?.code ?? "";
 
   return (
     <ManagePage
@@ -227,9 +239,15 @@ function IssueForm({ choices }: { choices: Choices }) {
               disabled={busy || !zoneId || rafts.length === 0}
             >
               {rafts.map((r) => (
-                <Select.Option key={r.id} value={r.id} title={`Bè ${r.code ?? ""}`} />
+                <Select.Option key={r.id} value={r.id} title={`Bè ${r.code ?? ""}${r.currentCycle ? " (đang nuôi)" : ""}`} />
               ))}
             </Select>
+            {openCycle && (
+              <p className="form__hint">
+                Bè {raftCode} đang có chu kỳ nuôi. {OPEN_CYCLE_TEXT}
+                {choices.items.some((x) => x.group === "Other") ? "" : " Hiện chưa có hàng khác nào đang dùng."}
+              </p>
+            )}
             <Select label="Loại xuất (bắt buộc)" placeholder="Chọn loại xuất" value={typeId || undefined} onChange={(v) => setTypeId(String(v))} closeOnSelect disabled={busy}>
               {choices.types.map((t) => (
                 <Select.Option key={t.id} value={t.id} title={t.name} />
@@ -262,6 +280,8 @@ function IssueForm({ choices }: { choices: Choices }) {
               const itemLots = item ? lots[item.id] : undefined;
               const lotError = item ? lotErrors[item.id] : "";
               const lot = itemLots?.lots.find((x) => x.seedLotLineId === l.seedLotLineId);
+              // Hàng chọn được với bè này; hàng đang chọn luôn có trong danh sách để ô chọn không trống.
+              const options = choices.items.filter((x) => itemAllowed(x) || x.id === l.itemId);
               // Còn trong kho theo đơn vị đang chọn: của lô đã chọn, của phần chưa gắn lô, hoặc của cả vật tư.
               const onHand = !item ? null : seed && itemLots ? (lot ? lot.onHand : itemLots.unlottedQuantity) : seed ? null : item.onHand;
               const value = lineValue(l);
@@ -271,10 +291,15 @@ function IssueForm({ choices }: { choices: Choices }) {
                     <span>Dòng {i + 1}</span>
                   </div>
                   <Select label="Vật tư (bắt buộc)" placeholder="Chọn vật tư" value={l.itemId || undefined} onChange={(v) => chooseItem(l.key, String(v))} closeOnSelect disabled={busy}>
-                    {choices.items.map((x) => (
+                    {options.map((x) => (
                       <Select.Option key={x.id} value={x.id} title={`${x.name} · còn ${num(x.onHand, x.unit)}`} />
                     ))}
                   </Select>
+                  {item && !itemAllowed(item) && (
+                    <p className="form-error form-warning" role="alert">
+                      <span>Bè {raftCode} đang có chu kỳ nuôi nên không xuất {item.group === "Seed" ? "con giống" : "vật tư"} ở đây. Bỏ dòng này hoặc chọn hàng khác.</span>
+                    </p>
+                  )}
                   {item && item.units.length > 1 && (
                     <Select
                       label="Đơn vị"

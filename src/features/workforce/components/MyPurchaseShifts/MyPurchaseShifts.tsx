@@ -31,8 +31,10 @@ export default function MyPurchaseShifts({ from, to }: { from: string; to: strin
     {notice && <div className="button-stack"><p className="status-note" role="status">{notice}</p></div>}
     <Loadable data={data.data} error={data.error} reload={() => void data.reload()}>{items => items.length ? <div className="workforce-cards">{items.map(row => {
       const closed = row.requestStatus === "CANCELLED" || row.requestStatus === "DECLINED";
+      // ORDERED: Chủ HTX đã lập đơn đặt hàng từ yêu cầu, ca của người đã đồng ý đi tiếp như khi nhận đơn.
       const label = closed ? "Đơn đã đóng" : row.approved === false ? "Bạn đã từ chối" : row.approved
-        ? row.requestStatus === "ACCEPTED" ? "Đã xác nhận ca" : "Đã đồng ý · chờ Chủ HTX nhận đơn"
+        ? row.requestStatus === "ACCEPTED" || row.requestStatus === "ORDERED" ? "Đã xác nhận ca"
+        : row.requestStatus === "AWAITING_TRADER_AGREEMENT" ? "Đã đồng ý · chờ thương lái đồng ý điều kiện" : "Đã đồng ý · chờ Chủ HTX nhận đơn"
         : row.canRespond ? "Chờ bạn phản hồi" : "Đã đủ người hoặc đã hết hạn phản hồi";
       return <div className="card form" key={row.id}>
         <p className="block__title">{row.requestCode} · {row.productName}</p>

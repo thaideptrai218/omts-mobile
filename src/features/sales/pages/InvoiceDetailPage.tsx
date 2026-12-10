@@ -1,4 +1,5 @@
-import type { InvoiceLotOrigin, SalesInvoice } from "@/features/sales/models/SalesInvoice";
+import type { InvoiceLotOrigin, SalesInvoice, SalesInvoiceSent } from "@/features/sales/models/SalesInvoice";
+import type { InvoiceSendNote } from "@/features/sales/utils/invoiceSendText";
 import { useState } from "react";
 import { Button, Sheet, useNavigate, useParams } from "zmp-ui";
 
@@ -9,7 +10,8 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
 import { useQrImage } from "@/features/sales/hooks/useQrImage";
-import { finishInvoice, getInvoice, publishCheck } from "@/features/sales/services/invoiceService";
+import { finishInvoice, getInvoice, publishCheck, resendInvoice } from "@/features/sales/services/invoiceService";
+import { invoiceSendNote } from "@/features/sales/utils/invoiceSendText";
 import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
 import { dateTime, money, num } from "@/utils/format";
@@ -31,6 +33,9 @@ export default function InvoiceDetailPage() {
   const [lots, setLots] = useState<InvoiceLotOrigin[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Kết quả gửi hóa đơn cho khách qua Zalo của lần kết thúc bán hoặc gửi lại vừa rồi.
+  const [sendNote, setSendNote] = useState<InvoiceSendNote | null>(null);
+  const [resending, setResending] = useState(false);
 
   const ask = async () => {
     setBusy(true);
@@ -52,11 +57,26 @@ export default function InvoiceDetailPage() {
       const sent = await finishInvoice(id, { wantsQrCode });
       invoice.setData(sent.invoice);
       setLots(sent.lots.length ? sent.lots : null);
+      setSendNote(invoiceSendNote(sent));
       setAsking(false);
     } catch (err) {
       setError(errorText(err));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    setResending(true);
+    setError("");
+    try {
+      const sent: SalesInvoiceSent = await resendInvoice(id);
+      invoice.setData(sent.invoice);
+      setSendNote(invoiceSendNote(sent));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setResending(false);
     }
   };
 
@@ -79,6 +99,12 @@ export default function InvoiceDetailPage() {
               {value.qrUrl && <QrBlock url={value.qrUrl} />}
               {value.qrDecidedAt && !value.qrUrl && <p className="card form">Đã kết thúc bán, không tạo mã QR.</p>}
               {lots && value.qrDecidedAt && <div className="card form">{lots.map((lot) => <p key={lot.harvestLotId}>{lotNote(lot)}</p>)}</div>}
+              {sendNote && (
+                <div className="card form">
+                  <p className={sendNote.ok ? "status-note" : "form__hint"} role="status">{sendNote.text}</p>
+                  {sendNote.canResend && <Button fullWidth size="large" variant="secondary" loading={resending} disabled={resending} onClick={() => void resend()}>Gửi lại</Button>}
+                </div>
+              )}
               <InvoiceFacts row={value} />
             </div>
             <InvoiceLines row={value} />

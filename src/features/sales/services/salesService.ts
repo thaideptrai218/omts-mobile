@@ -10,8 +10,8 @@ export const listSalesProducts = (all = false) => api<SalesProduct[]>(`/api/sale
 export const saveSalesProduct = (id: string | null, body: SaveSalesProduct) =>
   api<SalesProduct>(`/api/sales-products${id ? "/" + id : ""}`, { method: id ? "PUT" : "POST", body });
 /** Mã trạng thái của yêu cầu mua trong danh mục trạng thái. "Đã giao đủ" không có mã riêng: là `fulfilled` của đơn Đã chấp nhận. */
-/** 3207: Chủ HTX đề xuất số lồng hoặc giá khác, chờ thương lái đồng ý (quyết định 29/11/2026). */
-export const PURCHASE_STATUS = { awaitingResponse: 3201, accepted: 3202, declined: 3203, cancelled: 3204, awaitingStaff: 3205, awaitingTraderAgreement: 3207 } as const;
+/** 3206: Chủ HTX đã lập đơn đặt hàng từ yêu cầu, yêu cầu kết thúc và đơn đi tiếp. 3207: Chủ HTX đề xuất số lồng hoặc giá khác, chờ thương lái đồng ý (quyết định 29/11/2026). */
+export const PURCHASE_STATUS = { awaitingResponse: 3201, accepted: 3202, declined: 3203, cancelled: 3204, awaitingStaff: 3205, ordered: 3206, awaitingTraderAgreement: 3207 } as const;
 /** Chủ HTX còn trả lời được (BR-SALE-02): chờ phản hồi, hoặc đang chờ nhân viên đồng ý ca. */
 export const isAwaitingAnswer = (statusId: number) => statusId === PURCHASE_STATUS.awaitingResponse || statusId === PURCHASE_STATUS.awaitingStaff;
 
