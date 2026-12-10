@@ -1,4 +1,4 @@
-import type { OrderProgress, OrderSource, SalesOrderLine } from "@/features/sales/models/SalesOrder";
+import type { OrderProgress, OrderSource, SalesOrderLine, SalesOrderView } from "@/features/sales/models/SalesOrder";
 import type { Tone } from "@/models/UI";
 import { isCageUnit } from "@/features/sales/utils/orderForm";
 import { num } from "@/utils/format";
@@ -42,3 +42,18 @@ export function progressText(progress: readonly OrderProgress[]): string {
   const inCages = progress.every((p) => p.orderedCages) && progress.some((p) => !isCageUnit(p.unitName));
   return inCages ? `Đặt ${num(progress.reduce((sum, p) => sum + (p.orderedCages ?? 0), 0), "lồng")} · đã ${delivered}` : `Đã ${delivered}`;
 }
+
+/** Số lồng của các dòng cộng lại; null khi có dòng không biết một lồng mấy kg. */
+function cagesOf(lines: readonly Pick<SalesOrderLine, "quantity" | "unitName" | "factor" | "kgPerCage">[]): number | null {
+  let cages = 0;
+  for (const line of lines) {
+    if (isCageUnit(line.unitName)) cages += line.quantity;
+    else if (line.kgPerCage) cages += (line.quantity * line.factor) / line.kgPerCage;
+    else return null;
+  }
+  return Math.round(cages * 100) / 100;
+}
+
+/** Tiến độ trên màn chi tiết đơn: máy chủ chưa trả số lồng thì tính từ các dòng hàng, vì dòng hàng có sẵn số kg mỗi lồng. */
+export const orderProgressText = (order: Pick<SalesOrderView, "progress"> & { lines: readonly Pick<SalesOrderLine, "quantity" | "unitName" | "factor" | "kgPerCage">[] }) =>
+  progressText(order.progress.map((part) => (part.orderedCages == null ? { ...part, orderedCages: cagesOf(order.lines.filter((line) => line.unitName === part.unitName)) } : part)));

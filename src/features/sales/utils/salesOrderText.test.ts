@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lineQuantityText, orderedText, progressText } from "@/features/sales/utils/salesOrderText";
+import { lineQuantityText, orderedText, orderProgressText, progressText } from "@/features/sales/utils/salesOrderText";
 
 describe("what was ordered, in cages", () => {
   it("shows the cages of an order kept as kg, with its estimated kg", () => {
@@ -24,5 +24,12 @@ describe("what was ordered, in cages", () => {
     expect(progressText([{ unitName: "Lồng", ordered: 5, delivered: 2, orderedCages: 5 }])).toBe("Đã giao 2/5 Lồng");
     expect(progressText([{ unitName: "kg", ordered: 200, delivered: 50 }])).toBe("Đã giao 50/200 kg");
     expect(progressText([])).toBe("");
+  });
+
+  it("works the cages out from the lines when the server does not send them", () => {
+    const progress = [{ unitName: "kg", ordered: 200, delivered: 0 }];
+    const line = { quantity: 200, unitName: "kg", factor: 1, kgPerCage: 10 };
+    expect(orderProgressText({ progress, lines: [line] })).toBe("Đặt 20 lồng · đã giao 0/200 kg");
+    expect(orderProgressText({ progress, lines: [{ ...line, kgPerCage: null }] })).toBe("Đã giao 0/200 kg");
   });
 });

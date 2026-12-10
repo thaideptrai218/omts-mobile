@@ -12,7 +12,7 @@ import { harvestPlansOfOrder } from "@/features/farming/services/harvestPlanServ
 import OrderHarvestPlans from "@/features/sales/components/OrderHarvestPlans/OrderHarvestPlans";
 import SalesGate from "@/features/sales/components/SalesGate/SalesGate";
 import { getSalesOrder } from "@/features/sales/services/salesOrderService";
-import { lineQuantityText, orderStatus, progressText, SOURCE_TEXT } from "@/features/sales/utils/salesOrderText";
+import { lineQuantityText, orderProgressText, orderStatus, SOURCE_TEXT } from "@/features/sales/utils/salesOrderText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { dateTime, money, num } from "@/utils/format";
@@ -57,7 +57,7 @@ function OrderFacts({ order }: { order: SalesOrderView }) {
       ["Hẹn lấy hàng", order.pickupAt ? dateTime(order.pickupAt) : null],
       ["Nguồn đặt", SOURCE_TEXT[order.source] ?? order.source],
       ["Người nhận đặt", order.receivedBy.name],
-      ["Tiến độ", progressText(order.progress)],
+      ["Tiến độ", orderProgressText(order)],
       ["Ghi chú", order.note],
       ["Lý do hủy", order.cancelReason],
     ]} />
