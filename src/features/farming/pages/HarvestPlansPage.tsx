@@ -10,7 +10,7 @@ import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
-import { assignedHarvestPlans } from "@/features/farming/services/harvestPlanService";
+import { assignedHarvestPlans, listHarvestPlans, PLAN_STATUS } from "@/features/farming/services/harvestPlanService";
 import { executorText, planStatusLabel, progressText } from "@/features/farming/utils/harvestPlanText";
 import { useLoad } from "@/hooks/useLoad";
 import { dateTime } from "@/utils/format";
@@ -49,20 +49,34 @@ function PlanRows({ plans }: { plans: PlanRow[] }) {
 }
 
 /**
- * Kế hoạch thu hoạch (KHT) đang làm. Chủ HTX lập kế hoạch từ đơn đặt hàng; người thu ghi nhận thu từng bè, mỗi bè thu xong thành một lô
- * chờ cân ở "Cân tại cảng". Kế hoạch tự hoàn thành khi mọi bè xong: máy chủ đã bỏ bước nhận, bàn giao và hoàn thành bằng tay, nên không
- * còn mục "Đã bàn giao, chờ hoàn thành".
+ * Kế hoạch thu hoạch (KHT) đang làm. Chủ HTX lập kế hoạch từ đơn đặt hàng, nên thấy thêm các kế hoạch nháp để mời người rồi chốt; người thu ghi
+ * nhận thu từng bè, mỗi bè thu xong thành một lô chờ cân ở "Cân tại cảng". Kế hoạch tự hoàn thành khi mọi bè xong: máy chủ đã bỏ bước nhận, bàn giao
+ * và hoàn thành bằng tay, nên không còn mục "Đã bàn giao, chờ hoàn thành".
  */
 export default function HarvestPlansPage() {
   const permissions = useAtomValue(permissionsAtom);
   const owner = !!permissions?.isCooperativeOwner;
   const active = useLoad(assignedHarvestPlans, []);
+  const drafts = useLoad(() => (owner ? listHarvestPlans([PLAN_STATUS.draft]) : Promise.resolve(null)), [owner]);
 
   return (
     <ManagePage title="Kế hoạch thu hoạch">
       <p className="form__intro">
-        Chủ HTX lập kế hoạch từ đơn đặt hàng. Ở đây bạn ghi nhận thu từng bè; mỗi bè thu xong thành một lô {owner ? "chờ cân ở \"Cân tại cảng\"" : "chờ Chủ HTX cân ở cảng"}. Mọi bè xong thì kế hoạch tự hoàn thành.
+        {owner ? "Lập kế hoạch từ màn Đơn đặt hàng hoặc yêu cầu mua, mời đủ người rồi chốt." : "Chủ HTX lập kế hoạch từ đơn đặt hàng."} Ở đây bạn ghi nhận thu từng bè; mỗi bè thu xong thành một lô {owner ? "chờ cân ở \"Cân tại cảng\"" : "chờ Chủ HTX cân ở cảng"}. Mọi bè xong thì kế hoạch tự hoàn thành.
       </p>
+      {owner && (
+        <Section title="Nháp, chưa chốt">
+          <Loadable data={drafts.data} error={drafts.error} reload={() => void drafts.reload()}>
+            {(page) =>
+              !page || page.items.length === 0 ? (
+                <p className="form__hint">Không có kế hoạch nháp nào. Mở đơn đặt hàng và bấm "Lập kế hoạch thu hoạch".</p>
+              ) : (
+                <PlanRows plans={page.items} />
+              )
+            }
+          </Loadable>
+        </Section>
+      )}
       <Section title="Đang thực hiện">
         <Loadable data={active.data} error={active.error} reload={() => void active.reload()}>
           {({ plans }) =>

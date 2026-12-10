@@ -9,6 +9,7 @@ import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { SearchBox } from "@/components/SearchBox/SearchBox";
 import { openSalesOrders, planOrderIds } from "@/features/sales/services/salesOrderService";
+import { progressText } from "@/features/sales/utils/salesOrderText";
 import { useLoad } from "@/hooks/useLoad";
 import { date, num } from "@/utils/format";
 
@@ -84,7 +85,7 @@ function OrderList({ lotId, search, exceptId, onPick }: { lotId: string; search:
                   meta={[
                     `đơn ${order.code}`,
                     order.pickupAt ? `giao ${date(order.pickupAt)}` : null,
-                    ...order.progress.map((p) => `đã giao ${num(p.delivered)}/${num(p.ordered, p.unitName)}`),
+                    progressText(order.progress),
                   ].filter(Boolean).join(" · ")}
                   badge={ofPlan.has(order.id) ? <Badge text="Đơn của kế hoạch thu hoạch" tone="success" /> : undefined}
                   onClick={() => onPick(order)}

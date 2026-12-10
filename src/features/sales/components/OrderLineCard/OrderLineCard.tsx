@@ -4,8 +4,8 @@ import { Button, Select } from "zmp-ui";
 
 import { Actions } from "@/components/Actions/Actions";
 import { NumberInput } from "@/components/NumberInput/NumberInput";
-import { lineFacts, withProduct } from "@/features/sales/utils/orderForm";
-import { money } from "@/utils/format";
+import { lineFacts, priceUnitName, withProduct } from "@/features/sales/utils/orderForm";
+import { money, num } from "@/utils/format";
 
 /**
  * Một dòng hàng của form tạo đơn: sản phẩm, đơn vị (Lồng, kg...), số lượng và đơn giá theo đơn vị đó. Chọn sản phẩm hoặc đổi đơn vị thì
@@ -24,6 +24,7 @@ export default function OrderLineCard({ index, line, products, owner, disabled, 
   const n = index + 1;
   const f = lineFacts(line, products);
   const unitName = f.unit?.name ?? "";
+  const priceUnit = priceUnitName(f.unit);
   const changedPrice = f.listPrice !== null && f.unitPrice !== null && f.unitPrice !== f.listPrice;
   return (
     <div className="line-item card">
@@ -35,11 +36,12 @@ export default function OrderLineCard({ index, line, products, owner, disabled, 
       {f.product && f.product.units.length > 1 && (
         <Select label="Đơn vị" value={line.unitId || undefined} closeOnSelect disabled={disabled}
           onChange={(v) => { const unit = f.product?.units.find((u) => u.unitId === String(v)); if (f.product && unit) onChange(withProduct(line, f.product, unit)); }}>
-          {f.product.units.map((u) => <Select.Option key={u.unitId} value={u.unitId} title={u.isBase ? u.name : `${u.name} (${String(u.factor).replace(".", ",")} kg)`} />)}
+          {f.product.units.map((u) => <Select.Option key={u.unitId} value={u.unitId} title={u.isBase ? u.name : `${u.name} (${u.estimatedCage ? "khoảng " : ""}${num(u.factor, "kg")})`} />)}
         </Select>
       )}
       <NumberInput decimal label={`Số lượng${unitName ? ` (${unitName})` : ""} (bắt buộc)`} value={line.quantity} disabled={disabled} onChange={(quantity) => onChange({ ...line, quantity })} />
-      <NumberInput label={`Đơn giá (đồng${unitName ? ` mỗi ${unitName}` : ""}, chưa thuế)`} value={line.unitPrice} disabled={disabled} onChange={(unitPrice) => onChange({ ...line, unitPrice })}
+      {f.unit?.estimatedCage && f.sold !== null && <p className="form__hint">Khoảng {num(f.sold, "kg")} ({num(f.unit.factor, "kg")} mỗi lồng). Kg bán thật cân ở cảng.</p>}
+      <NumberInput label={`Đơn giá (đồng${priceUnit ? ` mỗi ${priceUnit}` : ""}, chưa thuế)`} value={line.unitPrice} disabled={disabled} onChange={(unitPrice) => onChange({ ...line, unitPrice })}
         helperText={changedPrice ? `Giá niêm yết ${money(f.listPrice)}.${owner ? "" : " Giá khác cần Chủ HTX đồng ý."}` : undefined} />
       {f.amount > 0 && <p className="form__hint">Thành tiền {money(f.amount)}{f.vat > 0 ? ` · thuế GTGT${f.product?.salesVatRateName ? ` ${f.product.salesVatRateName}` : ""} ${money(f.vat)}` : ""}</p>}
       {canRemove && (

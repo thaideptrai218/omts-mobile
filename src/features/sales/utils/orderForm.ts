@@ -49,15 +49,32 @@ export function lineVat(amount: number, percent: number | null | undefined): num
   return Math.floor((amount * Math.round(percent * 100) + 5000) / 10000);
 }
 
+/** Bỏ dấu, chữ thường, để so tên đơn vị. */
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").trim().toLowerCase();
+
+/** Đơn vị Lồng, viết hoa hay thường, có dấu hay không. */
+export const isCageUnit = (name: string) => fold(name) === "long";
 
 /** Đơn vị của dòng mới: Lồng khi sản phẩm bán theo lồng (như bản web), không thì đơn vị gốc kg. */
 export const defaultUnit = (product: OrderProduct): OrderProductUnit | undefined =>
-  product.units.find((unit) => !unit.isBase && fold(unit.name) === "long") ?? product.units.find((unit) => unit.isBase) ?? product.units[0];
+  product.units.find((unit) => !unit.isBase && isCageUnit(unit.name)) ?? product.units.find((unit) => unit.isBase) ?? product.units[0];
 
-/** Giá niêm yết của một đơn vị: giá riêng của đơn vị, không có thì giá mỗi kg nhân số kg của đơn vị. */
+/** Thêm đơn vị Lồng ước tính cho sản phẩm bán theo kg mà chưa có đơn vị Lồng, khi biết một lồng khoảng mấy kg. */
+export function withEstimatedCage(product: OrderProduct, kgPerCage: number | null | undefined): OrderProduct {
+  const base = product.units.find((unit) => unit.isBase);
+  if (!base || !kgPerCage || kgPerCage <= 0 || product.units.some((unit) => isCageUnit(unit.name))) return product;
+  return { ...product, units: [...product.units, { unitId: `cage:${base.unitId}`, name: "Lồng", factor: kgPerCage, isBase: false, salePrice: base.salePrice, estimatedCage: true }] };
+}
+
+/** Giá niêm yết của một đơn vị: giá riêng của đơn vị, không có thì giá mỗi kg nhân số kg của đơn vị. Lồng ước tính thì vẫn là giá mỗi kg. */
 export const listPriceOf = (unit: OrderProductUnit, product: OrderProduct): number | null =>
-  unit.salePrice ?? (product.unitPrice == null ? null : Math.round(product.unitPrice * unit.factor));
+  unit.estimatedCage ? unit.salePrice ?? product.unitPrice : unit.salePrice ?? (product.unitPrice == null ? null : Math.round(product.unitPrice * unit.factor));
+
+/** Tên đơn vị mà đơn giá tính theo: lồng ước tính thì giá vẫn theo kg. */
+export const priceUnitName = (unit: OrderProductUnit | undefined) => (unit?.estimatedCage ? "kg" : unit?.name ?? "");
+
+/** Số lượng lưu vào đơn: lồng ước tính đổi ra kg (tới gam), đơn vị khác giữ nguyên. */
+const soldQuantity = (quantity: number, unit: OrderProductUnit | undefined) => (unit?.estimatedCage ? Math.round(quantity * unit.factor * 1000) / 1000 : quantity);
 
 /** Dòng mới chọn sản phẩm (hoặc đổi đơn vị): đơn giá về giá niêm yết của đơn vị đó, có dấu chấm nhóm nghìn ("2.000.000") cho dễ đọc. */
 export function withProduct(line: OrderDraftLine, product: OrderProduct, unit = defaultUnit(product)): OrderDraftLine {
@@ -70,8 +87,9 @@ export function lineFacts(line: OrderDraftLine, products: readonly OrderProduct[
   const product = products.find((p) => p.id === line.productId);
   const unit = product?.units.find((u) => u.unitId === line.unitId);
   const quantity = orderQuantity(line.quantity), unitPrice = orderPrice(line.unitPrice);
-  const amount = quantity !== null && unitPrice !== null ? lineAmount(quantity, unitPrice) : 0;
-  return { product, unit, quantity, unitPrice, listPrice: product && unit ? listPriceOf(unit, product) : null, amount, vat: lineVat(amount, product?.salesVatPercent) };
+  const sold = quantity === null ? null : soldQuantity(quantity, unit);
+  const amount = sold !== null && unitPrice !== null ? lineAmount(sold, unitPrice) : 0;
+  return { product, unit, quantity, sold, unitPrice, listPrice: product && unit ? listPriceOf(unit, product) : null, amount, vat: lineVat(amount, product?.salesVatPercent) };
 }
 
 /** Tiền của đơn: tiền hàng (chưa thuế), thuế GTGT bán ra theo thuế suất của từng sản phẩm, và khách cần trả = tiền hàng + thuế − giảm giá. */
@@ -105,8 +123,8 @@ export function validateOrder(draft: OrderDraft, products: readonly OrderProduct
   return "";
 }
 
-/** Thân gửi lên khi lưu; chỉ gọi sau khi `validateOrder` không báo lỗi. */
-export function buildOrderBody(draft: OrderDraft, decisions: OrderDecisions): SaveSalesOrder {
+/** Thân gửi lên khi lưu; chỉ gọi sau khi `validateOrder` không báo lỗi. Dòng đặt theo lồng ước tính gửi bằng kg. */
+export function buildOrderBody(draft: OrderDraft, products: readonly OrderProduct[], decisions: OrderDecisions): SaveSalesOrder {
   return {
     code: null,
     customerId: draft.walkIn ? null : draft.customer?.id ?? null,
@@ -116,14 +134,17 @@ export function buildOrderBody(draft: OrderDraft, decisions: OrderDecisions): Sa
     note: draft.note.trim() || null,
     discount: orderDiscount(draft.discount) ?? 0,
     discountDecidedByOwner: decisions.discount,
-    lines: draft.lines.map((line, index) => ({
-      productId: line.productId,
-      unitId: line.unitId,
-      quantity: orderQuantity(line.quantity) ?? 0,
-      unitPrice: orderPrice(line.unitPrice) ?? 0,
-      priceDecidedByOwner: decisions.lines.includes(index),
-      note: null,
-    })),
+    lines: draft.lines.map((line, index) => {
+      const f = lineFacts(line, products);
+      return {
+        productId: line.productId,
+        unitId: f.unit?.estimatedCage ? f.product?.units.find((unit) => unit.isBase)?.unitId ?? line.unitId : line.unitId,
+        quantity: f.sold ?? 0,
+        unitPrice: f.unitPrice ?? 0,
+        priceDecidedByOwner: decisions.lines.includes(index),
+        note: null,
+      };
+    }),
     deduplicationKey: draft.deduplicationKey,
   };
 }

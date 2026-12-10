@@ -1,6 +1,8 @@
 import type { LotOrderRefs, SalesOrderFilter, SalesOrderOptionPage, SalesOrderPage, SalesOrderSaved, SalesOrderView, SaveSalesOrder } from "@/features/sales/models/SalesOrder";
-import type { OrderProduct } from "@/features/sales/models/SalesProduct";
+import type { OrderProduct, SalesProduct } from "@/features/sales/models/SalesProduct";
 
+import { listSalesProducts } from "@/features/sales/services/salesService";
+import { withEstimatedCage } from "@/features/sales/utils/orderForm";
 import { api } from "@/services/httpClient";
 
 /** Trạng thái của đơn (`StatusIds.SalesOrder` của backend). */
@@ -40,6 +42,14 @@ export const getSalesOrder = (id: string) => api<SalesOrderView>(`/api/sales-ord
  */
 export const createSalesOrder = (body: SaveSalesOrder) => api<SalesOrderSaved>("/api/sales-orders", { method: "POST", body });
 
-/** Sản phẩm đang bán kèm đơn vị và giá niêm yết, để chọn khi tạo đơn. */
-export const listOrderProducts = () =>
-  api<OrderProduct[]>("/api/products").then((rows) => rows.filter((product) => product.statusId === PRODUCT_IN_USE && product.units.length > 0));
+/**
+ * Sản phẩm đang bán kèm đơn vị và giá niêm yết, để chọn khi tạo đơn; sản phẩm chưa có đơn vị Lồng được thêm Lồng ước tính để vẫn đặt theo lồng.
+ * Số kg mỗi lồng chỉ Chủ HTX đọc được; không đọc được thì sản phẩm đó đặt theo kg như cũ.
+ */
+export async function listOrderProducts(): Promise<OrderProduct[]> {
+  const [rows, cages] = await Promise.all([api<OrderProduct[]>("/api/products"), listSalesProducts(true).catch((): SalesProduct[] => [])]);
+  const kgPerCage = new Map(cages.map((product) => [product.id, product.kgPerCage]));
+  return rows
+    .filter((product) => product.statusId === PRODUCT_IN_USE && product.units.length > 0)
+    .map((product) => withEstimatedCage(product, kgPerCage.get(product.id)));
+}

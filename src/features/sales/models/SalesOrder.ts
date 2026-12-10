@@ -1,7 +1,7 @@
 import type { Paged } from "@/models/Pagination";
 
-/** Đã giao bao nhiêu trên số đã đặt, theo từng đơn vị ("60/100 kg"). */
-export type OrderProgress = { unitName: string; ordered: number; delivered: number };
+/** Đã giao bao nhiêu trên số đã đặt, theo từng đơn vị ("60/100 kg"). `orderedCages`: số đặt quy ra lồng; null khi không biết một lồng mấy kg, hoặc backend cũ không trả. */
+export type OrderProgress = { unitName: string; ordered: number; delivered: number; orderedCages?: number | null };
 
 /** Một đơn hàng để gắn vào phiếu cân (`GET api/sales-orders`): chỉ các trường màn chọn đơn dùng. */
 export type SalesOrderOption = {
@@ -56,7 +56,11 @@ export type SalesOrderLine = {
   productCode: string;
   productName: string;
   unitName: string;
+  /** Số kg của một đơn vị: 1 khi đơn vị là kg. */
+  factor: number;
   quantity: number;
+  /** Số kg ước tính một lồng của sản phẩm; null khi không biết. */
+  kgPerCage?: number | null;
   unitPrice: number;
   listPrice: number;
   amount: number;
@@ -90,6 +94,8 @@ export type SalesOrderView = {
   lines: SalesOrderLine[];
   progress: OrderProgress[];
   invoices: { id: string; code: string; invoicedAt: string; total: number; statusId: number; status: string }[];
+  /** Việc người đang xem làm được với đơn lúc này; có "PlanHarvest" là lập được kế hoạch thu hoạch (Chủ HTX, đơn còn mở). */
+  allowedActions: string[];
   cancelReason: string | null;
   rowVersion: string;
 };
