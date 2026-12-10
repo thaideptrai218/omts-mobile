@@ -8,6 +8,12 @@ export type CustomerType = "Individual" | "Company";
 
 export type Gender = "Male" | "Female" | "Other";
 
+/**
+ * Người mua trên hóa đơn điện tử: Organization (doanh nghiệp, tổ chức) cần tên, mã số thuế, email và địa chỉ; Individual (cá nhân)
+ * cần tên và địa chỉ, mã số thuế cá nhân và email không bắt buộc; Consumer (người tiêu dùng) không ghi gì.
+ */
+export type InvoiceBuyerType = "Organization" | "Individual" | "Consumer";
+
 /** Lọc trạng thái của danh sách; mặc định Đang dùng (đúng như các ô chọn khách hàng). */
 export type CustomerStatusFilter = "InUse" | "Discontinued" | "All";
 
@@ -76,7 +82,12 @@ export type LinkedTraderAccount = {
   displayName: string;
 };
 
-/** `GET api/customers/{id}`: hồ sơ đầy đủ, kể cả số CCCD (chỉ có ở màn chi tiết) và số nợ hiện tại. */
+/**
+ * `GET api/customers/{id}`: hồ sơ đầy đủ, kể cả mã số thuế cá nhân (chỉ có ở màn chi tiết) và số nợ hiện tại. `provinceCode`,
+ * `wardCode` là mã của danh mục đơn vị hành chính (null khi tên chỉ là chữ cũ chưa khớp danh mục). `companyName` chỉ có với người
+ * mua Organization; `invoiceName` là tên trên hóa đơn của mọi loại người mua. Khi `invoiceAddressSameAsContact` thì các ô địa chỉ
+ * hóa đơn để trống và địa chỉ liên hệ là địa chỉ hóa đơn.
+ */
 export type CustomerView = {
   id: string;
   name: string;
@@ -103,7 +114,7 @@ export type CustomerView = {
   ward: string | null;
   companyName: string | null;
   taxCode: string | null;
-  identityNumber: string | null;
+  personalTaxId: string | null;
   bankBin: string | null;
   bankName: string | null;
   bankAccountNumber: string | null;
@@ -112,11 +123,24 @@ export type CustomerView = {
   createdBy: string | null;
   /** Đã có hóa đơn, phiếu thu, điều chỉnh, yêu cầu mua hoặc tài khoản: chỉ ngừng dùng được, không xóa. */
   isUsed: boolean;
+  provinceCode: number | null;
+  wardCode: number | null;
+  invoiceBuyerType: InvoiceBuyerType;
+  invoiceName: string | null;
+  invoiceAddressSameAsContact: boolean;
+  invoiceProvinceCode: number | null;
+  invoiceProvinceName: string | null;
+  invoiceWardCode: number | null;
+  invoiceWardName: string | null;
+  invoiceStreet: string | null;
+  invoiceEmail: string | null;
 };
 
 /**
  * Thân `POST api/customers` và `PUT api/customers/{id}`. Lưu là thay toàn bộ hồ sơ: trường để trống bị xóa, nên form
  * luôn gửi đủ mọi trường. Mã để trống thì hệ thống tự đặt (thêm mới) hoặc giữ mã cũ (sửa).
+ * `provinceCode`, `wardCode` (và mã của địa chỉ hóa đơn) chỉ gửi lại khi tên tỉnh, phường không đổi; có mã phường thì phải có mã tỉnh.
+ * Bỏ `invoiceBuyerType` là cách lưu của app cũ: có `companyName` thì người mua là Organization với địa chỉ liên hệ, không cần email.
  */
 export type SaveCustomer = {
   name: string;
@@ -135,9 +159,20 @@ export type SaveCustomer = {
   ward: string | null;
   companyName: string | null;
   taxCode: string | null;
-  identityNumber: string | null;
   bankBin: string | null;
   bankAccountNumber: string | null;
+  provinceCode: number | null;
+  wardCode: number | null;
+  invoiceBuyerType?: InvoiceBuyerType;
+  invoiceName: string | null;
+  personalTaxId: string | null;
+  invoiceAddressSameAsContact: boolean;
+  invoiceProvinceCode: number | null;
+  invoiceProvinceName: string | null;
+  invoiceWardCode: number | null;
+  invoiceWardName: string | null;
+  invoiceStreet: string | null;
+  invoiceEmail: string | null;
 };
 
 /** Trả về khi lưu hồ sơ (MSG-GEN-05). */
@@ -170,7 +205,7 @@ export type CustomerSettings = {
   rowVersion: string;
 };
 
-/** Một ngân hàng của `GET api/banks` (API này chỉ mở cho Chủ HTX). */
+/** Một ngân hàng của `GET api/banks` (mọi tài khoản nhân viên đọc được). */
 export type Bank = {
   bin: string;
   shortName: string;
@@ -191,15 +226,22 @@ export type CustomerDraft = {
   address: string;
   province: string;
   ward: string;
-  companyName: string;
-  taxCode: string;
-  identityNumber: string;
   bankBin: string;
   bankAccountNumber: string;
   note: string;
+  /** Thông tin xuất hóa đơn; `invoiceName` là tên đơn vị (Organization) hoặc họ tên (Individual). */
+  invoiceBuyerType: InvoiceBuyerType;
+  invoiceName: string;
+  taxCode: string;
+  personalTaxId: string;
+  invoiceEmail: string;
+  invoiceSameAsContact: boolean;
+  invoiceStreet: string;
+  invoiceWard: string;
+  invoiceProvince: string;
 };
 
-/** Những gì form tải trước khi mở: hồ sơ (khi sửa), cài đặt trường bắt buộc, danh sách ngân hàng (null khi không đọc được). */
+/** Những gì form tải trước khi mở: hồ sơ (khi sửa), cài đặt trường bắt buộc, danh sách ngân hàng (null khi không tải được). */
 export type CustomerFormData = {
   customer: CustomerView | null;
   settings: CustomerSettings;

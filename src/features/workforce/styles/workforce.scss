@@ -30,6 +30,14 @@
   font-weight: 700;
 }
 
+/* Nhãn của một nhóm chip trong form (ví dụ "Công việc ươm"), cùng cỡ với nhãn ô nhập. */
+.plan-form__label {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 700;
+}
+
 /* Ô chọn tháng, chọn giờ: nhãn nằm trên, cả khung bấm được, chữ lớn. */
 .native-picker {
   display: grid;

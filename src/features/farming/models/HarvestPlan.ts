@@ -62,7 +62,7 @@ export type HarvestPlanLine = {
 export type HarvestLineWorkPlan = {
   id: string;
   code: string;
-  /** Staffing (chưa đủ người), Ready (đủ người), Locked (đã chốt lịch), InProgress, Completed, Cancelled. */
+  /** Staffing (chưa đủ người), Ready (đủ người), Locked (đã chốt người), InProgress, Completed, Cancelled. */
   status: string;
   requiredPeople: number;
   present: number;
@@ -129,8 +129,8 @@ export type HarvestPlansToHarvest = { plans: HarvestPlan[] };
 
 export type HarvestPlanSaved = { plan: HarvestPlan; message: string; messageCode: string };
 
-/** Nút chuyển trạng thái trên điện thoại; `confirm` là "Chốt kế hoạch" của Chủ HTX, các bước khác chỉ còn cho kế hoạch cũ. */
-export type HarvestPlanStep = "confirm" | "receive" | "hand-over" | "finish";
+/** Một bè còn thiếu người khi chốt kế hoạch (chi tiết `plans` của lỗi CONFIRM_SHORT): kế hoạch ngày làm của bè, số người cần, đã có và còn thiếu. */
+export type ShortWorkDayPlan = { planId: string; planCode: string; raftCode: string | null; required: number; present: number; missing: number };
 
 /** Luống của một bè khi lập kế hoạch: còn trống, đang chờ trong kế hoạch khác, hoặc đã thu trong chu kỳ. */
 export type EligibleLane = { laneId: string; laneNumber: number; state: "Free" | "InAnotherPlan" | "Harvested"; planCode: string | null };
@@ -235,13 +235,15 @@ export type HarvestCrewMember = { id: string; code: string | null; name: string;
 export type HarvestCrewSuggestions = { raftId: string; raftCode: string; date: string; employees: HarvestCrewMember[] };
 
 /**
- * Form ghi nhận thu một bè theo kế hoạch: luống thu (ít nhất một), luống thu hết (chọn luống là "Thu hết" sẵn; bỏ dấu khi luống còn hàu, backend tự ghi
- * phần thu khi luống thu hết), số lồng nguyên bắt buộc (lồng vơi vẫn tính là 1 lồng), người thu và ảnh (0 đến 3) không bắt buộc. Không có phần trăm
- * từng luống và không có kg ước tính: kg thật là số cân từng lồng.
+ * Form ghi nhận thu một bè theo kế hoạch: luống thu (ít nhất một), luống thu hết (chọn luống là "Thu hết" sẵn; backend tự ghi phần còn lại của luống thu hết),
+ * "% đã thu trong chuyến này" bắt buộc cho mỗi luống chưa thu hết, số lồng nguyên bắt buộc (lồng vơi vẫn tính là 1 lồng), người thu và ảnh (0 đến 3) không
+ * bắt buộc. Không có kg ước tính: kg thật là số cân từng lồng.
  */
 export type PlanHarvestDraft = {
   lanes: number[];
   finished: number[];
+  /** Phần trăm đã thu trong chuyến của từng luống chưa thu hết, chữ người dùng gõ. */
+  percents: Record<number, string>;
   cageCount: string;
   crew: string[];
   photos: Blob[];

@@ -98,6 +98,8 @@ const ROLE_NAME: Record<string, string> = {
   "Zone Manager": "Quản lý vùng",
   "Zone manager": "Quản lý vùng",
   Staff: "Nhân viên",
+  // Vai trò cố định của nhân viên làm thời vụ (FixedRoles.Employee, quyết định 25/11/2026).
+  Employee: "Nhân viên",
   Worker: "Nhân công",
   Viewer: "Người xem",
   "Sales Staff": "Nhân viên bán hàng",

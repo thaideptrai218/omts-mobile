@@ -32,7 +32,7 @@ function summaryFacts(s: CycleSummary): [string, ReactNode][] {
     ["Số ngày nuôi", num(s.daysOfFarming, "ngày")],
     ["Giống đã thả", versus(`${num(s.seedHung, unit)} trong ${num(s.seedingSessionCount, "phiên")}`, s.expectedSeedQuantity === null ? null : num(s.expectedSeedQuantity, unit))],
     ["Đã thu hoạch", versus(`khoảng ${num(s.kgHarvested, "kg")} trong ${num(s.harvestLotCount, "lô")}`, s.targetYieldKg === null ? null : num(s.targetYieldKg, "kg"))],
-    ["Lần thu cuối", versus(s.lastHarvestDate ? date(s.lastHarvestDate) : "chưa thu", s.expectedHarvestDate ? date(s.expectedHarvestDate) : null)],
+    ["Lần thu cuối", s.lastHarvestDate ? date(s.lastHarvestDate) : "Chưa thu"],
     ["Đánh giá", s.assessment],
   ];
 }
@@ -66,7 +66,7 @@ export default function CyclePage() {
   const startEdit = (cycle: CycleView) => { setDraft(cycleDraftOf(cycle)); setError(""); setMode("edit"); };
 
   const saveEdit = async (cycle: CycleView) => {
-    const problem = cycleDraftError(draft) || (draft.startDate ? "" : "Chọn ngày bắt đầu nuôi.");
+    const problem = cycleDraftError(draft, cycle);
     setError(problem);
     if (problem || busy) return;
     const saved = await run(() => editCycle(cycle, draft), "Đã lưu chu kỳ nuôi.");
@@ -123,7 +123,7 @@ export default function CyclePage() {
       <Loadable data={loaded} error={data.error} reload={() => void data.reload()}>
         {({ cycle, summary }) =>
           mode === "edit" ? (
-            <CycleForm draft={draft} error={error} busy={busy} onChange={(d) => { setDraft(d); setError(""); }} />
+            <CycleForm cycle={cycle} draft={draft} error={error} busy={busy} onChange={(d) => { setDraft(d); setError(""); }} />
           ) : mode === "close" && preview ? (
             <>
               <p className="form__intro">Chu kỳ sẽ đóng hôm nay. Xem lại tổng kết rồi ghi đánh giá.</p>
@@ -144,9 +144,11 @@ export default function CyclePage() {
             <>
               <Facts items={[
                 ["Trạng thái", <CycleBadge key="status" cycle={cycle} />],
+                ["Loại hàu nuôi", cycle.productName],
                 ["Bắt đầu nuôi", date(cycle.startDate)],
                 ["Ngày đóng", cycle.closeDate ? date(cycle.closeDate) : null],
                 ["Thả giống xong", cycle.seedingCompletedOn ? date(cycle.seedingCompletedOn) : "Chưa đánh dấu"],
+                ["Ghi chú", cycle.note],
               ]} />
               <Section title={cycle.closeDate ? "Tổng kết chu kỳ" : "Tổng kết nếu đóng hôm nay"}>
                 <Facts items={summaryFacts(summary)} />

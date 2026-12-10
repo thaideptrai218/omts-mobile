@@ -1,4 +1,4 @@
-import type { WaterThresholds } from "@/features/farming/models/WaterMeasurement";
+import type { SetWaterThresholds, WaterThresholds } from "@/features/farming/models/WaterMeasurement";
 import { useState } from "react";
 import { Button, Sheet, useNavigate, useParams } from "zmp-ui";
 
@@ -121,6 +121,7 @@ function ZoneDetailPage() {
                 items={[
                   ["Ngưỡng pH", range(t.thresholds.phMin, t.thresholds.phMax, "")],
                   ["Ngưỡng độ mặn", range(t.thresholds.salinityMin, t.thresholds.salinityMax, "‰")],
+                  ["Ngưỡng nhiệt độ", range(t.thresholds.temperatureMin ?? null, t.thresholds.temperatureMax ?? null, "°C")],
                 ]}
               />
               <Actions>
@@ -196,7 +197,32 @@ function range(min: number | null, max: number | null, unit: string) {
   return `${num(min)} – ${num(max)}${unit ? ` ${unit}` : ""}`;
 }
 
-/** Sửa ngưỡng pH, độ mặn của một vùng. Số đo ngoài ngưỡng sẽ báo cảnh báo (MSG27). */
+type Pair = [number | null, number | null];
+
+/** Đúng tối đa 2 chữ số sau dấu phẩy, như cột ngưỡng của backend. */
+const twoDecimals = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+
+/**
+ * Đọc một cặp ngưỡng theo quy tắc của backend (WaterThresholdRules, BR-WATER-03): có cả số thấp nhất và cao nhất, hoặc để trống cả
+ * hai; mỗi số từ 0 đến `limit`, tối đa 2 chữ số sau dấu phẩy; số thấp nhất nhỏ hơn số cao nhất. Trả câu báo lỗi khi sai.
+ */
+function readPair(lowText: string, highText: string, name: string, limit: number, unit: string): Pair | string {
+  const low = parseNumber(lowText);
+  const high = parseNumber(highText);
+  const shown = `Ngưỡng ${name} (từ 0 đến ${limit}${unit}, tối đa 2 chữ số sau dấu phẩy)`;
+  if ((lowText.trim() && low === null) || (highText.trim() && high === null)) return MESSAGES.MSG01(shown);
+  if (low === null && high === null) return [null, null];
+  if (low === null || high === null) return `Ngưỡng ${name}: nhập đủ cả số thấp nhất và số cao nhất, hoặc để trống cả hai nếu không cần kiểm tra.`;
+  const valid = (n: number) => n >= 0 && n <= limit && twoDecimals(n);
+  if (!valid(low) || !valid(high)) return MESSAGES.MSG01(shown);
+  if (low >= high) return `Ngưỡng ${name}: số thấp nhất phải nhỏ hơn số cao nhất.`;
+  return [low, high];
+}
+
+/**
+ * Sửa ngưỡng pH, độ mặn, nhiệt độ của một vùng (WATER-04). Số đo ngoài ngưỡng sẽ báo cảnh báo (MSG27). Lưu là thay cả ba cặp:
+ * cặp để trống là bỏ kiểm tra chỉ số đó.
+ */
 function ThresholdSheet({
   visible,
   initial,
@@ -208,33 +234,51 @@ function ThresholdSheet({
   initial: WaterThresholds;
   busy: boolean;
   onClose: () => void;
-  onSave: (value: WaterThresholds) => Promise<boolean>;
+  onSave: (value: SetWaterThresholds) => Promise<boolean>;
 }) {
-  const text = (n: number | null) => (n === null ? "" : String(n).replace(".", ","));
+  const text = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n).replace(".", ","));
   const [phMin, setPhMin] = useState(text(initial.phMin));
   const [phMax, setPhMax] = useState(text(initial.phMax));
   const [salMin, setSalMin] = useState(text(initial.salinityMin));
   const [salMax, setSalMax] = useState(text(initial.salinityMax));
+  const [tempMin, setTempMin] = useState(text(initial.temperatureMin));
+  const [tempMax, setTempMax] = useState(text(initial.temperatureMax));
   const [error, setError] = useState("");
 
   const save = async () => {
-    const value = { phMin: parseNumber(phMin), phMax: parseNumber(phMax), salinityMin: parseNumber(salMin), salinityMax: parseNumber(salMax) };
-    if ((value.phMin !== null && value.phMax !== null && value.phMin >= value.phMax) || (value.salinityMin !== null && value.salinityMax !== null && value.salinityMin >= value.salinityMax)) {
-      setError("Giá trị nhỏ nhất phải nhỏ hơn giá trị lớn nhất.");
+    const problems: string[] = [];
+    const pair = (low: string, high: string, name: string, limit: number, unit: string): Pair => {
+      const read = readPair(low, high, name, limit, unit);
+      if (typeof read === "string") {
+        problems.push(read);
+        return [null, null];
+      }
+      return read;
+    };
+    const [phLow, phHigh] = pair(phMin, phMax, "pH", 14, "");
+    const [salLow, salHigh] = pair(salMin, salMax, "độ mặn", 50, " ‰");
+    const [tempLow, tempHigh] = pair(tempMin, tempMax, "nhiệt độ", 45, " °C");
+    if (problems.length > 0) {
+      setError(problems[0]);
       return;
     }
     setError("");
+    const value = { phMin: phLow, phMax: phHigh, salinityMin: salLow, salinityMax: salHigh, temperatureMin: tempLow, temperatureMax: tempHigh };
     if (await onSave(value)) onClose();
   };
 
   return (
     <Sheet visible={visible} onClose={onClose} autoHeight mask handler swipeToClose title="Ngưỡng chỉ số nước">
       <div className="sheet-form form">
-        <p className="form__intro">Số đo nằm ngoài khoảng này sẽ được đánh dấu vượt ngưỡng và gửi cảnh báo.</p>
+        <p className="form__intro">
+          Số đo nằm ngoài khoảng này sẽ được đánh dấu vượt ngưỡng và gửi cảnh báo. Mỗi chỉ số nhập đủ hai số, hoặc để trống cả hai nếu không cần kiểm tra.
+        </p>
         <NumberInput decimal label="pH thấp nhất" value={phMin} onChange={setPhMin} disabled={busy} />
         <NumberInput decimal label="pH cao nhất" value={phMax} onChange={setPhMax} disabled={busy} />
         <NumberInput decimal label="Độ mặn thấp nhất (‰)" value={salMin} onChange={setSalMin} disabled={busy} />
         <NumberInput decimal label="Độ mặn cao nhất (‰)" value={salMax} onChange={setSalMax} disabled={busy} />
+        <NumberInput decimal label="Nhiệt độ thấp nhất (°C)" value={tempMin} onChange={setTempMin} disabled={busy} />
+        <NumberInput decimal label="Nhiệt độ cao nhất (°C)" value={tempMax} onChange={setTempMax} disabled={busy} />
         <FormError text={error} />
         <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void save()}>
           Lưu ngưỡng

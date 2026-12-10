@@ -1,7 +1,7 @@
 import type { FarmingWarning } from "@/features/farming/models/FarmingWarning";
 import type { ZoneRef } from "@/features/farming/models/Zone";
 
-// Bè (FARM-04). Một bè chỉ còn số hàng: không lưu chiều dài, mốc hay sơ đồ từng hàng.
+// Bè (FARM-04). Một bè có số hàng và kích thước (chiều dài, chiều rộng tính bằng mét); app không lưu mốc hay sơ đồ từng hàng.
 
 /** Một hàng của bè: Đang dùng hoặc Đã gỡ (hàng gỡ khỏi cuối bè giữ số và dữ liệu cũ, BR-FARM-04). */
 export type LaneView = {
@@ -56,6 +56,11 @@ export type RaftView = {
   /** Tiền vật tư đã dùng trên bè, theo giá mua gần nhất của từng vật tư (BR-FARM-05). */
   materialCost: number | null;
   rowVersion: string | null;
+  /** Chiều dài (dọc theo dây) và chiều rộng (ngang qua các hàng) tính bằng mét; null với bè cũ chỉ có `size` dạng chữ khác "24 m x 10 m". */
+  lengthM?: number | null;
+  widthM?: number | null;
+  /** Diện tích mặt bè (m²), máy chủ tính từ chiều dài và chiều rộng. */
+  areaM2?: number | null;
 };
 
 /** Kết quả thêm, sửa bè hoặc đổi ảnh bè (FARM-04.0 bước 6). */
@@ -69,14 +74,18 @@ export type RaftSaved = {
 
 /**
  * Thêm hoặc sửa bè. Mã, kích thước và số hàng (1 đến 200) bắt buộc; tọa độ không bắt buộc nhưng phải có cả hai. Sửa số hàng thì
- * backend gỡ các hàng cuối hoặc dùng lại hàng đã gỡ.
+ * backend gỡ các hàng cuối hoặc dùng lại hàng đã gỡ. Kích thước gửi bằng `lengthM` và `widthM` (mét, cả hai cùng có: dài 1 đến
+ * 500, rộng 1 đến 200, tối đa 2 chữ số sau dấu phẩy); khi đó máy chủ bỏ qua `size` và tự ghi "{dài} m x {rộng} m". Hai số đều null
+ * là cách gửi cũ: chỉ có `size` dạng chữ, dùng khi sửa bè cũ mà chưa nhập số đo.
  */
 export type SaveRaft = {
   code: string;
   latitude: number | null;
   longitude: number | null;
   location: string | null;
-  size: string;
+  size: string | null;
+  lengthM: number | null;
+  widthM: number | null;
   conditionNotes: string | null;
   laneCount: number;
   rowVersion?: string | null;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@/services/errors";
-import { errorText } from "@/utils/errorText";
+import { errorText, lockStepWording } from "@/utils/errorText";
 
 /** Lỗi nghiệp vụ MSG-GEN-09: mã cũ MSG61, lý do ở `reasonCode`, câu tiếng Việt ở `detail`. */
 const business = (reasonCode: string, detail: string, extra: Record<string, unknown> = {}) =>
@@ -94,12 +94,114 @@ describe("errorText for work-day plan reasons", () => {
     expect(errorText(business("WRONG_PLAN", "Wrong"))).toContain("kế hoạch khác");
   });
 
-  it("asks the manager to lock the plan first or reopen it", () => {
-    expect(errorText(business("PLAN_NOT_LOCKED", "x"))).toContain("Hãy chốt lịch trước");
-    expect(errorText(business("PLAN_LOCKED", "x"))).toContain("mở lại lịch");
+  it("asks the manager to lock the people first or unlock them, with the app's names of the steps", () => {
+    expect(errorText(business("PLAN_NOT_LOCKED", "x"))).toContain("Hãy chốt người trước");
+    expect(errorText(business("PLAN_NOT_LOCKED", "x"))).toContain("bắt đầu ngày làm (mở mã vào ca)");
+    expect(errorText(business("PLAN_LOCKED", "x"))).toContain("bỏ chốt người");
+    expect(errorText(business("CONFIRM_SHORT", "x"))).toContain("chốt người");
+  });
+
+  it("renames the lock step in a server sentence it shows as it is", () => {
+    const detail = "Chưa chốt được kế hoạch: yêu cầu mua YC000001 chưa được nhận đơn. Khi mọi bè đã đủ người (hoặc đã chốt lịch), hãy mở yêu cầu ở màn Đặt hàng.";
+    expect(errorText(business("REQUEST_NOT_ACCEPTED", detail))).toContain("(hoặc đã chốt người)");
+    expect(lockStepWording("Kế hoạch KNL1 đã chốt lịch. Hãy mở lại lịch để thêm người. Chốt lịch xong. Lịch đã chốt."))
+      .toBe("Kế hoạch KNL1 đã chốt người. Hãy bỏ chốt người để thêm người. Chốt người xong. Đã chốt người.");
+  });
+
+  it("names the buttons that open an attendance session", () => {
+    expect(errorText(business("NO_OPEN_SESSION", "x"))).toContain("Bắt đầu ngày làm");
   });
 
   it("names the Accept field of an invalid answer", () => {
     expect(errorText(new ApiError(400, "MSG01", "x", { field: "Accept" }))).toContain("Câu trả lời");
+  });
+});
+
+describe("errorText for the newer backend codes", () => {
+  const api = (status: number, code: string, detail: string, extra: Record<string, unknown> = {}) => new ApiError(status, code, detail, extra);
+
+  it("shows the server's Vietnamese sentence, or builds it from the parameters", () => {
+    const detail = "Lô L-B01-0212 chỉ còn 120 kg, không thể lấy 150 kg. Hãy giảm số kg hoặc chọn thêm lô khác.";
+    expect(errorText(api(409, "MSG-SALE-25", detail))).toBe(detail);
+    expect(errorText(api(409, "MSG-SALE-25", "Lot has not enough kg", { parameters: { lot_code: "L-B01-0212", available_kg: 120.5, requested_kg: 150 } })))
+      .toBe("Lô L-B01-0212 chỉ còn 120,5 kg, không thể lấy 150 kg. Hãy giảm số kg hoặc chọn thêm lô khác.");
+  });
+
+  it("translates the English sales invoice messages with their parameters", () => {
+    expect(errorText(api(409, "MSG-SALE-20", "Invoice HD001 has a sales return", { parameters: { invoice_code: "HD001" } })))
+      .toBe("Hóa đơn HD001 đã có phiếu trả hàng nên không sửa hay hủy được.");
+    expect(errorText(api(409, "MSG-SALE-17", "After this cancellation…", {
+      confirmationField: "confirmOwedBack", customerName: "Anh Ba", owedBackAmount: 250000, parameters: { action: "cancellation" },
+    }))).toBe("Sau khi hủy hóa đơn, HTX sẽ nợ lại Anh Ba 250.000 đ. Kế toán sẽ trả lại số tiền này hoặc trừ vào các hóa đơn sau. Cần xác nhận lại trước khi lưu.");
+  });
+
+  it("names the order status in Vietnamese instead of the English name inside the server sentence", () => {
+    const detail = "Đơn đặt hàng DH000012 đang ở trạng thái Completed nên không lập thêm hóa đơn được.";
+    expect(errorText(api(409, "MSG-ORDER-05", detail, { parameters: { order_code: "DH000012", status: "Completed" } })))
+      .toBe("Đơn đặt hàng DH000012 đang ở trạng thái Hoàn thành nên không lập thêm hóa đơn được.");
+  });
+
+  it("names the employees still checked in before a record is completed", () => {
+    const error = api(409, "MSG-LABOR-37", "Lan, Minh not checked out yet.", {
+      reasonCode: "ATTENDANCE_OPEN", employees: [{ id: "1", code: "NV1", name: "Lan", checkedIn: true }, { id: "2", code: "NV2", name: "Minh", checkedIn: false }],
+    });
+    expect(errorText(error)).toBe("Lan, Minh chưa chấm công ra. Hãy chấm công ra cho họ trước khi hoàn tất, hoặc Chủ HTX hoàn tất kèm lý do.");
+  });
+
+  it("explains a lot that cannot be published from its missing items", () => {
+    const error = api(409, "MSG-TRACE-01", "Harvest lot L1 cannot be published yet", {
+      lotCode: "L1", missing: [{ kind: "NoSeedingSession", laneNumber: 2, seedLotCodes: [], zoneCode: null }],
+    });
+    expect(errorText(error)).toBe("Lô thu hoạch L1 chưa công bố được nguồn gốc. Luống 2 chưa có phiên thả giống trong chu kỳ này.");
+  });
+
+  it("names the item, the unit and the used quantities of a corrected receipt line", () => {
+    const error = api(400, "MSG-PURCHASE-10", "Giống hàu: the quantity cannot be less than 120 con (100 seeded, 20 returned).", {
+      field: "Line 1", minQuantity: 120, seededQuantity: 100, returnedQuantity: 20,
+    });
+    expect(errorText(error)).toBe("Giống hàu: số lượng không được nhỏ hơn 120 con (đã thả giống 100 con, đã trả nhà cung cấp 20 con).");
+  });
+
+  it("shows the server sentence of a seeding plan refusal, which names the raft and the batch", () => {
+    const detail = "Bè B01 đang nuôi Hàu Thái, còn đợt ươm U001 là Hàu ta. Bè chỉ nhận giống cùng loại hàu.";
+    expect(errorText(business("BATCH_OTHER_KIND", detail))).toBe(detail);
+    expect(errorText(business("NO_FREE_LANE", "No lane"))).toContain("không còn luống nào");
+    const mismatch = "Kế hoạch KNL000003 là kế hoạch Thả giống, không phải kế hoạch Thu hoạch.";
+    expect(errorText(business("PLAN_MISMATCH", mismatch))).toBe(mismatch);
+  });
+
+  it("lists the purchase requests that keep a harvest plan from being confirmed", () => {
+    expect(errorText(business("REQUEST_NOT_ACCEPTED", "Not accepted", { requestCodes: ["YCM000001", "YCM000002"] })))
+      .toContain("yêu cầu mua YCM000001, YCM000002 chưa được nhận đơn");
+  });
+
+  it("says whether the lane percent left is for seeding or for harvesting", () => {
+    const lane = (hint: string) => errorText(api(400, "MSG01", "Lane percent is missing or invalid.", { field: "LanePercent", hint, laneNumber: 2, remainingPercent: 40.5 }));
+    expect(lane("Làn 2 còn 40.5% có thể thả thêm.")).toBe("Luống 2 chỉ còn 40,5% có thể thả thêm. Sửa phần trăm của luống này rồi lưu lại.");
+    expect(lane("Làn 2 còn 40.5% có thể thu thêm.")).toBe("Luống 2 chỉ còn 40,5% có thể thu thêm. Sửa phần trăm của luống này rồi lưu lại.");
+  });
+
+  it("names the raft and the supplier lot code of a line in words that fit a receipt and a harvest plan", () => {
+    const invalid = (field: string) => errorText(new ApiError(400, "MSG01", "Invalid", { field }));
+    expect(invalid("Line 2 raft")).toContain("Dòng 2: bè (phải là bè đang dùng");
+    expect(invalid("Line 1 VAT rate")).toContain("Dòng 1: thuế suất GTGT");
+    expect(invalid("Line 3 supplier lot code")).toContain("Dòng 3: mã lô của nhà cung cấp");
+  });
+
+  it("names the water indicators whose minimum is not below the maximum, under the new and the old code", () => {
+    const fields = { field: "pH minimum", fields: ["pH minimum", "Temperature minimum"] };
+    const text = "Giá trị thấp nhất của pH và nhiệt độ phải nhỏ hơn giá trị cao nhất. Ngưỡng chưa được lưu; vui lòng sửa lại.";
+    expect(errorText(api(400, "MSG-WATER-05", "The minimum of pH and temperature…", fields))).toBe(text);
+    expect(errorText(api(400, "MSG28", "The minimum of pH and temperature…", fields))).toBe(text);
+  });
+
+  it("shows the server sentence when no job type holds the kind of a new plan", () => {
+    const detail = "Chưa có loại công việc \"Thả giống\" đang sử dụng. Hãy thêm hoặc dùng lại loại công việc này trong Lao động rồi chọn nhân công.";
+    expect(errorText(business("JOB_TYPE_MISSING", detail, { parameters: { job_name: "Thả giống" } }))).toBe(detail);
+    expect(errorText(business("JOB_TYPE_MISSING", "No job type", { parameters: { job_name: "Thả giống" } }))).not.toContain("xác nhận người");
+  });
+
+  it("asks a signed-out device to link the account again", () => {
+    expect(errorText(api(403, "ZALO_DEVICE_REVOKED", "This device was signed out"))).toBe("Thiết bị này đã bị đăng xuất. Bấm Liên kết tài khoản để vào lại.");
   });
 });

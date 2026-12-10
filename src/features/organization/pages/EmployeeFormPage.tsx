@@ -11,6 +11,7 @@ import { Section } from "@/components/Section/Section";
 import { useLoad } from "@/hooks/useLoad";
 import { isApiError } from "@/services/errors";
 import { errorText } from "@/utils/errorText";
+import { todayIso } from "@/utils/format";
 import { MESSAGES } from "@/constants/messages";
 import { createEmployee, getEmployee, lookupZones, updateEmployee } from "@/features/organization/services/organizationService";
 
@@ -20,6 +21,8 @@ function formFrom(e: EmployeeView | null): Form {
   return {
     fullName: e?.fullName ?? "",
     employeeType: e?.employeeType ?? null,
+    // Ngày loại mới bắt đầu, mặc định hôm nay; chỉ hiện và gửi khi sửa mà đổi loại.
+    employeeTypeFrom: todayIso(),
     phoneNumber: e?.phoneNumber ?? "",
     birthday: e?.birthday ?? null,
     address: e?.address ?? "",
@@ -41,9 +44,13 @@ const EMPLOYEE_TYPES: [EmployeeType, string][] = [
   ["Staff", "Nhân viên"],
 ];
 
+/** Khu vực (tỉnh) và phường/xã tối đa 100 ký tự (`EmployeeInput`). */
+const PLACE_MAX_LENGTH = 100;
+
 /**
  * Thêm hoặc sửa hồ sơ nhân viên (`/manage/employees/new`, `/manage/employees/:id/edit`). Tạo tài khoản đăng nhập
- * cho nhân viên làm trên bản web; ở đây giữ nguyên tài khoản đã gắn.
+ * cho nhân viên làm trên bản web; ở đây giữ nguyên tài khoản đã gắn. Số điện thoại bắt buộc khi nhân viên đang làm, vì đó là
+ * số dùng để liên kết tài khoản Zalo (quyết định 27/11/2026); nhân viên đã nghỉ thì không bắt buộc.
  */
 function EmployeeFormPage() {
   const { id } = useParams();
@@ -90,6 +97,11 @@ function EmployeeForm({ title, employee, zones, onSaved }: { title: string; empl
 
   // Vùng đang dùng, cộng các vùng đã ngừng nhưng nhân viên vẫn được gán, để bỏ được vùng đó khỏi nhân viên.
   const zoneOptions = zones.filter((z) => z.statusId === 101 || form.workingZoneIds.includes(z.id));
+  const phoneRequired = !employee || employee.status !== "Left";
+  // Chỉ Nhân viên có vùng làm việc cố định; lao động thời vụ được giao vùng theo từng ngày nên có thể không có vùng (quyết định 25/11/2026).
+  const zoneRequired = form.employeeType === "Staff";
+  // Đổi loại khi sửa thì backend cần ngày loại mới bắt đầu; gửi lại đúng loại đang có thì không đổi gì.
+  const typeChanged = Boolean(employee && form.employeeType && form.employeeType !== employee.employeeType);
 
   const save = async (ownerApproved = false) => {
     if (!form.fullName.trim()) {
@@ -100,11 +112,23 @@ function EmployeeForm({ title, employee, zones, onSaved }: { title: string; empl
       setError(MESSAGES.MSG01("Loại nhân viên"));
       return;
     }
-    if (!employee && form.workingZoneIds.length === 0) {
+    if (typeChanged && !form.employeeTypeFrom) {
+      setError(MESSAGES.MSG01("Ngày áp dụng loại nhân viên"));
+      return;
+    }
+    if (phoneRequired && !form.phoneNumber.trim()) {
+      setError(MESSAGES.MSG01("Số điện thoại"));
+      return;
+    }
+    if (zoneRequired && form.workingZoneIds.length === 0) {
       setError(MESSAGES.MSG01("Vùng làm việc"));
       return;
     }
     const hasBank = form.bankName.trim() || form.accountNumber.trim() || form.accountHolderName.trim();
+    // Mã tỉnh, phường/xã chọn trên web: gửi lại khi chữ chưa đổi (backend lấy lại tên theo mã); đã gõ chữ khác thì bỏ mã để
+    // backend giữ chữ mới. Phường/xã chỉ giữ mã khi tỉnh cũng giữ mã.
+    const areaKept = form.area.trim() === (employee?.area ?? "").trim();
+    const wardKept = areaKept && form.ward.trim() === (employee?.ward ?? "").trim();
     const body: SaveEmployee = {
       fullName: form.fullName.trim(),
       phoneNumber: opt(form.phoneNumber),
@@ -117,6 +141,9 @@ function EmployeeForm({ title, employee, zones, onSaved }: { title: string; empl
       workingZoneIds: form.workingZoneIds,
       bankAccount: hasBank ? { bankName: opt(form.bankName), accountNumber: opt(form.accountNumber), accountHolderName: opt(form.accountHolderName) } : null,
       employeeType: form.employeeType,
+      employeeTypeFrom: typeChanged ? form.employeeTypeFrom : null,
+      provinceCode: areaKept ? (employee?.provinceCode ?? null) : null,
+      wardCode: wardKept ? (employee?.wardCode ?? null) : null,
       // Loại việc thay cả danh sách khi sửa: gửi lại loại việc đang có (đặt ở màn bảng giá công hoặc trên web).
       jobTypeIds: employee?.jobTypes.map((j) => j.id) ?? [],
       ownerApproved,
@@ -159,18 +186,41 @@ function EmployeeForm({ title, employee, zones, onSaved }: { title: string; empl
               <Select.Option key={key} value={key} title={label} />
             ))}
           </Select>
-          <Input label="Số điện thoại" value={form.phoneNumber} onChange={text("phoneNumber")} inputMode="tel" maxLength={20} disabled={busy} helperText="Số Zalo của nhân viên, dùng để liên kết tài khoản." />
+          {typeChanged && (
+            <DateField
+              label="Loại mới áp dụng từ ngày (bắt buộc)"
+              value={form.employeeTypeFrom}
+              onChange={set("employeeTypeFrom")}
+              disabled={busy}
+            />
+          )}
+          <Input
+            label={phoneRequired ? "Số điện thoại (bắt buộc)" : "Số điện thoại"}
+            value={form.phoneNumber}
+            onChange={text("phoneNumber")}
+            inputMode="tel"
+            maxLength={20}
+            disabled={busy}
+            helperText="Số Zalo của nhân viên, dùng để liên kết tài khoản."
+          />
           <DateField label="Ngày sinh" value={form.birthday} onChange={set("birthday")} disabled={busy} startYear={1940} endYear={new Date().getFullYear()} />
         </div>
       </Section>
       <Section step={2} title="Địa chỉ và vùng làm việc">
         <div className="form">
           <Input label="Địa chỉ" value={form.address} onChange={text("address")} maxLength={500} disabled={busy} />
-          <Input label="Phường/xã" value={form.ward} onChange={text("ward")} maxLength={200} disabled={busy} />
-          <Input label="Khu vực" value={form.area} onChange={text("area")} maxLength={200} disabled={busy} />
+          <Input label="Phường/xã" value={form.ward} onChange={text("ward")} maxLength={PLACE_MAX_LENGTH} disabled={busy} />
+          <Input label="Khu vực" value={form.area} onChange={text("area")} maxLength={PLACE_MAX_LENGTH} disabled={busy} />
           <Select
-            label={employee ? "Vùng làm việc" : "Vùng làm việc (bắt buộc)"}
+            label={zoneRequired ? "Vùng làm việc (bắt buộc)" : "Vùng làm việc"}
             placeholder="Chọn vùng nuôi"
+            helperText={
+              form.employeeType === "SeasonalWorker"
+                ? "Lao động thời vụ không cần vùng cố định: ngày nào được giao vùng nào thì làm ở vùng đó."
+                : form.employeeType === "Staff"
+                  ? "Nhân viên cần ít nhất một vùng làm việc."
+                  : undefined
+            }
             multiple
             closeOnSelect={false}
             mask

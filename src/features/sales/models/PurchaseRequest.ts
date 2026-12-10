@@ -1,7 +1,7 @@
 import type { PurchaseStaffing } from "@/features/sales/models/PurchaseStaffing";
 
 /** Khóa lọc danh sách yêu cầu mua của nhân viên: tất cả hoặc một trạng thái (service đổi sang `statusId`). */
-export type PurchaseFilter = "all" | "awaitingResponse" | "awaitingStaff" | "awaitingTraderAgreement" | "accepted" | "declined" | "cancelled";
+export type PurchaseFilter = "all" | "awaitingResponse" | "awaitingStaff" | "awaitingTraderAgreement" | "accepted" | "ordered" | "declined" | "cancelled";
 
 /** Phản hồi của Chủ HTX (SALE-10.1): khi từ chối thì số lồng, ngày nhận và cho trả sau để trống. */
 export type PurchaseRequestResponse = {
@@ -41,7 +41,8 @@ export type PurchaseRequestCounter = { note: string | null; counteredAt: string 
 export type PurchaseRequestWorkPlan = {
   id: string;
   code: string;
-  status: "Staffing" | "Ready" | "InProgress" | "Completed" | "Cancelled";
+  /** `Locked`: đã chốt người (đội cố định, mở mã điểm danh), có thể còn thiếu người. */
+  status: "Staffing" | "Ready" | "Locked" | "InProgress" | "Completed" | "Cancelled";
   workDate: string;
   requiredPeople: number;
   staffed: boolean;
@@ -93,7 +94,7 @@ type PurchaseRequestBase = {
   /** Điều kiện đang áp dụng: dùng để hiện và để chặn số lồng khi nhận đơn. */
   agreedCages: number;
   agreedPricePerKg: number | null;
-  agreedPickupDate: string;
+  agreedPickupDate: string | null;
   /** Null khi server không tìm thấy sản phẩm hoặc HTX. */
   estimate: PurchaseRequestEstimate | null;
   counter: PurchaseRequestCounter | null;

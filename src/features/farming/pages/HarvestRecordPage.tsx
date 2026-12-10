@@ -16,6 +16,7 @@ import { HarvestLanePicker } from "@/features/farming/components/HarvestLanePick
 import {
   crewSuggestions, getHarvestPlan, HARVEST_LIMITS, PLAN_STATUS, planHarvestError, raftHarvestLanes, recordPlanHarvest,
 } from "@/features/farming/services/harvestPlanService";
+import { harvestLimits, lanePercentRefusal } from "@/features/farming/utils/lanePercents";
 import { plannedCagesHint } from "@/features/farming/utils/plannedCages";
 import { LockPlanSheet } from "@/features/workforce/components/LockPlanSheet/LockPlanSheet";
 import { getWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
@@ -29,8 +30,9 @@ import { date, num, todayIso } from "@/utils/format";
 import "@/features/farming/pages/HarvestPlan.scss";
 
 /**
- * Ghi nhận thu một bè theo kế hoạch, như bản web: chọn luống thu trong chuyến này (ít nhất một), mỗi luống "Thu hết" bật sẵn (bỏ dấu khi luống còn hàu), số lồng
- * nguyên đã thu (bắt buộc, để trống ban đầu; lồng vơi vẫn tính là 1 lồng) và ảnh tại bè (không bắt buộc). Không nhập kg ước tính hay phần trăm từng luống. Người thu
+ * Ghi nhận thu một bè theo kế hoạch, như bản web: chọn luống thu trong chuyến này (ít nhất một), mỗi luống "Thu hết" bật sẵn (bỏ dấu khi luống còn hàu, rồi nhập
+ * "% đã thu trong chuyến này" của luống đó, bắt buộc), số lồng nguyên đã thu (bắt buộc, để trống ban đầu; lồng vơi vẫn tính là 1 lồng) và ảnh tại bè (không bắt
+ * buộc). Không nhập kg ước tính. Người thu
  * lấy theo kế hoạch ngày làm của dòng; dòng của kế hoạch cũ chưa có kế hoạch ngày làm thì chọn người như trước. Sản phẩm theo chu kỳ nuôi của bè.
  * Lưu xong, Chủ HTX đi thẳng sang phiếu cân từng lồng của lô "Chờ cân"; người khác về kế hoạch.
  */
@@ -64,30 +66,32 @@ export default function HarvestRecordPage() {
 
 /** Vì sao dòng chưa ghi nhận thu được, theo thứ tự của bản web: kế hoạch chưa chốt, kế hoạch ngày làm chưa đủ người, còn lại là quyền hoặc dòng đã xong. */
 function notReadyText(plan: HarvestPlan, line: HarvestPlanLine): string {
-  if (plan.statusId === PLAN_STATUS.draft) return `${plan.code} chưa chốt. Chủ HTX chốt kế hoạch thu hoạch (khi mọi bè đủ người) rồi mới ghi nhận được.`;
+  if (plan.statusId === PLAN_STATUS.draft) return `${plan.code} chưa chốt. Chủ HTX chốt kế hoạch thu hoạch rồi mới ghi nhận được.`;
   if (line.workPlan && !line.workPlan.full)
     return `Kế hoạch ngày làm ${line.workPlan.code} chưa đủ người (${line.workPlan.present}/${line.workPlan.requiredPeople}). Xếp đủ người rồi ghi nhận.`;
   return "Bạn chưa có quyền thu hoạch ở vùng này, hoặc bè đã bỏ hết luống.";
 }
 
 function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: HarvestPlanLine; onSaved: (saved: PlanHarvestSaved) => void }) {
-  const [draft, setDraft] = useState<PlanHarvestDraft>({ lanes: [], finished: [], cageCount: "", crew: [], photos: [] });
+  const [draft, setDraft] = useState<PlanHarvestDraft>({ lanes: [], finished: [], percents: {}, cageCount: "", crew: [], photos: [] });
   // Số lồng dự kiến của kế hoạch chỉ là gợi ý (có thể lẻ), làm tròn khi hiện và không bao giờ điền sẵn vào ô.
   const hint = plannedCagesHint(line.expectedCageCount);
   const [error, setError] = useState("");
+  // Máy chủ từ chối phần trăm của một luống: hiện ngay dưới các ô phần trăm.
+  const [percentError, setPercentError] = useState("");
   const [busy, setBusy] = useState(false);
   const lanes = useLoad(() => raftHarvestLanes(line.raftId), [line.raftId]);
   // Dòng có kế hoạch ngày làm thì người thu lấy theo kế hoạch đó, không cần gợi ý người.
   const workPlan = line.workPlan ?? null;
   const crew = useLoad(() => (workPlan ? Promise.resolve(null) : crewSuggestions(line.raftId, todayIso())), [line.raftId, workPlan]);
   const planned = line.lanes.filter((l) => l.state === "Planned").map((l) => l.laneNumber);
-  // Kế hoạch ngày làm đầy đủ (có `allowed`, ngày làm) để biết đã chốt lịch chưa. Không tải được thì không khóa nút: máy chủ vẫn từ chối nếu chưa chốt.
+  // Kế hoạch ngày làm đầy đủ (có `allowed`, ngày làm) để biết đã chốt người chưa. Không tải được thì không khóa nút: máy chủ vẫn từ chối nếu chưa chốt.
   const workDayPlan = useLoad(() => (workPlan ? getWorkDayPlan(workPlan.id).catch(() => null) : Promise.resolve(null)), [workPlan?.id]);
   const wdp = workDayPlan.data;
   const gate = wdp ? recordGate(wdp, todayIso()) : "open";
   const canLock = canLockPlan(wdp);
-  // Người phụ trách để nhờ chốt lịch: bản đầy đủ nếu tải được, không thì tên trên dòng kế hoạch.
-  const askText = wdp ? askResponsibleText(wdp) : `Nhờ người phụ trách${workPlan?.responsible ? ` ${workPlan.responsible.name}` : ""} chốt lịch.`;
+  // Người phụ trách để nhờ chốt người: bản đầy đủ nếu tải được, không thì tên trên dòng kế hoạch.
+  const askText = wdp ? askResponsibleText(wdp) : `Nhờ người phụ trách${workPlan?.responsible ? ` ${workPlan.responsible.name}` : ""} chốt người.`;
   // Máy chủ từ chối PLAN_NOT_LOCKED, hoặc người dùng chọn chốt ngay; phiếu đang nhập được giữ nguyên.
   const [lockAsk, setLockAsk] = useState<PlanLockRequest | null>(null);
   const { openSnackbar } = useSnackbar();
@@ -101,6 +105,7 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
   const change = (patch: Partial<PlanHarvestDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
     setError("");
+    setPercentError("");
   };
 
   // Không khóa nút khi đang chọn ảnh: người dùng đóng bộ chọn thì SDK không báo gì.
@@ -114,15 +119,18 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
   };
 
   const save = async () => {
-    const problem = planHarvestError(draft);
+    const problem = planHarvestError(draft, harvestLimits(lanes.data?.lanes ?? []));
     if (problem) return setError(problem);
     setBusy(true);
     setError("");
+    setPercentError("");
     try {
       onSaved(await recordPlanHarvest(line, draft));
     } catch (err) {
       const request = planLockRequestOf(err);
+      const percent = lanePercentRefusal(err);
       if (request) setLockAsk(request);
+      else if (percent) setPercentError(percent);
       else setError(errorText(err));
     } finally {
       setBusy(false);
@@ -131,7 +139,7 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
 
   const locked = async (planCode: string) => {
     setLockAsk(null);
-    openSnackbar({ text: `Đã chốt lịch ${planCode}. Bấm lưu để ghi lô thu hoạch.`, type: "success", duration: 5000 });
+    openSnackbar({ text: `Đã chốt người ${planCode}. Bấm lưu để ghi lô thu hoạch.`, type: "success", duration: 5000 });
     await workDayPlan.reload();
   };
 
@@ -154,7 +162,7 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
         <Loadable data={lanes.data} error={lanes.error} reload={() => void lanes.reload()}>
           {(raft) => (
             <div className="card form">
-              <HarvestLanePicker lanes={raft.lanes} line={line} value={draft} disabled={busy} onChange={(choice) => change(choice)} />
+              <HarvestLanePicker lanes={raft.lanes} line={line} value={draft} disabled={busy} percentError={percentError} onChange={(choice) => change(choice)} />
             </div>
           )}
         </Loadable>
@@ -221,11 +229,11 @@ function HarvestForm({ plan, line, onSaved }: { plan: HarvestPlan; line: Harvest
         )}
         <FormError text={error} />
         {wdp && gate !== "open" && <p className="form__hint" role="alert">{recordGateHint(wdp, gate, "lưu lô thu hoạch")}</p>}
-        {/* Người chốt được chỉ thấy "Chốt lịch ngay" (một nút, vừa màn 320px); người không chốt được thấy nút khóa và lời nhờ người phụ trách. */}
+        {/* Người chốt được chỉ thấy "Chốt người ngay" (một nút, vừa màn 320px); người không chốt được thấy nút khóa và lời nhờ người phụ trách. */}
         {wdp && gate === "needsLock" && wdp.allowed.canLock ? (
           <Button fullWidth size="large" disabled={busy}
             onClick={() => setLockAsk({ planId: wdp.id, planCode: wdp.code, sentence: recordGateHint(wdp, "needsLock", "lưu lô thu hoạch") })}>
-            Chốt lịch ngay
+            Chốt người ngay
           </Button>
         ) : (
           <Button fullWidth size="large" loading={busy} disabled={busy || gate !== "open"} onClick={() => void save()}>

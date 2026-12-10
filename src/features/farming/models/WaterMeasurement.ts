@@ -14,6 +14,19 @@ export type WaterThresholds = {
   temperatureMax?: number | null;
 };
 
+/**
+ * Thân `PUT api/zones/{id}/water-thresholds` (WATER-04). Mỗi cặp (pH, độ mặn, nhiệt độ) có cả hai số hoặc để trống cả hai; cặp để
+ * trống hoặc không gửi thì backend xóa ngưỡng đó, nên form luôn gửi đủ sáu trường.
+ */
+export type SetWaterThresholds = {
+  phMin: number | null;
+  phMax: number | null;
+  salinityMin: number | null;
+  salinityMax: number | null;
+  temperatureMin: number | null;
+  temperatureMax: number | null;
+};
+
 export type ZoneWaterThresholds = {
   zoneId: string;
   zoneCode: string | null;

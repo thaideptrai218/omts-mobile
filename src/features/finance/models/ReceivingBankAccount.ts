@@ -1,12 +1,6 @@
-/** Một ngân hàng trong danh sách chọn (`GET api/banks`, theo danh sách của VietQR). */
-export type Bank = {
-  bin: string;
-  shortName: string;
-  name: string;
-};
-
-/** Tài khoản nhận tiền của HTX; `bankName` là tên ngắn của ngân hàng, `acceptedAt` lúc dịch vụ báo nhận tiền chấp nhận. */
+/** Tài khoản nhận tiền của HTX; `cashAccountId` là tài khoản ngân hàng của Sổ quỹ đang được chọn, `bankName` là tên ngắn của ngân hàng. */
 export type ReceivingBankAccountDetails = {
+  cashAccountId: string;
   bankBin: string;
   bankName: string;
   accountNumber: string;
@@ -20,11 +14,12 @@ export type ReceivingBankAccountView = {
   rowVersion: string;
 };
 
-/** Thân `PUT api/cooperative/receiving-bank-account`. `confirmAccount` là câu trả lời Có cho MSG-DEBT-01. */
+/**
+ * Thân `PUT api/cooperative/receiving-bank-account`: chỉ gọi tên một tài khoản ngân hàng đang dùng của Sổ quỹ (tài khoản thêm và sửa ở
+ * Sổ quỹ). `confirmAccount` là câu trả lời Có cho MSG-DEBT-01.
+ */
 export type SaveReceivingBankAccount = {
-  bankBin: string;
-  accountNumber: string;
-  accountHolderName: string;
+  cashAccountId: string;
   confirmAccount: boolean;
   rowVersion: string;
 };
@@ -35,9 +30,22 @@ export type ReceivingBankAccountSaved = {
   messageCode: string;
 };
 
-/** Các ô của form đổi tài khoản nhận tiền, dạng chữ người dùng gõ. */
-export type BankAccountDraft = {
-  bankBin: string;
+/** Loại tài khoản của Sổ quỹ: ngân hàng hoặc ví điện tử. */
+export type CashAccountKind = "Bank" | "EWallet";
+
+/**
+ * Một tài khoản của Sổ quỹ (`GET api/cash-accounts?kind=Bank`). `providerName` là tên ngắn của ngân hàng; `isReceivingAccount` đánh dấu
+ * tài khoản đang nhận tiền VietQR.
+ */
+export type CashAccount = {
+  id: string;
+  kind: CashAccountKind;
+  bankBin: string | null;
+  providerName: string;
   accountNumber: string;
-  accountHolderName: string;
+  holderName: string;
+  note: string | null;
+  isActive: boolean;
+  isReceivingAccount: boolean;
+  rowVersion: string;
 };

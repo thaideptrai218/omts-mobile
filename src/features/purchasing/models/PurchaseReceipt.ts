@@ -90,6 +90,13 @@ export type ReceiptLine = {
   unitFactor: number;
   baseQuantity: number | null;
   baseUnit: string | null;
+  /** Thuế suất GTGT mua vào của dòng (có thể đặt trên web); null với dòng lập trước khi có thuế mua vào. */
+  vatRateId: string | null;
+  /** Tên và phần trăm của thuế suất lúc dòng nhận nó; `vatPercent` null là KCT hoặc dòng chưa có thuế suất. */
+  vatRateName: string | null;
+  vatPercent: number | null;
+  /** Thuế GTGT của dòng (đồng): thành tiền trừ phần giảm giá cả phiếu, nhân thuế suất. */
+  vatAmount: number;
 };
 
 export type ReceiptReturn = {
@@ -108,6 +115,9 @@ export type ReceiptReturn = {
   netValue: number;
   returnedAt: string;
 };
+
+/** Loại phiếu nhập, cố định từ lúc tạo: phiếu giống chỉ có con giống, phiếu vật tư không có con giống (`ReceiptKindRules`). */
+export type PurchaseReceiptKind = "Seed" | "Supply";
 
 export type ReceiptView = {
   id: string;
@@ -132,6 +142,9 @@ export type ReceiptView = {
   zone: Ref | null;
   receivedAt: string;
   receivedBy: AccountRef | null;
+  kind: PurchaseReceiptKind;
+  /** Tổng thuế GTGT mua vào của các dòng; `payable` = `total` − `discount` + `vatTotal`. */
+  vatTotal: number;
 };
 
 /** Một lần trả tiền được sổ công nợ tính vào phiếu này; `applied` là phần rơi vào phiếu (`GET {id}/payments`). */
@@ -147,8 +160,9 @@ export type ReceiptPayment = {
 };
 
 /**
- * Dòng hàng khi lưu. Lưu phiếu nháp thay mọi dòng, nên khi sửa phải gửi lại giảm giá và đơn vị của từng dòng (có thể đã đặt
- * trên web). `supplierLotCode` chỉ có nghĩa với dòng giống.
+ * Dòng hàng khi lưu. Lưu phiếu nháp thay mọi dòng, nên khi sửa phải gửi lại giảm giá, đơn vị, bè và thuế suất của từng dòng
+ * (có thể đã đặt trên web). `supplierLotCode` chỉ có nghĩa với dòng giống; `raftId` chỉ với dòng giống hoặc vật tư.
+ * Không gửi `vatRateId` thì dòng lấy thuế suất hiện tại của vật tư; dòng giống luôn không chịu thuế.
  */
 export type SaveReceiptLine = {
   itemId: string | null;
@@ -158,9 +172,14 @@ export type SaveReceiptLine = {
   discount?: number | null;
   itemUnitId?: string | null;
   lineId?: string | null;
+  raftId?: string | null;
+  vatRateId?: string | null;
 };
 
-/** Lập hoặc sửa phiếu. `complete` true thì kiểm tra đủ và hoàn tất luôn; `discount` là giảm giá cả phiếu (đồng). */
+/**
+ * Lập hoặc sửa phiếu. `complete` true thì kiểm tra đủ và hoàn tất luôn; `discount` là giảm giá cả phiếu (đồng). Lưu phiếu
+ * nháp thay cả vùng: không gửi `zoneId` thì vùng đặt trên web bị xóa.
+ */
 export type SaveReceipt = {
   supplierId: string | null;
   receiptDate: string | null;
@@ -169,6 +188,7 @@ export type SaveReceipt = {
   complete: boolean;
   rowVersion?: string | null;
   discount: number;
+  zoneId: string | null;
 };
 
 export type PurchaseReceiptStatusFilter = "all" | "draft" | "completed" | "cancelled";

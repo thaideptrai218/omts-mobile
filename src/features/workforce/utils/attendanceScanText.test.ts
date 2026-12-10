@@ -35,7 +35,7 @@ describe("describeScanRefusal", () => {
     ["STILL_CHECKED_IN", "chưa chấm công ra"],
     ["WRONG_PLAN", "kế hoạch khác"],
     ["OUTSIDE_CHECK_IN_WINDOW", "giờ vào ca"],
-    ["PLAN_NOT_LOCKED", "chốt lịch"],
+    ["PLAN_NOT_LOCKED", "chốt người"],
     ["PLAN_CLOSED", "đã hoàn thành hoặc đã hủy"],
   ])("explains %s", (code, part) => {
     const r = describeScanRefusal(refused(code, "English"));

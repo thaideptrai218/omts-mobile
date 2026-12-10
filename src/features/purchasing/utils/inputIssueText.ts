@@ -24,9 +24,13 @@ export function issuePlace(zoneCode: string | null, raftCode: string | null) {
 
 /**
  * Lỗi khi lập phiếu. Thiếu hàng (MSG-INPUT-01) thì nói rõ vật tư nào, lô nào và kho sẽ còn bao nhiêu theo đơn vị gốc,
- * dựa vào `itemId`, `seedLotLineId`, `balanceAfter` backend gửi kèm.
+ * dựa vào `itemId`, `seedLotLineId`, `balanceAfter` backend gửi kèm. Bè đang có chu kỳ nuôi (MSG-GEN-01 trên `Lines`, quyết
+ * định 11/11/2026) thì chỉ đường sang màn Thả giống, Vật tư sử dụng.
  */
 export function issueErrorText(err: unknown, items: InputItem[], lots: Record<string, InputSeedLots>) {
+  if (err instanceof ApiError && (err.code === "MSG01" || err.code === "MSG-GEN-01") && err.details.field === "Lines" && /open cycle/i.test(String(err.details.hint ?? ""))) {
+    return "Bè này đang có chu kỳ nuôi: con giống ghi ở màn Thả giống, vật tư ghi ở màn Vật tư sử dụng; phiếu xuất dùng chỉ xuất được hàng khác. Bỏ các dòng con giống, vật tư rồi lưu lại.";
+  }
   if (!(err instanceof ApiError) || err.code !== "MSG-INPUT-01") return errorText(err);
   const item = items.find((x) => x.id === err.details.itemId);
   const lotId = err.details.seedLotLineId;

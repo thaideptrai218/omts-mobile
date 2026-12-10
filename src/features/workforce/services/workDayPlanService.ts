@@ -3,8 +3,11 @@ import type {
 } from "@/features/workforce/models/AttendanceSession";
 import type { EmployeeRequest, SubmitEmployeeRequest } from "@/features/workforce/models/EmployeeRequest";
 import type {
-  AttendanceScanned, CreateWorkDayPlan, DeadlineMinutes, OutsiderBody, PlanAttendanceAction, PlanAvailability, PlanResponsible, WorkDayPlan,
+  AttendanceScanned, CreateWorkDayPlan, DeadlineMinutes, OutsiderBody, PlanAttendanceAction, PlanAvailability, PlanJobTypeRef, PlanNursingBatchPage,
+  PlanResponsible, PlanSeedingOptions, PlanSeedLotOption, WorkDayPlan,
 } from "@/features/workforce/models/WorkDayPlan";
+import type { WorkShiftOption } from "@/features/workforce/models/WorkShift";
+import { isApiError } from "@/services/errors";
 import { api } from "@/services/httpClient";
 
 const BASE = "/api/work-day-plans";
@@ -45,6 +48,29 @@ export const closeAttendanceSession = (planId: string, sessionId: string) =>
   api<AttendanceSession>(`${BASE}/${planId}/attendance-sessions/${sessionId}/close`, { method: "POST" });
 export const planResponsibles = (zoneId: string) => api<PlanResponsible[]>(`${BASE}/responsibles?zoneId=${zoneId}`);
 
+/** Kế hoạch Thả giống: bè nào thả được (đọc làn theo ngày làm, không sau hôm nay) và các đợt ươm nguồn còn giống của vùng. */
+export const planSeedingOptions = (zoneId: string, day: string) => api<PlanSeedingOptions>(`${BASE}/seeding-options?zoneId=${zoneId}&date=${day}`);
+/** Kế hoạch Ươm giống Bắt đầu: các lô giống còn tồn kho, kèm phần các kế hoạch ươm khác đang giữ. */
+export const planSeedLotOptions = (zoneId: string) => api<PlanSeedLotOption[]>(`${BASE}/seed-lot-options?zoneId=${zoneId}`);
+/** Kế hoạch Ươm giống Chăm sóc hoặc Hoàn tất: các đợt ươm đang ươm của vùng (tối đa 100, máy chủ không cho trang lớn hơn), theo mã. */
+export const planNursingBatches = async (zoneId: string) =>
+  (await api<PlanNursingBatchPage>(`/api/nursery-batches?zoneId=${zoneId}&status=nursing&sortBy=code&sortDir=asc&pageSize=100`)).items;
+
+/** Kế hoạch Việc khác: các loại công việc đang dùng, theo tên, trừ Thu hoạch, Ươm và Treo giống (ba việc có loại kế hoạch riêng). */
+export const planOtherJobOptions = () => api<PlanJobTypeRef[]>(`${BASE}/other-job-options`);
+/**
+ * Ca làm việc để chọn cho kế hoạch (cả ca ngừng dùng; form chỉ hiện ca đang dùng của vùng). Máy chủ cần quyền xem phân công ở một vùng;
+ * người lập kế hoạch mà không đọc được ca (403) vẫn tạo được kế hoạch, chỉ không có ô ca (như web), nên 403 trả danh sách rỗng.
+ */
+export async function planWorkShifts(): Promise<WorkShiftOption[]> {
+  try {
+    return await api<WorkShiftOption[]>("/api/work-shifts");
+  } catch (e) {
+    if (isApiError(e) && e.status === 403) return [];
+    throw e;
+  }
+}
+
 /** Tối đa 200 người mỗi lần hỏi. */
 export const AVAILABILITY_LIMIT = 200;
 export const planAvailability = (day: string, employeeIds: string[]) =>
@@ -57,12 +83,12 @@ export const completeWorkDayPlan = (plan: WorkDayPlan) =>
   api<WorkDayPlan>(`${BASE}/${plan.id}/complete`, { method: "POST", body: { rowVersion: plan.rowVersion } });
 
 /**
- * Chốt lịch: người phụ trách hoặc Chủ HTX. Kế hoạch còn thiếu người mà chưa `confirmShort` thì máy chủ trả 409 CONFIRM_SHORT kèm
+ * "Chốt người" (máy chủ gọi là chốt lịch): người phụ trách hoặc Chủ HTX. Kế hoạch còn thiếu người mà chưa `confirmShort` thì máy chủ trả 409 CONFIRM_SHORT kèm
  * số người thiếu (xem `shortfallOf`); hỏi lại người dùng rồi gọi lại với `confirmShort` true. Lời mời đang chờ thành "Không thành công".
  */
 export const lockWorkDayPlan = (plan: WorkDayPlan, confirmShort: boolean) =>
   api<WorkDayPlan>(`${BASE}/${plan.id}/lock`, { method: "POST", body: { confirmShort, rowVersion: plan.rowVersion } });
-/** Mở lại lịch đã chốt để mời hoặc xác nhận thêm người; về "Đủ người" nếu đủ, ngược lại "Chưa đủ người". */
+/** "Bỏ chốt người" (máy chủ gọi là mở lại lịch) để mời hoặc xác nhận thêm người; về "Đủ người" nếu đủ, ngược lại "Chưa đủ người". */
 export const unlockWorkDayPlan = (plan: WorkDayPlan) =>
   api<WorkDayPlan>(`${BASE}/${plan.id}/unlock`, { method: "POST", body: { rowVersion: plan.rowVersion } });
 

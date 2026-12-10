@@ -77,8 +77,11 @@ describe("work-day plan notifications for an employee", () => {
   });
 
   it("keeps the server sentence when there is one and falls back to a Vietnamese line", () => {
-    const withBody = notice("WORK_DAY_PLAN_CHANGED", { body: "Lịch đã chốt." });
-    expect(kindOf(withBody).body(withBody)).toBe("Lịch đã chốt.");
+    const withBody = notice("WORK_DAY_PLAN_CHANGED", { body: "Kế hoạch KNL000001 đổi giờ bắt đầu." });
+    expect(kindOf(withBody).body(withBody)).toBe("Kế hoạch KNL000001 đổi giờ bắt đầu.");
+    // Máy chủ còn gọi bước khóa đội là "chốt lịch"; app gọi là "chốt người" (chốt 09/12/2026).
+    const locked = notice("WORK_DAY_PLAN_CHANGED", { body: "Lịch đã chốt. Người phụ trách đã chốt lịch kế hoạch KNL000001." });
+    expect(kindOf(locked).body(locked)).toBe("Đã chốt người. Người phụ trách đã chốt người kế hoạch KNL000001.");
     const bare = notice("WORK_DAY_PLAN_CHANGED");
     expect(kindOf(bare).body(bare)).toContain("KNL000001");
   });
@@ -176,5 +179,45 @@ describe("notice types the phone used to show as a bare \"Thông báo mới\"", 
 
     expect(notificationTarget(notice("PURCHASE_SHIFT_ASSIGNED"), false)).toBe("/account/work");
     expect(notificationTarget(notice("PURCHASE_SHIFT_INVITED"), false)).toBe("/account/work");
+  });
+});
+
+describe("a list of customer payments confirmed by the Accountant (MSG-DEBT-03)", () => {
+  const batch = (params: Record<string, unknown>) => notice("CUSTOMER_PAYMENT_TRANSACTION", {
+    messageCode: "MSG-DEBT-03", relatedRecordType: "CustomerPayment", relatedRecordId: null, relatedRecordCode: null,
+    messageParams: {
+      user_name: "Kế toán A", transaction_kind: "Confirmations",
+      confirmed_codes: [], confirmed_count: 0, confirmed_more_count: 0, confirmed_amount: 0,
+      cancelled_codes: [], cancelled_count: 0, cancelled_more_count: 0, cancelled_amount: 0,
+      settled_codes: [], settled_count: 0, settled_more_count: 0, settled_amount: 0,
+      debts: [], debts_more_count: 0, ...params,
+    } as NotificationView["messageParams"],
+  });
+
+  it("says the debts did not change when payments are only confirmed", () => {
+    const n = batch({ confirmed_codes: ["PT001"], confirmed_count: 1, confirmed_amount: 500000 });
+    expect(kindOf(n).body(n)).toBe("Kế toán A xác nhận 1 khoản thu (PT001), tổng 500.000 đ. Công nợ của khách không đổi.");
+  });
+
+  it("names the settled transfers and the debt of the profile they were attached to, with nothing cancelled", () => {
+    const n = batch({
+      confirmed_codes: ["PT001"], confirmed_count: 1, confirmed_amount: 500000,
+      settled_codes: ["PT007", "PT008"], settled_count: 2, settled_amount: 300000,
+      debts: [{ customer_name: "Anh Ba", debt_amount: 1200000 }],
+    });
+    expect(kindOf(n).body(n)).toBe(
+      "Kế toán A xác nhận 1 khoản thu (PT001), tổng 500.000 đ và xử lý 2 khoản chuyển khoản chưa gắn khách hàng (PT007, PT008), tổng 300.000 đ. Anh Ba còn nợ HTX 1.200.000 đ.");
+  });
+
+  it("joins three parts and counts the debts it does not name", () => {
+    const n = batch({
+      confirmed_codes: ["PT001"], confirmed_count: 1, confirmed_amount: 100000,
+      cancelled_codes: ["PT002"], cancelled_count: 1, cancelled_amount: 200000,
+      settled_codes: ["PT003"], settled_count: 11, settled_more_count: 10, settled_amount: 300000,
+      debts: [{ customer_name: "Chị Tư", debt_amount: -50000 }], debts_more_count: 2,
+    });
+    expect(kindOf(n).body(n)).toBe(
+      "Kế toán A xác nhận 1 khoản thu (PT001), tổng 100.000 đ, hủy 1 khoản thu (PT002), tổng 200.000 đ và xử lý 11 khoản chuyển khoản chưa gắn khách hàng (PT003 và 10 khoản khác), tổng 300.000 đ. "
+      + "HTX còn nợ Chị Tư 50.000 đ. Công nợ của 2 khách khác cũng đã đổi.");
   });
 });

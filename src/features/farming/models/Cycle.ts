@@ -36,7 +36,6 @@ export type CycleView = {
   startDate: string;
   closeDate: string | null;
   expectedSeedQuantity: number | null;
-  expectedHarvestDate: string | null;
   targetYieldKg: number | null;
   /** Ngày đánh dấu thả giống xong. */
   seedingCompletedOn: string | null;
@@ -51,6 +50,16 @@ export type CycleView = {
   /** Sửa được và chưa có bản ghi nào: hủy được vì bắt đầu nhầm. */
   canCancel: boolean;
   rowVersion: string;
+  /** Ghi chú của kế hoạch (tối đa 1000 ký tự). */
+  note: string | null;
+  /** Loại hàu (sản phẩm) chu kỳ nuôi; null với chu kỳ cũ chưa có loại hàu. Có loại hàu thì sản lượng mục tiêu bắt buộc và không còn lượng giống dự kiến. */
+  productId: string | null;
+  productName: string | null;
+  /** Chu kỳ đang mở và chưa có phiên thả giống: còn đổi được loại hàu. */
+  canChangeProduct: boolean;
+  /** Đợt ươm chu kỳ cũ gắn vào (bản trước 13/11/2026): phiên thả giống lấy giống từ đợt này, không chọn lô giống. */
+  nurseryBatchId: string | null;
+  nurseryCode: string | null;
 };
 
 export type LaneView = { id: string; laneNumber: number; statusId: number; status: string };
@@ -78,7 +87,6 @@ export type CycleSummary = {
   lastHarvestDate: string | null;
   daysOfFarming: number;
   expectedSeedQuantity: number | null;
-  expectedHarvestDate: string | null;
   targetYieldKg: number | null;
   closedEarly: boolean;
   earlyReason: EarlyCloseReason | null;
@@ -101,10 +109,18 @@ export type CycleClosePreview = {
 
 export type CycleClosed = { cycle: CycleView; summary: CycleSummary };
 
-/** Phiếu bắt đầu hoặc sửa chu kỳ: chữ người dùng gõ, đổi sang số khi gửi. */
+/**
+ * Phiếu bắt đầu hoặc sửa chu kỳ: chữ người dùng gõ, đổi sang số khi gửi. Kế hoạch không còn ngày dự kiến thu hoạch (chốt 12/11/2026).
+ * `photos`: 0 đến 3 ảnh kế hoạch, chỉ gửi khi bắt đầu chu kỳ.
+ */
 export type CycleDraft = {
+  productId: string;
   startDate: string;
   expectedSeedQuantity: string;
-  expectedHarvestDate: string;
   targetYieldKg: string;
+  note: string;
+  photos: Blob[];
 };
+
+/** Một loại hàu chọn được cho chu kỳ: sản phẩm đang dùng trong danh mục (`GET api/products`). */
+export type OysterKind = { id: string; code: string; name: string; statusId: number };

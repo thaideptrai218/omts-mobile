@@ -104,7 +104,7 @@ describe("invitationView", () => {
 
   it.each([
     ["Ready", "Đã đủ người"],
-    ["Locked", "Lịch đã chốt"],
+    ["Locked", "Đã chốt người"],
     ["Completed", "KNL đã xong"],
     ["Cancelled", "KNL đã hủy"],
   ] as const)("names the real reason of an unsuccessful invitation on a %s plan", (planStatus, text) => {

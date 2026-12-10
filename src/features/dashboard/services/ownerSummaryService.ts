@@ -1,12 +1,12 @@
 import type { Stat, Task } from "@/features/dashboard/models/Dashboard";
-import type { OwnerSummary, ReceiptSearch } from "@/features/dashboard/models/OwnerSummary";
+import type { OperationsDashboard, OwnerSummary, PendingTaskKind, ReceiptSearch } from "@/features/dashboard/models/OwnerSummary";
 import type { Settled } from "@/models/AsyncResult";
 
 import { listTraderRequests } from "@/features/organization/services/traderRequestsService";
 import { api } from "@/services/httpClient";
 import { listZones, USAGE, waterOverview } from "@/features/farming/services/farmService";
 import { outsideText } from "@/features/farming/utils/waterText";
-import { num, shortMoney } from "@/utils/format";
+import { num, shortMoney, todayIso } from "@/utils/format";
 import { listPurchaseRequests } from "@/features/sales/services/salesService";
 import { listSupplierDebts } from "@/features/purchasing/services/purchasingService";
 
@@ -21,21 +21,54 @@ function settle<T>(promise: Promise<T>): Promise<Settled<T>> {
 }
 
 export async function loadOwnerSummary(): Promise<OwnerSummary> {
-  const [zones, debts, drafts, requests, purchases] = await Promise.all([
+  const [zones, debts, drafts, requests, purchases, awaitingStaff, dashboard] = await Promise.all([
     settle(listZones({ statusId: USAGE.inUse, pageSize: 100 })),
     settle(listSupplierDebts({ pageSize: 1 })),
-    settle(api<ReceiptSearch>(`/api/purchase-receipts?StatusId=${DRAFT_RECEIPT}&PageSize=1`)),
+    // Không gửi ngày thì máy chủ chỉ đếm phiếu của tháng này (PurchasePeriod); khoảng dài nhất là 5 năm nên đếm từ đầu năm cách đây 4 năm tới hết tháng này.
+    settle(api<ReceiptSearch>(`/api/purchase-receipts?StatusId=${DRAFT_RECEIPT}&From=${Number(todayIso().slice(0, 4)) - 4}-01-01&PageSize=1`)),
     settle(listTraderRequests()),
     settle(listPurchaseRequests("awaitingResponse")),
+    // Đơn đã mời nhân viên vẫn chờ Chủ HTX trả lời thương lái (nhận khi đủ người, hoặc từ chối): `AllowsResponse` gồm cả trạng thái này.
+    settle(listPurchaseRequests("awaitingStaff")),
+    // Việc chờ Chủ HTX quyết của bảng điều hành (FARM-06): chỉ lấy số khiếu nại và yêu cầu của nhân viên đang chờ.
+    settle(api<OperationsDashboard>("/api/dashboard")),
   ]);
 
   const stats: Stat[] = [];
   const tasks: Task[] = [];
 
   if (purchases.status === "fulfilled") {
-    const count = purchases.value.total;
+    const waiting = awaitingStaff.status === "fulfilled" ? awaitingStaff.value.total : 0;
+    const count = purchases.value.total + waiting;
     stats.push({ label: "Yêu cầu mua chờ phản hồi", value: num(count), unit: "yêu cầu", tone: count > 0 ? "warning" : undefined });
-    if (count > 0) tasks.push({ id: "purchase-requests", title: `${count} yêu cầu mua chờ phản hồi`, detail: "Xác nhận số lồng và ngày nhận cho thương lái", tone: "warning", feature: "salesOrders" });
+    if (count > 0) {
+      tasks.push({
+        id: "purchase-requests",
+        title: `${count} yêu cầu mua chờ phản hồi`,
+        detail: waiting > 0
+          ? `Xác nhận số lồng và ngày nhận cho thương lái; ${waiting} yêu cầu đang chờ nhân viên xác nhận ca`
+          : "Xác nhận số lồng và ngày nhận cho thương lái",
+        tone: "warning",
+        feature: "salesOrders",
+      });
+    }
+  }
+
+  const pending = (kind: PendingTaskKind) =>
+    dashboard.status === "fulfilled" ? (dashboard.value.pendingTasks.groups.find((g) => g.kind === kind)?.count ?? 0) : 0;
+  const claims = pending("QualityClaim");
+  if (claims > 0) {
+    tasks.push({ id: "quality-claims", title: `${claims} khiếu nại chất lượng chờ phản hồi`, detail: "Xem ảnh, hóa đơn rồi chấp nhận hoặc từ chối", tone: "warning", feature: "claims" });
+  }
+  const employeeRequests = pending("EmployeeRequest");
+  if (employeeRequests > 0) {
+    tasks.push({
+      id: "employee-requests",
+      title: `${employeeRequests} yêu cầu của nhân viên chờ duyệt`,
+      detail: "Nghỉ phép hoặc bù giờ chấm công",
+      tone: "warning",
+      feature: "leaveRequests",
+    });
   }
 
   if (requests.status === "fulfilled" && requests.value.length > 0) {

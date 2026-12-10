@@ -8,7 +8,6 @@ import type {
   HarvestPlanListItem,
   HarvestPlanOrderDraft,
   HarvestPlanSaved,
-  HarvestPlanStep,
   HarvestPlansToHarvest,
   OrderForPlan,
   PlanDayTime,
@@ -18,12 +17,14 @@ import type {
   RaftHarvestLane,
   RaftHarvestLanes,
   SaveHarvestPlan,
+  ShortWorkDayPlan,
   UpdateHarvestPlan,
 } from "@/features/farming/models/HarvestPlan";
 import type { Paged } from "@/models/Pagination";
 
 import { harvestLinesError, MAX_PLAN_CAGES, newHarvestLine } from "@/features/farming/utils/harvestLines";
-import { ApiError } from "@/services/errors";
+import { lanePercentsError, lanePercentsJson } from "@/features/farming/utils/lanePercents";
+import { ApiError, isApiError } from "@/services/errors";
 import { api } from "@/services/httpClient";
 import { parseNumber } from "@/utils/format";
 import { appendPhoto } from "@/utils/imageFile";
@@ -37,7 +38,7 @@ export const HARVEST_LIMITS = { photos: 3, photoBytes: 10 * 1024 * 1024, maxCage
 /** Kế hoạch người dùng đang thực hiện được: đã giao, đã nhận hoặc đang thu, trong các vùng người đó được ghi thu hoạch. */
 export const assignedHarvestPlans = () => api<HarvestPlansToHarvest>("/api/harvest-plans/assigned");
 
-/** Danh sách kế hoạch theo trạng thái (Chủ HTX xem kế hoạch đã bàn giao để hoàn thành). */
+/** Danh sách kế hoạch theo trạng thái. */
 export function listHarvestPlans(statusIds: number[], page = 1) {
   const status = statusIds.map((id) => `statusIds=${id}`).join("&");
   return api<Paged<HarvestPlanListItem>>(`/api/harvest-plans?${status}&page=${page}&pageSize=20`);
@@ -126,9 +127,19 @@ export function harvestPlanBody(orderIds: string[], day: string, time: string, n
   };
 }
 
-/** Chốt kế hoạch, và các bước của kế hoạch cũ (nhận, bàn giao, hoàn thành): backend kiểm tra trạng thái và phiên bản bản ghi. */
-export const stepHarvestPlan = (plan: HarvestPlan, step: HarvestPlanStep) =>
-  api<HarvestPlanSaved>(`/api/harvest-plans/${plan.id}/${step}`, { method: "POST", body: { rowVersion: plan.rowVersion } });
+/**
+ * Chốt kế hoạch (`POST api/harvest-plans/{id}/confirm`): backend kiểm tra trạng thái và phiên bản bản ghi. Chốt khi còn bè chưa đủ người thì máy chủ trả 409
+ * CONFIRM_SHORT kèm các bè thiếu (`shortPlansOf`); Chủ HTX đồng ý thì gửi lại với `confirmShort`. Nhận, bàn giao, hoàn thành không còn: kế hoạch đã chốt ghi
+ * nhận thu ngay và tự hoàn thành khi mọi bè xong (máy chủ trả 409 HARVEST_PLAN_AUTOMATIC cho các bước đó).
+ */
+export const confirmHarvestPlan = (plan: HarvestPlan, confirmShort = false) =>
+  api<HarvestPlanSaved>(`/api/harvest-plans/${plan.id}/confirm`, { method: "POST", body: confirmShort ? { rowVersion: plan.rowVersion, confirmShort } : { rowVersion: plan.rowVersion } });
+
+/** Các bè còn thiếu người khi chốt kế hoạch (409, `reasonCode` CONFIRM_SHORT); null khi lỗi không phải lỗi này. */
+export function shortPlansOf(error: unknown): ShortWorkDayPlan[] | null {
+  if (!isApiError(error) || error.details.reasonCode !== "CONFIRM_SHORT") return null;
+  return Array.isArray(error.details.plans) ? (error.details.plans as ShortWorkDayPlan[]) : [];
+}
 
 /** "Không thu" một số luống của bè, kèm lý do (Chủ HTX được báo). Trả về kế hoạch sau khi đổi. */
 export const skipPlanLanes = (planId: string, lineId: string, laneNumbers: number[], reason: string) =>
@@ -175,9 +186,14 @@ export function laneBlockReason(lane: RaftHarvestLane, line: HarvestPlanLine): s
 /** Số cho ô nhập: dấu phẩy thập phân như người dùng gõ. */
 export const numberInput = (n: number) => String(n).replace(".", ",");
 
-/** Lỗi của form ghi nhận thu, bằng tiếng Việt; rỗng khi hợp lệ. */
-export function planHarvestError(draft: PlanHarvestDraft): string {
+/** Luống chọn trong chuyến mà chưa thu hết: các luống phải nhập "% đã thu trong chuyến này". */
+export const partialLanes = (draft: Pick<PlanHarvestDraft, "lanes" | "finished">) => draft.lanes.filter((n) => !draft.finished.includes(n));
+
+/** Lỗi của form ghi nhận thu, bằng tiếng Việt; rỗng khi hợp lệ. `limits`: phần còn thu được của từng luống (`harvestLimits`). */
+export function planHarvestError(draft: PlanHarvestDraft, limits: Record<number, number>): string {
   if (draft.lanes.length === 0) return "Chọn ít nhất một luống thu trong chuyến này.";
+  const percents = lanePercentsError(partialLanes(draft), draft.percents, limits, "thu");
+  if (percents) return percents;
   const cages = parseNumber(draft.cageCount);
   if (cages === null || cages <= 0 || cages > HARVEST_LIMITS.maxCages || !Number.isInteger(cages)) return "Nhập số lồng nguyên; lồng vơi vẫn tính là 1 lồng.";
   if (draft.photos.length > HARVEST_LIMITS.photos) return `Tối đa ${HARVEST_LIMITS.photos} ảnh.`;
@@ -187,8 +203,8 @@ export function planHarvestError(draft: PlanHarvestDraft): string {
 
 /**
  * Ghi nhận thu một bè theo dòng kế hoạch (`POST api/rafts/{raftId}/harvest-lots` có `harvestPlanLineId`), như bản web: luống thu lặp `laneNumbers`,
- * luống thu hết lặp `finishedLaneNumbers` (backend tự ghi phần thu của luống thu hết; luống không thu hết thì không ghi phần trăm); sản phẩm theo chu kỳ
- * nuôi của bè; lô mới ở trạng thái "Chờ cân". Chỉ gửi số lồng nguyên, không gửi kg ước tính: kg thật là số cân từng lồng. Dòng có kế hoạch ngày làm thì gửi
+ * luống thu hết lặp `finishedLaneNumbers` (backend tự ghi phần còn lại của luống thu hết), luống chưa thu hết gửi "% đã thu trong chuyến này" trong một trường
+ * `lanePercents` (JSON, chỉ các luống đó); sản phẩm theo chu kỳ nuôi của bè; lô mới ở trạng thái "Chờ cân". Chỉ gửi số lồng nguyên, không gửi kg ước tính: kg thật là số cân từng lồng. Dòng có kế hoạch ngày làm thì gửi
  * `workDayPlanId` và người thu lấy theo kế hoạch đó (không gửi `crew`).
  */
 export function recordPlanHarvest(line: HarvestPlanLine, draft: PlanHarvestDraft) {
@@ -196,6 +212,8 @@ export function recordPlanHarvest(line: HarvestPlanLine, draft: PlanHarvestDraft
   form.append("harvestPlanLineId", line.id);
   draft.lanes.forEach((lane) => form.append("laneNumbers", String(lane)));
   draft.finished.filter((lane) => draft.lanes.includes(lane)).forEach((lane) => form.append("finishedLaneNumbers", String(lane)));
+  const partial = partialLanes(draft);
+  if (partial.length) form.append("lanePercents", lanePercentsJson(partial, draft.percents));
   form.append("cageCount", String(parseNumber(draft.cageCount)));
   if (line.workPlan) form.append("workDayPlanId", line.workPlan.id);
   else draft.crew.forEach((id) => form.append("crew", id));
