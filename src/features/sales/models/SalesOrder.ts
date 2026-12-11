@@ -94,7 +94,12 @@ export type SalesOrderView = {
   lines: SalesOrderLine[];
   progress: OrderProgress[];
   invoices: { id: string; code: string; invoicedAt: string; total: number; statusId: number; status: string }[];
-  /** Việc người đang xem làm được với đơn lúc này; có "PlanHarvest" là lập được kế hoạch thu hoạch (Chủ HTX, đơn còn mở). */
+  /** Tiền khách ứng trước chưa trừ vào hóa đơn. */
+  advanceLeft: number;
+  /** Các kế hoạch thu hoạch của đơn; `purchaseRequest` là yêu cầu mua của thương lái sinh ra đơn. Hủy đơn không hủy theo hai thứ này. */
+  harvestPlans: { id: string; code: string; statusId: number }[];
+  purchaseRequest: { id: string; statusId: number } | null;
+  /** Việc người đang xem làm được với đơn lúc này: "PlanHarvest" lập kế hoạch thu hoạch (Chủ HTX, đơn còn mở), "Cancel" hủy đơn (Chủ HTX, đơn còn mở và chưa có hóa đơn). */
   allowedActions: string[];
   cancelReason: string | null;
   rowVersion: string;
@@ -128,6 +133,9 @@ export type SaveSalesOrder = {
 };
 
 export type SalesOrderSaved = { order: SalesOrderView; message: string; messageCode: string };
+
+/** Đơn vừa hủy; `creditLeft` là tiền ứng còn lại, thành tín dụng của khách. */
+export type SalesOrderClosed = { order: SalesOrderView; creditLeft: number };
 
 /** Khách có hồ sơ được chọn cho đơn. */
 export type OrderCustomer = { id: string; code: string; name: string; phone: string | null };

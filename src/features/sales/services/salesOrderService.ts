@@ -1,4 +1,4 @@
-import type { LotOrderRefs, SalesOrderFilter, SalesOrderOptionPage, SalesOrderPage, SalesOrderSaved, SalesOrderView, SaveSalesOrder } from "@/features/sales/models/SalesOrder";
+import type { LotOrderRefs, SalesOrderClosed, SalesOrderFilter, SalesOrderOptionPage, SalesOrderPage, SalesOrderSaved, SalesOrderView, SaveSalesOrder } from "@/features/sales/models/SalesOrder";
 import type { OrderProduct, SalesProduct } from "@/features/sales/models/SalesProduct";
 
 import { listSalesProducts } from "@/features/sales/services/salesService";
@@ -41,6 +41,10 @@ export const getSalesOrder = (id: string) => api<SalesOrderView>(`/api/sales-ord
  * máy chủ nêu. Gửi lại cùng `deduplicationKey` thì máy chủ trả đơn đã lưu, không tạo đơn thứ hai.
  */
 export const createSalesOrder = (body: SaveSalesOrder) => api<SalesOrderSaved>("/api/sales-orders", { method: "POST", body });
+
+/** Hủy đơn còn mở, bắt buộc có lý do. 409 MSG-ORDER-01 khi đơn còn hóa đơn chưa hủy. */
+export const cancelSalesOrder = (order: Pick<SalesOrderView, "id" | "rowVersion">, reason: string) =>
+  api<SalesOrderClosed>(`/api/sales-orders/${order.id}/cancel`, { method: "POST", body: { reason, rowVersion: order.rowVersion } });
 
 /**
  * Sản phẩm đang bán kèm đơn vị và giá niêm yết, để chọn khi tạo đơn; sản phẩm chưa có đơn vị Lồng được thêm Lồng ước tính để vẫn đặt theo lồng.

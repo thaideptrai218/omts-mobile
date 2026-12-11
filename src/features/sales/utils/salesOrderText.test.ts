@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lineQuantityText, orderedText, orderProgressText, progressText } from "@/features/sales/utils/salesOrderText";
+import { cancelOrderNotes, lineQuantityText, orderedText, orderProgressText, progressText } from "@/features/sales/utils/salesOrderText";
 
 describe("what was ordered, in cages", () => {
   it("shows the cages of an order kept as kg, with its estimated kg", () => {
@@ -31,5 +31,25 @@ describe("what was ordered, in cages", () => {
     const line = { quantity: 200, unitName: "kg", factor: 1, kgPerCage: 10 };
     expect(orderProgressText({ progress, lines: [line] })).toBe("Đặt 20 lồng · đã giao 0/200 kg");
     expect(orderProgressText({ progress, lines: [{ ...line, kgPerCage: null }] })).toBe("Đã giao 0/200 kg");
+  });
+});
+
+describe("what to know before cancelling an order", () => {
+  const order = { advanceLeft: 0, harvestPlans: [], purchaseRequest: null };
+
+  it("only says where the order goes when nothing hangs on it", () => {
+    expect(cancelOrderNotes(order)).toBe("Đơn chuyển sang mục Đã hủy và không mở lại được.");
+  });
+
+  it("names what the server does not cancel with the order, and the advance kept", () => {
+    const text = cancelOrderNotes({
+      advanceLeft: 500000,
+      harvestPlans: [{ id: "1", code: "KHT000009", statusId: 4201 }, { id: "2", code: "KHT000008", statusId: 4205 }],
+      purchaseRequest: { id: "3", statusId: 1 },
+    });
+    expect(text).toContain("Kế hoạch thu hoạch KHT000009 không tự hủy theo.");
+    expect(text).toContain("Yêu cầu mua của thương lái không tự hủy theo.");
+    expect(text).toContain("500.000");
+    expect(text).not.toContain("KHT000008");
   });
 });

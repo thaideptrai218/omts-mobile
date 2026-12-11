@@ -43,7 +43,7 @@ function Gate() {
 
 /**
  * Đơn lưu thành Phiếu tạm, mã đơn tự cấp, người nhận đặt là người lập. Chủ HTX chọn nguồn đặt; Quản lý vùng chỉ lập đơn tại cảng, và giá khác
- * bảng giá hay giảm giá thì máy chủ hỏi Chủ HTX đã đồng ý chưa (MSG-SALE-10). Tiền khách trả trước và sửa, hủy đơn làm trên bản web.
+ * bảng giá hay giảm giá thì máy chủ hỏi Chủ HTX đã đồng ý chưa (MSG-SALE-10). Tiền khách trả trước và sửa đơn làm trên bản web.
  */
 function OrderForm() {
   const navigate = useNavigate();

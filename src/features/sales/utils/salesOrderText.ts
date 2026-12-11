@@ -1,7 +1,7 @@
 import type { OrderProgress, OrderSource, SalesOrderLine, SalesOrderView } from "@/features/sales/models/SalesOrder";
 import type { Tone } from "@/models/UI";
 import { isCageUnit } from "@/features/sales/utils/orderForm";
-import { num } from "@/utils/format";
+import { money, num } from "@/utils/format";
 
 /** Tên trạng thái của đơn như bản web; trạng thái lạ thì dùng tên máy chủ gửi. */
 const STATUS_TEXT: Record<number, { text: string; tone: Tone }> = {
@@ -13,6 +13,20 @@ const STATUS_TEXT: Record<number, { text: string; tone: Tone }> = {
 export const orderStatus = (statusId: number, fallback: string) => STATUS_TEXT[statusId] ?? { text: fallback, tone: "neutral" as Tone };
 
 export const SOURCE_TEXT: Record<OrderSource, string> = { App: "Ứng dụng", Phone: "Điện thoại", AtPort: "Tại cảng" };
+
+/** Kế hoạch thu hoạch đã hủy (`StatusIds.HarvestPlan.Cancelled`). */
+const PLAN_CANCELLED = 4205;
+
+/** Điều cần biết trước khi hủy đơn: đơn chuyển đi đâu, và những thứ đi kèm mà máy chủ không hủy theo. */
+export function cancelOrderNotes(order: Pick<SalesOrderView, "advanceLeft" | "harvestPlans" | "purchaseRequest">): string {
+  const plans = order.harvestPlans.filter((plan) => plan.statusId !== PLAN_CANCELLED).map((plan) => plan.code).join(", ");
+  return [
+    "Đơn chuyển sang mục Đã hủy và không mở lại được.",
+    plans && `Kế hoạch thu hoạch ${plans} không tự hủy theo.`,
+    order.purchaseRequest && "Yêu cầu mua của thương lái không tự hủy theo.",
+    order.advanceLeft > 0 && `Tiền khách ứng trước ${money(order.advanceLeft)} được giữ lại cho khách.`,
+  ].filter(Boolean).join(" ");
+}
 
 /** Khách của đơn: "Khách lẻ" khi không có hồ sơ. */
 export const orderCustomerName = (order: { walkInCustomer: boolean; customerName?: string | null }) =>

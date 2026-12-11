@@ -26,7 +26,7 @@ và chưa tạo được đơn.
 |---|---|---|
 | Đơn đặt hàng | `/manage/sales-orders` | Lọc Đang mở, Hoàn thành, Đã hủy, Tất cả; tìm theo mã đơn, tên hoặc số điện thoại khách; nút "Tạo đơn mới" chỉ hiện cho người có quyền Create |
 | Tạo đơn mới | `/manage/sales-orders/new` | Khách có hồ sơ hoặc Khách lẻ; dòng hàng có sản phẩm, đơn vị (mặc định Lồng nếu sản phẩm bán theo lồng), số lượng, đơn giá điền sẵn giá niêm yết; hẹn lấy hàng; nguồn đặt (chỉ Chủ HTX chọn); giảm giá; ghi chú; tiền tạm tính kèm thuế GTGT |
-| Chi tiết đơn | `/manage/sales-orders/:id` | Trạng thái, khách, nguồn, người nhận đặt, tiến độ giao, các dòng hàng, tiền, hóa đơn của đơn |
+| Chi tiết đơn | `/manage/sales-orders/:id` | Trạng thái, khách, nguồn, người nhận đặt, tiến độ giao, các dòng hàng, tiền, hóa đơn của đơn; nút "Hủy đơn hàng" (thêm 11/12/2026) |
 
 Chức năng `customerOrders` ("Đơn đặt hàng") nằm đầu nhóm Bán hàng của Chủ HTX, và có trong danh sách chức năng của Quản lý vùng và Kế toán.
 Logic thuần nằm ở `src/features/sales/utils/orderForm.ts`, gồm đọc số, giá niêm yết theo đơn vị, tiền và thuế, kiểm tra form, dựng thân
@@ -35,11 +35,19 @@ gửi và câu hỏi tiếng Việt. Test cho logic này ở `orderForm.test.ts`
 Để lại cho bản web, đúng ranh giới "mobile làm việc nhẹ":
 
 - Tiền khách trả trước.
-- Sửa, hủy, hoàn thành đơn.
+- Sửa, hoàn thành đơn.
 - Tạo hồ sơ khách mới ngay trong form.
 - Gõ mã đơn tay.
 - Chọn người nhận đặt và thời gian đặt.
 - Chọn thuế suất cho từng dòng.
+
+## Hủy đơn (thêm 11/12/2026)
+
+Ban đầu việc hủy để cho bản web; người dùng báo thiếu nút nên đưa vào màn chi tiết đơn. Nút gọi `POST api/sales-orders/{id}/cancel` với lý do và
+`rowVersion`. Backend không có API xóa hẳn đơn: đơn chuyển sang "Đã hủy" kèm lý do.
+
+- Nút chỉ hiện khi `allowedActions` có `Cancel`: người xem là Chủ HTX (quyền Delete), đơn là Phiếu tạm hoặc Đang giao, và chưa có hóa đơn nào còn hiệu lực.
+- Máy chủ không hủy theo kế hoạch thu hoạch và yêu cầu mua của đơn, nên bước xác nhận nói rõ điều đó.
 
 ## Lỗi gặp khi chạy thử: câu hỏi thứ hai không hiện
 

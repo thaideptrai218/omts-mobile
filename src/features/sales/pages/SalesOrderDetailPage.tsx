@@ -9,6 +9,7 @@ import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
 import { harvestPlansOfOrder } from "@/features/farming/services/harvestPlanService";
+import CancelOrder from "@/features/sales/components/CancelOrder/CancelOrder";
 import OrderHarvestPlans from "@/features/sales/components/OrderHarvestPlans/OrderHarvestPlans";
 import SalesGate from "@/features/sales/components/SalesGate/SalesGate";
 import { getSalesOrder } from "@/features/sales/services/salesOrderService";
@@ -22,7 +23,7 @@ import "@/features/sales/styles/sales.scss";
 /** Hóa đơn đã hủy (`StatusIds.SalesInvoice.Cancelled`). */
 const INVOICE_CANCELLED = 3502;
 
-/** Chi tiết một đơn đặt hàng (`/manage/sales-orders/:id`): khách, hàng đặt, kế hoạch thu hoạch, tiền và tiến độ giao. Sửa, hủy, tạo hóa đơn từ đơn làm trên bản web. */
+/** Chi tiết một đơn đặt hàng (`/manage/sales-orders/:id`): khách, hàng đặt, kế hoạch thu hoạch, tiền và tiến độ giao, nút hủy đơn. Sửa, tạo hóa đơn từ đơn làm trên bản web. */
 export default function SalesOrderDetailPage() { return <SalesGate mode="orders"><OrderDetail /></SalesGate>; }
 
 function OrderDetail() {
@@ -39,6 +40,7 @@ function OrderDetail() {
             <OrderLines order={value} />
             <OrderMoney order={value} />
             {value.invoices.length > 0 && <OrderInvoices order={value} />}
+            <CancelOrder order={value} onCancelled={order.setData} onFailed={() => void order.reload()} />
           </div>
         )}
       </Loadable>
