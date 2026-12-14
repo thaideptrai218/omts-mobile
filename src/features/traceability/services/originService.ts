@@ -1,4 +1,5 @@
 import type { ProvenancePage } from "@/features/traceability/models/PublicOrigin";
+import type { InvoiceTraceLookup } from "@/features/traceability/models/TraceLookup";
 import { api } from "@/services/httpClient";
 
 /**
@@ -7,3 +8,6 @@ import { api } from "@/services/httpClient";
  */
 export const publicOrigin = (token: string) =>
   api<ProvenancePage>(`/api/public/provenance/${encodeURIComponent(token)}?lang=vi`, { auth: false });
+
+export const lookupInvoiceOrigin = (code: string) =>
+  api<InvoiceTraceLookup>(`/api/public/trace-lookup/${encodeURIComponent(code)}`, { auth: false });
