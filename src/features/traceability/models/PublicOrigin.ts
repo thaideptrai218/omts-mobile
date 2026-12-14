@@ -8,6 +8,62 @@ export type ProvenanceSeeding = {
   seedItemName: string;
   /** Tên nhà cung cấp giống (không có liên hệ). */
   supplierName: string | null;
+  seedLotCode?: string | null;
+  receivedDate?: string | null;
+  /** Máy chủ chỉ gửi mã số và địa chỉ của nơi cấp giống là tổ chức. */
+  supplierTaxCode?: string | null;
+  supplierAddress?: string | null;
+  laneNumbers?: number[] | null;
+};
+
+/** Ảnh thả giống theo ngày. */
+export type ProvenanceSeedingPhotos = {
+  date: string;
+  photoUrls: string[];
+};
+
+/** Nhật ký chăm sóc công khai của vụ nuôi. */
+export type ProvenanceCare = {
+  date: string;
+  type: string;
+  photoUrls: string[];
+};
+
+/** Một lần đo nước, kèm kết quả so với ngưỡng của vùng. */
+export type ProvenanceWater = {
+  date: string;
+  ph: number;
+  salinity: number;
+  temperature: number;
+  withinThreshold: boolean;
+};
+
+/** Đợt ươm giống. Ngày hoàn thành có thể chưa có. */
+export type ProvenanceNursery = {
+  startDate: string;
+  completedOn: string | null;
+  photoUrls: string[];
+  code?: string | null;
+  zoneName?: string | null;
+};
+
+/** Dữ liệu công khai của vụ nuôi tại bè. */
+export type ProvenanceFarm = {
+  zoneArea: number | null;
+  raftLengthM: number | null;
+  raftWidthM: number | null;
+  raftLaneCount: number;
+  lotLaneCount: number;
+  seedings: ProvenanceSeedingPhotos[];
+  care: ProvenanceCare[];
+  water: ProvenanceWater[];
+  nurseries: ProvenanceNursery[];
+};
+
+/** Phiếu cân và thời điểm hoàn thành cân có múi giờ. */
+export type ProvenanceWeighing = {
+  sheetCode: string;
+  weighedAt: string;
 };
 
 /** Vị trí ghim trên bản đồ: của bè, hoặc của vùng nuôi khi bè chưa có vị trí (BR-ORIGIN-03). */
@@ -28,6 +84,8 @@ export type ProvenanceOrigin = {
   seedings: ProvenanceSeeding[];
   harvestPhotoUrls: string[];
   raftPhotoUrls: string[];
+  farm?: ProvenanceFarm | null;
+  weighings?: ProvenanceWeighing[] | null;
 };
 
 export type ProvenanceLot = {

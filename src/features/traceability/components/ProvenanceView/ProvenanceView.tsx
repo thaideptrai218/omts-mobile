@@ -20,9 +20,10 @@ const TABS: [Tab, string][] = [
 ];
 
 /**
- * Trang truy xuất nguồn gốc của một hóa đơn trên điện thoại (SCR-ORIGIN-01), cùng nội dung trang web:
+ * Trang truy xuất nguồn gốc của một hóa đơn trên điện thoại (SCR-ORIGIN-01).
  * - Đầu trang: ảnh bìa và logo HTX, tên sản phẩm, hóa đơn và ngày, dấu "Nguồn gốc đã được công bố".
- * - Thẻ "Sản phẩm": các lô của hóa đơn với hành trình, vị trí, ảnh; rồi phần giới thiệu sản phẩm. Hóa đơn hủy hoặc chưa có lô thì có lời nhắn và nút gọi HTX.
+ * - Thẻ "Sản phẩm": các lô với xuất xứ và các công đoạn từ nguồn giống đến bàn giao, rồi phần giới thiệu sản phẩm.
+ *   Hóa đơn hủy hoặc chưa có lô thì có lời nhắn và nút gọi HTX.
  * - Thẻ "Hợp tác xã": giới thiệu, liên hệ, chứng nhận.
  * Không có giá, số lượng hay người mua: máy chủ chỉ gửi những gì được công khai (BR-ORIGIN-01).
  */

@@ -102,6 +102,11 @@
 
 .provenance-lot__facts {
   margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+
+.provenance-lot__origin {
+  grid-column: 1 / -1;
 }
 
 .provenance-lot__note {
@@ -119,10 +124,90 @@
   color: var(--ink-2);
 }
 
+// Các công đoạn và từng bản ghi xếp dọc để đọc được ở khổ hẹp.
+.provenance-stages,
+.provenance-stage__entries {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.provenance-stages {
+  gap: 16px;
+  margin-top: 16px;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.provenance-stage {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.provenance-stage > h4.provenance-block-title {
+  margin-top: 0;
+}
+
+.provenance-stage__entries {
+  gap: 12px;
+}
+
+.provenance-stage__entry,
+.provenance-water__summary > div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.provenance-stage__entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-weight: 600;
+}
+
+.provenance-stage__entry-head + .provenance-stage__field,
+.provenance-stage__field + .provenance-stage__field {
+  margin-top: 4px;
+}
+
+.provenance-stage__entries + .provenance-stage__field,
+.provenance-stage__entries + .provenance-water {
+  margin-top: 12px;
+}
+
+.provenance-stage__field > span:first-child,
+.provenance-water__summary dt {
+  color: var(--ink-2);
+}
+
+.provenance-water {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.provenance-water__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.provenance-water__summary dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+}
+
 // Lưới ảnh hai cột, bấm để xem to.
 .provenance-photos__grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
