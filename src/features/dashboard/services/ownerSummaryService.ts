@@ -21,7 +21,7 @@ function settle<T>(promise: Promise<T>): Promise<Settled<T>> {
 }
 
 export async function loadOwnerSummary(): Promise<OwnerSummary> {
-  const [zones, debts, drafts, requests, purchases, awaitingStaff, dashboard] = await Promise.all([
+  const [zones, debts, drafts, requests, purchases, awaitingStaff, dashboard, water] = await Promise.all([
     settle(listZones({ statusId: USAGE.inUse, pageSize: 100 })),
     settle(listSupplierDebts({ pageSize: 1 })),
     // Không gửi ngày thì máy chủ chỉ đếm phiếu của tháng này (PurchasePeriod); khoảng dài nhất là 5 năm nên đếm từ đầu năm cách đây 4 năm tới hết tháng này.
@@ -32,13 +32,20 @@ export async function loadOwnerSummary(): Promise<OwnerSummary> {
     settle(listPurchaseRequests("awaitingStaff")),
     // Việc chờ Chủ HTX quyết của bảng điều hành (FARM-06): chỉ lấy số khiếu nại và yêu cầu của nhân viên đang chờ.
     settle(api<OperationsDashboard>("/api/dashboard")),
+    settle(waterOverview(true)),
   ]);
 
   const stats: Stat[] = [];
   const tasks: Task[] = [];
+  const sources = [
+    [zones, "vùng nuôi"], [debts, "công nợ nhà cung cấp"], [drafts, "phiếu nhập nháp"],
+    [requests, "yêu cầu thương lái"], [purchases, "yêu cầu mua chờ phản hồi"], [awaitingStaff, "yêu cầu mua chờ nhân viên"],
+    [dashboard, "khiếu nại và yêu cầu của nhân viên"], [water, "chỉ số nước"],
+  ] as const;
+  const failedSources = sources.filter(([result]) => result.status === "rejected").map(([, label]) => label);
 
-  if (purchases.status === "fulfilled") {
-    const waiting = awaitingStaff.status === "fulfilled" ? awaitingStaff.value.total : 0;
+  if (purchases.status === "fulfilled" && awaitingStaff.status === "fulfilled") {
+    const waiting = awaitingStaff.value.total;
     const count = purchases.value.total + waiting;
     stats.push({ label: "Yêu cầu mua chờ phản hồi", value: num(count), unit: "yêu cầu", tone: count > 0 ? "warning" : undefined });
     if (count > 0) {
@@ -108,19 +115,18 @@ export async function loadOwnerSummary(): Promise<OwnerSummary> {
         feature: "zones",
       });
     }
+  }
 
-    // Lần đo mới nhất của vùng đang dùng vượt ngưỡng thì cần xử lý ngay (tổng quan nước, BR-WATER-04).
-    const overview = await settle(waterOverview(true));
-    const alerts = overview.status === "fulfilled" ? overview.value.filter((z) => z.hasWaterAlert) : [];
-    if (alerts.length > 0) {
-      tasks.unshift({
-        id: "water-alert",
-        title: `Chỉ số nước vượt ngưỡng ở ${alerts.length} vùng`,
-        detail: alerts.map((a) => `${a.zoneName}: ${a.valuesOutside.map(outsideText).join(", ") || "vượt ngưỡng"}`).join("; "),
-        tone: "danger",
-        feature: "water",
-      });
-    }
+  // Lần đo mới nhất của vùng đang dùng vượt ngưỡng thì cần xử lý ngay (tổng quan nước, BR-WATER-04).
+  const alerts = water.status === "fulfilled" ? water.value.filter((z) => z.hasWaterAlert) : [];
+  if (alerts.length > 0) {
+    tasks.unshift({
+      id: "water-alert",
+      title: `Chỉ số nước vượt ngưỡng ở ${alerts.length} vùng`,
+      detail: alerts.map((a) => `${a.zoneName}: ${a.valuesOutside.map(outsideText).join(", ") || "vượt ngưỡng"}`).join("; "),
+      tone: "danger",
+      feature: "water",
+    });
   }
 
   if (debts.status === "fulfilled") {
@@ -142,5 +148,5 @@ export async function loadOwnerSummary(): Promise<OwnerSummary> {
     stats.push({ label: "Thương lái chờ duyệt", value: num(requests.value.length), unit: "người", tone: requests.value.length > 0 ? "warning" : undefined });
   }
 
-  return { stats, tasks };
+  return { stats, tasks, failedSources };
 }

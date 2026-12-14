@@ -53,8 +53,10 @@ export type SalesOrderPage = Paged<SalesOrderRow>;
 export type SalesOrderLine = {
   id: string;
   lineNumber: number;
+  productId: string;
   productCode: string;
   productName: string;
+  unitId: string;
   unitName: string;
   /** Số kg của một đơn vị: 1 khi đơn vị là kg. */
   factor: number;
@@ -66,6 +68,7 @@ export type SalesOrderLine = {
   amount: number;
   deliveredQuantity: number;
   note: string | null;
+  vatRateId?: string | null;
   vatRateName?: string | null;
   vatPercent?: number | null;
   vatAmount?: number;
@@ -94,12 +97,16 @@ export type SalesOrderView = {
   lines: SalesOrderLine[];
   progress: OrderProgress[];
   invoices: { id: string; code: string; invoicedAt: string; total: number; statusId: number; status: string }[];
-  /** Tiền khách ứng trước chưa trừ vào hóa đơn. */
+  /** Các khoản khách ứng trước cho đơn; `advanceLeft` là phần chưa trừ vào hóa đơn. */
+  advances: { paymentId: string; amount: number; statusId: number }[];
   advanceLeft: number;
   /** Các kế hoạch thu hoạch của đơn; `purchaseRequest` là yêu cầu mua của thương lái sinh ra đơn. Hủy đơn không hủy theo hai thứ này. */
   harvestPlans: { id: string; code: string; statusId: number }[];
   purchaseRequest: { id: string; statusId: number } | null;
-  /** Việc người đang xem làm được với đơn lúc này: "PlanHarvest" lập kế hoạch thu hoạch (Chủ HTX, đơn còn mở), "Cancel" hủy đơn (Chủ HTX, đơn còn mở và chưa có hóa đơn). */
+  /**
+   * Việc người đang xem làm được với đơn lúc này: "PlanHarvest" lập kế hoạch thu hoạch (Chủ HTX, đơn còn mở), "Process" lập hóa đơn, "Edit" sửa đơn còn mở, "Finish" kết thúc đơn
+   * đang giao, "Cancel" hủy đơn (Chủ HTX, đơn còn mở và chưa có hóa đơn).
+   */
   allowedActions: string[];
   cancelReason: string | null;
   rowVersion: string;
@@ -113,10 +120,12 @@ export type SaveSalesOrderLine = {
   unitPrice: number;
   priceDecidedByOwner: boolean;
   note: string | null;
+  /** Thuế suất dòng đã lưu đang có; bỏ trống thì máy chủ lấy thuế suất của sản phẩm. */
+  vatRateId?: string;
 };
 
 /**
- * Thân `POST api/sales-orders`. Khách lẻ thì `customerId` rỗng và `walkInCustomer` bật. Mã đơn để trống cho hệ thống tự cấp; người nhận
+ * Thân `POST api/sales-orders`, và `PUT` khi sửa (kèm `rowVersion`, không có `deduplicationKey`; mã đơn, người nhận đặt, thời gian đặt để trống là giữ nguyên). Khách lẻ thì `customerId` rỗng và `walkInCustomer` bật. Mã đơn để trống cho hệ thống tự cấp; người nhận
  * đặt và thời gian đặt là người lập và lúc lưu. `deduplicationKey` giữ nguyên cho mọi lần gửi lại của cùng một form.
  */
 export type SaveSalesOrder = {
@@ -129,7 +138,8 @@ export type SaveSalesOrder = {
   discount: number;
   discountDecidedByOwner: boolean;
   lines: SaveSalesOrderLine[];
-  deduplicationKey: string;
+  deduplicationKey?: string;
+  rowVersion?: string;
 };
 
 export type SalesOrderSaved = { order: SalesOrderView; message: string; messageCode: string };
@@ -140,8 +150,11 @@ export type SalesOrderClosed = { order: SalesOrderView; creditLeft: number };
 /** Khách có hồ sơ được chọn cho đơn. */
 export type OrderCustomer = { id: string; code: string; name: string; phone: string | null };
 
+/** Những gì dòng đã lưu của đơn đang sửa có sẵn: số đã giao, ghi chú và thuế suất được giữ khi dòng vẫn là sản phẩm đó. */
+export type OrderSavedLine = { productId: string; unitId: string; unitName: string; delivered: number; note: string | null; vatRateId: string | null; vatRateName: string | null; vatPercent: number | null };
+
 /** Một dòng hàng trên form: số lượng và đơn giá giữ nguyên chữ người dùng gõ. */
-export type OrderDraftLine = { key: number; productId: string; unitId: string; quantity: string; unitPrice: string };
+export type OrderDraftLine = { key: number; productId: string; unitId: string; quantity: string; unitPrice: string; saved?: OrderSavedLine };
 
 /** Form tạo đơn. `pickupAt` là giá trị của ô ngày giờ ("2026-12-05T07:30"), rỗng là chưa hẹn. */
 export type OrderDraft = {

@@ -9,13 +9,23 @@ export type FunctionAccess = {
   actions: string[];
 };
 
+/** Thao tác của một vai trò trong phạm vi vùng của quyền được cấp. */
+export type GrantedPermission = {
+  functionCode: string;
+  canView: boolean;
+  canCreate: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+  otherPermissions: string[];
+};
+
 export type GrantView = {
   zoneId: string | null;
   zoneCode: string | null;
   zoneName: string | null;
   allZones: boolean;
   role: string;
-  permissions: unknown[];
+  permissions: GrantedPermission[];
 };
 
 /** `GET api/me/permissions`: nguồn duy nhất để dựng menu trên mobile. */

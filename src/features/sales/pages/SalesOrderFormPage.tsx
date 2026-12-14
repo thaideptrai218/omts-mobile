@@ -1,8 +1,7 @@
-import type { OrderDecisions, OrderDraft, OrderQuestion, OrderSource } from "@/features/sales/models/SalesOrder";
-import type { OrderProduct } from "@/features/sales/models/SalesProduct";
+import type { OrderDecisions, OrderDraft, OrderQuestion, OrderSource, SalesOrderView } from "@/features/sales/models/SalesOrder";
 import { useAtomValue } from "jotai";
 import { useRef, useState } from "react";
-import { Button, Icon, Input, useNavigate, useSnackbar } from "zmp-ui";
+import { Button, Icon, Input, useNavigate, useParams, useSnackbar } from "zmp-ui";
 
 import { Chips } from "@/components/Chips/Chips";
 import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
@@ -17,9 +16,10 @@ import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import OrderCustomerPicker from "@/features/sales/components/OrderCustomerPicker/OrderCustomerPicker";
 import OrderLineCard from "@/features/sales/components/OrderLineCard/OrderLineCard";
 import SalesGate from "@/features/sales/components/SalesGate/SalesGate";
-import { createSalesOrder, listOrderProducts } from "@/features/sales/services/salesOrderService";
+import { INVOICE_STATUS } from "@/features/sales/services/invoiceService";
+import { createSalesOrder, getSalesOrder, listOrderProducts, updateSalesOrder } from "@/features/sales/services/salesOrderService";
 import {
-  buildOrderBody, MAX_ORDER_LINES, MAX_ORDER_NOTE, newOrderDraft, newOrderLine, NO_DECISIONS, orderDiscount, orderQuestion, orderTotals, validateOrder, withAnswer,
+  buildOrderBody, draftOfOrder, MAX_ORDER_LINES, MAX_ORDER_NOTE, newOrderDraft, newOrderLine, NO_DECISIONS, orderDiscount, orderQuestion, orderTotals, validateOrder, withAnswer, withOrderProducts,
 } from "@/features/sales/utils/orderForm";
 import { SOURCE_TEXT } from "@/features/sales/utils/salesOrderText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
@@ -32,44 +32,68 @@ import "@/features/sales/styles/sales.scss";
 const TITLE = "Tạo đơn mới";
 const SOURCES: [OrderSource, string][] = [["Phone", SOURCE_TEXT.Phone], ["AtPort", SOURCE_TEXT.AtPort], ["App", SOURCE_TEXT.App]];
 
-/** Tạo đơn đặt hàng cho khách lẻ hoặc thay khách có hồ sơ (`/manage/sales-orders/new`), theo form "Đặt hàng" của bản web. */
+/** Tạo đơn đặt hàng cho khách lẻ hoặc thay khách có hồ sơ (`/manage/sales-orders/new`), và sửa đơn còn mở (`/manage/sales-orders/:id/edit`), theo form "Đặt hàng" của bản web. */
 export default function SalesOrderFormPage() { return <SalesGate mode="orders"><Gate /></SalesGate>; }
 
 function Gate() {
   const may = useBusinessPermission();
+  const { id = "" } = useParams();
+  if (id) return <EditGate id={id} />;
   if (!may("SALES_ORDERS", "Create")) return <ManagePage title={TITLE}><Empty icon="zi-lock" title="Bạn chưa có quyền tạo đơn đặt hàng" /></ManagePage>;
-  return <OrderForm />;
+  return <OrderForm order={null} />;
+}
+
+function EditGate({ id }: { id: string }) {
+  const order = useLoad(() => getSalesOrder(id), [id]);
+  if (order.data?.allowedActions.includes("Edit")) return <OrderForm key={order.data.rowVersion} order={order.data} />;
+  return (
+    <ManagePage title="Sửa đơn">
+      <Loadable data={order.data} error={order.error} reload={() => void order.reload()}>
+        {(value) => <Empty icon="zi-lock" title={`Không sửa được đơn ${value.code}`} text="Chỉ sửa được đơn phiếu tạm hoặc đang giao hàng." />}
+      </Loadable>
+    </ManagePage>
+  );
 }
 
 /**
- * Đơn lưu thành Phiếu tạm, mã đơn tự cấp, người nhận đặt là người lập. Chủ HTX chọn nguồn đặt; Quản lý vùng chỉ lập đơn tại cảng, và giá khác
- * bảng giá hay giảm giá thì máy chủ hỏi Chủ HTX đã đồng ý chưa (MSG-SALE-10). Tiền khách trả trước và sửa đơn làm trên bản web.
+ * Đơn mới lưu thành Phiếu tạm, mã đơn tự cấp, người nhận đặt là người lập. Chủ HTX chọn nguồn đặt; Quản lý vùng chỉ lập đơn tại cảng, và giá khác
+ * bảng giá hay giảm giá thì máy chủ hỏi Chủ HTX đã đồng ý chưa (MSG-SALE-10). Sửa đơn thì gửi lại toàn bộ. Tiền khách trả trước ghi trên bản web.
  */
-function OrderForm() {
+function OrderForm({ order }: { order: SalesOrderView | null }) {
   const navigate = useNavigate();
   const { openSnackbar } = useSnackbar();
   const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
-  const products = useLoad(() => listOrderProducts(), []);
+  const products = useLoad(() => listOrderProducts().then((list) => withOrderProducts(list, order)), [order]);
   // Mã chống gửi trùng sống cùng form: gửi lại sau lỗi mạng thì máy chủ trả đơn đã lưu, không tạo đơn thứ hai.
-  const [draft, setDraft] = useState<OrderDraft>(() => newOrderDraft(owner, newOperationId()));
+  const [draft, setDraft] = useState<OrderDraft>(() => (order ? draftOfOrder(order) : newOrderDraft(owner, newOperationId())));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [question, setQuestion] = useState<{ ask: OrderQuestion; decisions: OrderDecisions } | null>(null);
 
   const set = (patch: Partial<OrderDraft>) => { setDraft((current) => ({ ...current, ...patch })); setError(""); };
-  const items: OrderProduct[] = products.data ?? [];
+  const items = products.data ?? [];
   const totals = orderTotals(draft.lines, items, orderDiscount(draft.discount) ?? 0);
+  const lockedCustomer = !!order && (order.advances.length > 0 || order.invoices.some((invoice) => invoice.statusId !== INVOICE_STATUS.cancelled));
+  // Đơn từ yêu cầu mua của thương lái luôn có nguồn Ứng dụng.
+  const choosesSource = owner && !order?.purchaseRequest;
 
   const save = async (decisions: OrderDecisions = NO_DECISIONS) => {
     if (lock.current) return;
-    const problem = validateOrder(draft, items, toLocalInput());
+    const problem = validateOrder(draft, items, toLocalInput(order?.orderedAt), !!order);
     if (problem) { setError(problem); return; }
     lock.current = true; setBusy(true); setError("");
     try {
-      const saved = await createSalesOrder(buildOrderBody(draft, items, decisions));
-      openSnackbar({ text: `Đã tạo đơn ${saved.order.code}.${owner ? " Lập kế hoạch thu hoạch cho đơn ở màn này." : ""}`, type: "success", duration: 4000 });
-      navigate(`/manage/sales-orders/${saved.order.id}`, { replace: true });
+      const body = buildOrderBody(draft, items, decisions);
+      if (order) {
+        const saved = await updateSalesOrder(order, body);
+        openSnackbar({ text: `Đã lưu đơn ${saved.order.code}.`, type: "success", duration: 4000 });
+        navigate(-1);
+      } else {
+        const saved = await createSalesOrder(body);
+        openSnackbar({ text: `Đã tạo đơn ${saved.order.code}.${owner ? " Lập kế hoạch thu hoạch cho đơn ở màn này." : ""}`, type: "success", duration: 4000 });
+        navigate(`/manage/sales-orders/${saved.order.id}`, { replace: true });
+      }
     } catch (err) {
       const ask = orderQuestion(err);
       if (ask) setQuestion({ ask, decisions });
@@ -80,10 +104,11 @@ function OrderForm() {
   };
 
   return (
-    <ManagePage title={TITLE} footer={<Button fullWidth size="large" loading={busy} disabled={busy || !products.data} onClick={() => void save()}>Đặt hàng</Button>}>
+    <ManagePage title={order ? `Sửa đơn ${order.code}` : TITLE}
+      footer={<Button fullWidth size="large" loading={busy} disabled={busy || !products.data} onClick={() => void save()}>{order ? "Lưu đơn" : "Đặt hàng"}</Button>}>
       <div className="form">
         <Section step={1} title="Khách hàng">
-          <OrderCustomerPicker walkIn={draft.walkIn} customer={draft.customer} disabled={busy} onChange={(choice) => set(choice)} />
+          <OrderCustomerPicker walkIn={draft.walkIn} customer={draft.customer} disabled={busy} locked={lockedCustomer} onChange={(choice) => set(choice)} />
         </Section>
 
         <Section step={2} title="Hàng đặt">
@@ -108,13 +133,13 @@ function OrderForm() {
         <Section step={3} title="Hẹn lấy hàng và ghi chú">
           <div className="form card">
             <Input label="Hẹn lấy hàng (không bắt buộc)" type={"datetime-local" as never} value={draft.pickupAt} disabled={busy} onChange={(e) => set({ pickupAt: e.target.value })} />
-            {owner ? (
+            {choosesSource ? (
               <>
                 <p className="sales-filter-label">Nguồn đặt</p>
                 <Chips options={SOURCES} value={draft.source} onChange={(source) => { if (!busy) set({ source }); }} />
               </>
             ) : (
-              <p className="form__hint">Nguồn đặt: {SOURCE_TEXT.AtPort}.</p>
+              <p className="form__hint">Nguồn đặt: {SOURCE_TEXT[draft.source] ?? draft.source}.</p>
             )}
             <NumberInput label="Giảm giá cả đơn (đồng, không bắt buộc)" value={draft.discount} disabled={busy} onChange={(discount) => set({ discount })}
               helperText={owner ? undefined : "Giảm giá cần Chủ HTX đồng ý."} />

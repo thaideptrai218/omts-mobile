@@ -11,9 +11,10 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { NumberInput } from "@/components/NumberInput/NumberInput";
 import { ReasonSheet } from "@/components/ReasonSheet/ReasonSheet";
+import { RecordHistory } from "@/features/farming/components/RecordHistory/RecordHistory";
 import { raftCycles } from "@/features/farming/services/cultivationService";
 import { USAGE } from "@/features/farming/services/farmService";
-import { editMaterialUsage, getMaterialUsage, MATERIAL_USAGE_LIMITS, usageEditChoices, usageEditError } from "@/features/farming/services/materialUsageService";
+import { editMaterialUsage, getMaterialUsage, MATERIAL_USAGE_LIMITS, removeMaterialUsage, usageEditChoices, usageEditError } from "@/features/farming/services/materialUsageService";
 import { useLoad } from "@/hooks/useLoad";
 import { isApiError } from "@/services/errors";
 import { errorText } from "@/utils/errorText";
@@ -42,6 +43,7 @@ export default function MaterialUsageDetailPage() {
   const [choices, setChoices] = useState<MaterialUsageEditChoices | null>(null);
   const [draft, setDraft] = useState<MaterialUsageEditDraft | null>(null);
   const [asking, setAsking] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // Chu kỳ của bè đang chọn trong form, để báo sớm ngày thuộc chu kỳ đã đóng.
@@ -100,6 +102,23 @@ export default function MaterialUsageDetailPage() {
     return true;
   };
 
+  const remove = async (reason: string): Promise<boolean> => {
+    const u = usage.data;
+    if (!u) return false;
+    setBusy(true);
+    try {
+      await removeMaterialUsage(u, reason);
+      openSnackbar({ text: "Đã xóa vật tư sử dụng, vật tư đã trở lại kho.", type: "success", duration: 4000 });
+      navigate(-1);
+      return true;
+    } catch (err) {
+      setError(errorText(err));
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const u = usage.data;
   const footer = !u ? undefined : draft ? (
     <div className="sheet-actions">
@@ -143,6 +162,12 @@ export default function MaterialUsageDetailPage() {
                     Xem chu kỳ nuôi
                   </Button>
                 )}
+                <RecordHistory kind="material-usages" id={record.id} />
+                {record.canEdit && (
+                  <Button fullWidth variant="secondary" type="danger" size="large" disabled={busy} onClick={() => setRemoving(true)}>
+                    Xóa bản ghi nhầm
+                  </Button>
+                )}
               </Actions>
             </>
           )
@@ -159,6 +184,18 @@ export default function MaterialUsageDetailPage() {
         busy={busy}
         onClose={() => setAsking(false)}
         onConfirm={save}
+      />
+      <ReasonSheet
+        visible={removing}
+        title="Xóa bản ghi này?"
+        intro="Vật tư đã ghi trở lại kho. Lịch sử thao tác vẫn giữ lại cùng lý do."
+        confirmText="Xóa bản ghi"
+        required
+        danger
+        maxLength={MATERIAL_USAGE_LIMITS.reason}
+        busy={busy}
+        onClose={() => setRemoving(false)}
+        onConfirm={remove}
       />
     </ManagePage>
   );

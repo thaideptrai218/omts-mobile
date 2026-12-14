@@ -1,0 +1,25 @@
+/* Ảnh hiện trường: lưới hai cột cho dễ xem và dễ bấm trên điện thoại. */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.photo-grid:empty {
+  display: none;
+}
+
+.photo-grid__item {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.photo-grid__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--surface);
+}

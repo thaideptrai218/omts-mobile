@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Button, Input, useLocation, useNavigate } from "zmp-ui";
 
 import { Badge } from "@/components/Badge/Badge";
+import { Chips } from "@/components/Chips/Chips";
 import { Empty } from "@/components/Empty/Empty";
 import FormError from "@/components/FormError/FormError";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
@@ -11,6 +12,7 @@ import { Rows } from "@/components/Rows/Rows";
 import { errorText } from "@/utils/errorText";
 import { date } from "@/utils/format";
 import { MetaLines } from "@/features/purchasing/components/MetaLines/MetaLines";
+import { SeedForward } from "@/features/traceability/components/SeedForward/SeedForward";
 import { searchLots } from "@/features/traceability/services/lotTracingService";
 import { ORIGIN_STATE } from "@/features/traceability/utils/lotTraceText";
 
@@ -26,6 +28,7 @@ function LotTraceSearchPage() {
   const [result, setResult] = useState<LotTraceSearchResult | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"lot" | "seed">("lot");
 
   const search = async (lot: string, invoice: string) => {
     if (!lot.trim() && !invoice.trim()) {
@@ -55,6 +58,8 @@ function LotTraceSearchPage() {
 
   return (
     <ManagePage title="Truy vết lô hàu">
+      <Chips options={[["lot", "Từ lô hàu"], ["seed", "Từ lô giống"]]} value={mode} onChange={setMode} />
+      {mode === "seed" ? <SeedForward /> : <>
       <form className="form card" onSubmit={submit}>
         <p className="form__intro">Xem lô hàu được thả giống từ đâu và đã bán cho ai. Nhập một trong hai mã.</p>
         <Input label="Mã lô" placeholder="Ví dụ: LO2611" value={lotCode} onChange={(e) => setLotCode(e.target.value)} maxLength={50} disabled={busy} />
@@ -94,6 +99,7 @@ function LotTraceSearchPage() {
           )}
         </div>
       )}
+      </>}
     </ManagePage>
   );
 }

@@ -6,6 +6,11 @@ import { date } from "@/utils/format";
 /** Mã trạng thái của yêu cầu nhân viên trong danh mục Status (nhóm EmployeeRequest, SCR-LABOR-03). */
 export const REQUEST_STATUS = { awaiting: 3801, approved: 3802, rejected: 3803, cancelled: 3804 } as const;
 
+/** LABOR-05: danh sách chưa có cờ duyệt theo dòng. Máy chủ kiểm tra vùng làm việc của nhân viên khi lưu. */
+export function canReviewRequest(statusId: number, canEditAttendance: boolean): boolean {
+  return statusId === REQUEST_STATUS.awaiting && canEditAttendance;
+}
+
 export const REQUEST_TYPE_TEXT: Record<EmployeeRequestType, string> = {
   Leave: "Nghỉ phép",
   MissedCheckIn: "Quên giờ vào",

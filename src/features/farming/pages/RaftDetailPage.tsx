@@ -14,6 +14,7 @@ import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { useAction } from "@/hooks/useAction";
+import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { absoluteUrl } from "@/services/httpClient";
 import { choosePhoto } from "@/services/zaloService";
@@ -36,6 +37,7 @@ function RaftDetailPage() {
   const { busy, run } = useAction();
   const [statusOpen, setStatusOpen] = useState(false);
   const [removingPhoto, setRemovingPhoto] = useState<string | null>(null);
+  const can = useBusinessPermission();
   const { openSnackbar } = useSnackbar();
   const inUse = data?.statusId === USAGE.inUse;
 
@@ -91,9 +93,34 @@ function RaftDetailPage() {
                 ]}
               />
               <Actions>
+                {can("CULTIVATION_CYCLES", "View", r.zone.id) && (
+                  <Button variant="secondary" size="large" onClick={() => navigate(`/manage/rafts/${r.id}/lanes`)}>
+                    Các luống của bè
+                  </Button>
+                )}
+                {can("HARVESTS", "View", r.zone.id) && (
+                  <Button variant="secondary" size="large" onClick={() => navigate(`/manage/rafts/${r.id}/harvest`)}>
+                    Thu hoạch của bè
+                  </Button>
+                )}
+                {(can("CULTIVATION_CYCLES", "View", r.zone.id) || can("HARVESTS", "View", r.zone.id)) && (
+                  <Button variant="secondary" size="large" onClick={() => navigate(`/manage/rafts/${r.id}/history?zone=${encodeURIComponent(r.zone.id)}`)}>
+                    Lịch sử thả giống và thu hoạch
+                  </Button>
+                )}
+                {can("CULTIVATION_LOGS", "View", r.zone.id) && (
+                  <Button variant="secondary" size="large" onClick={() => navigate(`/manage/rafts/${r.id}/logs`, { state: { raftId: r.id, zoneId: r.zone.id, raftCode: r.code } })}>
+                    Nhật ký nuôi của bè
+                  </Button>
+                )}
                 <Button variant="secondary" size="large" onClick={() => navigate(`/manage/rafts/${r.id}/material-usages`)}>
                   Vật tư đã dùng sửa bè
                 </Button>
+                {can("PROVENANCE", "Edit", r.zone.id) && (
+                  <Button variant="secondary" size="large" onClick={() => navigate(`/manage/rafts/${r.id}/trace-corrections`)}>
+                    Sửa dữ liệu truy xuất
+                  </Button>
+                )}
                 {isOwner && inUse && r.photos.length < MAX_PHOTOS && (
                   <Button variant="secondary" size="large" disabled={busy} loading={busy} onClick={() => void addPhoto()}>
                     Thêm ảnh bè ({r.photos.length}/{MAX_PHOTOS})

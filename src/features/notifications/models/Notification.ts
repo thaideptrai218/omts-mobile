@@ -32,6 +32,8 @@ export type NotificationPage = {
   unreadCount: number;
 };
 
+export type NotificationsMarkedRead = { markedRead: number; unreadCount: number };
+
 /** Cách hiện một loại thông báo: chữ tiếng Việt, biểu tượng, mức độ và màn mở ra khi bấm (không có thì hiện nội dung đầy đủ). */
 export type NotificationKind = {
   title: string;

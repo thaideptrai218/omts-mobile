@@ -122,6 +122,14 @@ function LotTracePage() {
               </Actions>
             )}
 
+            {t.canCorrect && (
+              <Actions>
+                <Button size="large" variant="secondary" onClick={() => navigate(`/manage/cycles/${t.cycleId}/trace-corrections`)}>
+                  Sửa dữ liệu truy xuất
+                </Button>
+              </Actions>
+            )}
+
             {t.missing.length > 0 && (
               <Section title="Còn thiếu thông tin nguồn gốc">
                 <div className="trace-gaps">

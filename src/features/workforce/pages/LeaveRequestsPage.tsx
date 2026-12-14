@@ -16,9 +16,10 @@ import { errorText } from "@/utils/errorText";
 import { dateTime } from "@/utils/format";
 import { listRafts, zoneLookup } from "@/features/farming/services/farmService";
 import { listRequests, reviewRequest, workLookups } from "@/features/workforce/services/workforceService";
-import { REQUEST_STATUS, REQUEST_TYPE_TEXT, requestDays, requestStatus } from "@/features/workforce/utils/workText";
+import { canReviewRequest, REQUEST_STATUS, REQUEST_TYPE_TEXT, requestDays, requestStatus } from "@/features/workforce/utils/workText";
 import { isApiError } from "@/services/errors";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
+import { hasPermissionAction } from "@/utils/permissionAction";
 import "@/features/workforce/styles/workforce.scss";
 
 type Filter = "all" | keyof typeof REQUEST_STATUS;
@@ -35,16 +36,16 @@ function facts(r: EmployeeRequest): [string, ReactNode][] {
 export default function LeaveRequestsPage() { return <WorkforceGate mode="requests"><RequestsContent /></WorkforceGate>; }
 
 /**
- * Yêu cầu của nhân viên (SCR-LABOR-03): chờ duyệt và cũ nhất lên đầu. Chỉ Chủ HTX duyệt hoặc từ chối (LABOR-05, server chặn
- * bằng RequireCooperativeOwner); Quản lý vùng chỉ xem. Từ chối thì bắt buộc lời nhắn.
+ * Yêu cầu của nhân viên (SCR-LABOR-03): chờ duyệt và cũ nhất lên đầu. Từ chối thì bắt buộc lời nhắn (LABOR-05).
  */
 function RequestsContent() {
-  const owner = useAtomValue(permissionsAtom)!.isCooperativeOwner;
+  const permissions = useAtomValue(permissionsAtom);
+  const canDecide = hasPermissionAction(permissions, "ATTENDANCE", "Edit");
   const [filter, setFilter] = useState<Filter>("all");
   const data = useLoad(() => listRequests(filter === "all" ? undefined : REQUEST_STATUS[filter]), [filter]);
   const [choice, setChoice] = useState<{ row: EmployeeRequest; approved: boolean } | null>(null);
   const [response, setResponse] = useState("");
-  // LABOR-05.3: duyệt quên giờ vào của lao động thời vụ chưa có phân công ngày đó thì Chủ HTX chọn loại việc và bè.
+  // LABOR-05.3: duyệt quên giờ vào của lao động thời vụ chưa có phân công ngày đó thì chọn loại việc và bè.
   const [needsWork, setNeedsWork] = useState(false);
   const [zone, setZone] = useState("");
   const [raft, setRaft] = useState("");
@@ -53,7 +54,9 @@ function RequestsContent() {
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ id: string; text: string } | null>(null);
   const jobs = useLoad(() => needsWork && choice ? workLookups(choice.row.from).then(l => l.jobs) : Promise.resolve([]), [needsWork, choice?.row.from]);
-  const zones = useLoad(() => needsWork ? zoneLookup() : Promise.resolve([]), [needsWork]);
+  const zones = useLoad(async () => needsWork ? (await zoneLookup()).filter(z =>
+    hasPermissionAction(permissions, "ATTENDANCE", "Edit", z.id) && hasPermissionAction(permissions, "CULTIVATION_CYCLES", "View", z.id)) : [],
+    [needsWork, permissions]);
   const rafts = useLoad(() => zone ? listRafts(zone, 101) : Promise.resolve([]), [zone]);
   useEffect(() => { if (needsWork && !zone && zones.data?.length) setZone(zones.data[0].id); }, [needsWork, zone, zones.data]);
 
@@ -62,7 +65,7 @@ function RequestsContent() {
     setNeedsWork(false); setZone(""); setRaft(""); setJob("");
   };
   const save = async () => {
-    if (!choice || busy) return;
+    if (!choice || busy || !canReviewRequest(choice.row.statusId, canDecide)) return;
     if (!choice.approved && !response.trim()) { setError("Nhập lý do từ chối cho nhân viên."); return; }
     if (needsWork && (!job || !raft)) { setError("Chọn loại việc và bè của ngày đó."); return; }
     setBusy(true); setError("");
@@ -85,10 +88,10 @@ function RequestsContent() {
     } finally { setBusy(false); }
   };
 
-  return <ManagePage title={owner ? "Duyệt yêu cầu nhân viên" : "Yêu cầu của nhân viên"}>
-    <div className="button-stack"><p className="form__hint">{owner
+  return <ManagePage title={canDecide ? "Duyệt yêu cầu nhân viên" : "Yêu cầu của nhân viên"}>
+    <div className="button-stack"><p className="form__hint">{canDecide
       ? "Duyệt quên giờ vào hoặc quên giờ ra thì giờ đó được ghi vào chấm công của ngày. Nghỉ phép chỉ được ghi nhận, không đổi tiền công."
-      : "Chỉ Chủ HTX duyệt hoặc từ chối. Bạn xem được danh sách này."}</p></div>
+      : "Bạn có quyền xem danh sách yêu cầu."}</p></div>
     <Chips options={FILTERS} value={filter} onChange={setFilter} />
     <Loadable data={data.data} error={data.error} reload={() => void data.reload()}>{rows => rows.length ? <div className="workforce-cards">{rows.map(r =>
       <div className="card form" key={r.id}>
@@ -97,7 +100,7 @@ function RequestsContent() {
         <div><Badge {...requestStatus(r)} /></div>
         <Facts items={facts(r)} />
         {done?.id === r.id && <p className="status-note" role="status">{done.text}</p>}
-        {owner && r.statusId === REQUEST_STATUS.awaiting && <div className="action-row">{[true, false].map(approved => <Button key={String(approved)} size="large" variant={approved ? "primary" : "secondary"} disabled={busy}
+        {canReviewRequest(r.statusId, canDecide) && <div className="action-row">{[true, false].map(approved => <Button key={String(approved)} size="large" variant={approved ? "primary" : "secondary"} disabled={busy}
           onClick={() => open(r, approved)}>{approved ? "Duyệt" : "Từ chối"}</Button>)}</div>}
       </div>)}</div> : <Empty title={filter === "all" ? "Chưa có yêu cầu nào" : "Không có yêu cầu ở trạng thái này"} />}</Loadable>
     <div className="button-stack"><Button fullWidth size="large" variant="secondary" onClick={() => void data.reload()}>Tải lại</Button></div>
@@ -111,12 +114,12 @@ function RequestsContent() {
           <Loadable data={jobs.data} error={jobs.error} reload={() => void jobs.reload()}>{items => <Select label="Loại việc ngày đó (bắt buộc)" placeholder="Chọn loại việc" value={job} onChange={v => setJob(String(v))} closeOnSelect>
             {items.map(j => <Select.Option key={j.id} value={j.id} title={j.name} />)}
           </Select>}</Loadable>
-          <Loadable data={zones.data} error={zones.error} reload={() => void zones.reload()}>{items => <Select label="Vùng" value={zone} onChange={v => { setZone(String(v)); setRaft(""); }} closeOnSelect>
+          <Loadable data={zones.data} error={zones.error} reload={() => void zones.reload()}>{items => items.length ? <Select label="Vùng" value={zone} onChange={v => { setZone(String(v)); setRaft(""); }} closeOnSelect>
             {items.map(z => <Select.Option key={z.id} value={z.id} title={z.name ?? z.code ?? ""} />)}
-          </Select>}</Loadable>
-          <Loadable data={rafts.data} error={rafts.error} reload={() => void rafts.reload()}>{items => <Select label="Bè ngày đó (bắt buộc)" placeholder="Chọn bè" value={raft} onChange={v => setRaft(String(v))} closeOnSelect>
+          </Select> : <p className="form__hint">Bạn cần quyền xem bè ở vùng được phép sửa chấm công để ghi giờ vào cho yêu cầu này.</p>}</Loadable>
+          {zone && <Loadable data={rafts.data} error={rafts.error} reload={() => void rafts.reload()}>{items => <Select label="Bè ngày đó (bắt buộc)" placeholder="Chọn bè" value={raft} onChange={v => setRaft(String(v))} closeOnSelect>
             {items.map(r => <Select.Option key={r.id} value={r.id} title={r.code ?? ""} />)}
-          </Select>}</Loadable>
+          </Select>}</Loadable>}
         </>}
         <FormError text={error} />
         <div className="sheet-actions">

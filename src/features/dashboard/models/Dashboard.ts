@@ -1,8 +1,8 @@
 import type { AreaKey, FeatureKey } from "@/models/Navigation";
 import type { Tone } from "@/models/UI";
 
-/** Các vai trò theo SRS hiện tại của OMTS. */
-export type RoleKey = "owner" | "zoneManager" | "staff" | "trader" | "admin" | "viewer";
+/** Các bộ chức năng trên điện thoại. */
+export type RoleKey = "owner" | "zoneManager" | "staff" | "trader" | "viewer";
 
 export type Stat = {
   label: string;
@@ -33,5 +33,4 @@ export type Role = {
     area?: AreaKey;
     actions: FeatureKey[];
   }[];
-  note?: string;
 };

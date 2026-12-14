@@ -58,6 +58,8 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   dự phòng "sắp có" `/feature/:key` (gỡ 07/12/2026).
   Mobile không có vai trò Kế toán (gỡ 07/12/2026, việc kế toán làm trên web): tài khoản chỉ có vai trò Kế toán dùng bộ chức năng
   của Nhân viên, vẫn lọc theo quyền thật; "Chi phí" (chỉ Kế toán có) đã xóa, các chức năng Kế toán dùng chung với Chủ HTX vẫn giữ.
+  Chốt 15/12/2026: Quản lý vùng có `ATTENDANCE/Edit` duyệt, từ chối yêu cầu nhân viên như Chủ HTX (backend kiểm vùng của từng yêu cầu); trả hàng
+  bán (CLAIM-03) làm được từ chi tiết hóa đơn; khoản tiền chưa rõ của khách nào (gắn hồ sơ, ghi trả lại) để web làm, mobile chỉ hủy.
   Mọi chức năng trên menu đều có màn thật: ngày 06/12/2026 đã gỡ "Lịch nhận hàng", "Gửi thông báo", nhóm "Sắp có" và
   màn dữ liệu mẫu `/mock`, vì Zalo từ chối app có tính năng dở dang hay demo. Thêm chức năng chỉ khi đã có màn hình thật:
   thêm vào `FEATURES`, `FEATURE_ACCESS`, `FEATURE_ROUTES`, gắn vào role và thêm route trong nhóm tương ứng ở `src/routes/`. Chưa liên kết tài khoản thì trang chủ chỉ có ô tra cứu truy xuất.
@@ -343,7 +345,9 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   mới thì thêm vào `KINDS` của `src/features/notifications/utils/notificationKinds.ts` (câu tiếng Việt dựng từ `messageParams`, màn mở khi bấm). Nghiệm thu so khớp MSGxx nguyên văn tiếng Anh
   cần thống nhất lại với SRS.
 - Trang chủ không còn số mẫu (gỡ 05/11/2026): chỉ Chủ HTX có số liệu từ API, các vai trò khác chỉ có chức năng theo quyền.
-  Tra cứu truy xuất đọc trang công khai `GET /api/public/provenance/{mã QR}` (không đăng nhập), mở từ mã QR của hóa đơn hoặc dán đường link; chưa tra được bằng mã lô gõ tay (chốt 10/11/2026).
+  Tra cứu truy xuất đọc trang công khai `GET /api/public/provenance/{mã QR}` (không đăng nhập), mở từ mã QR của hóa đơn, dán đường link, hoặc gõ mã
+  hóa đơn `HD…` (đổi ra mã QR qua `GET /api/public/trace-lookup/{mã}` như trang `/tra-cuu` của web, 15/12/2026); chưa tra được bằng mã lô.
+  Mở app bằng link có `?origin=<mã QR>` thì tự mở bản truy xuất một lần (`LaunchTrace` trong `MainLayout`).
 - `nativeStorage` của zmp-sdk không ghi gì khi chạy ngoài Zalo (`npm start`): phiên chỉ sống trong một lần
   mở trang, tải lại trang là mất; trong Zalo cần quyền native storage được duyệt.
 - Thông tin HTX (mục 4) đọc từ hồ sơ HTX công khai `GET api/public/landing` (07/12/2026): Chủ HTX sửa tên, địa chỉ, điện thoại,
@@ -356,7 +360,10 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   khi mở từ QR truy xuất, và cân nhắc `selfControlLoading` (xem mục 8).
 - "Cỡ chữ" lưu bằng `nativeStorage`, mà quyền này phải xin Zalo duyệt (mục 5). Chưa duyệt thì lựa chọn chỉ
   giữ trong lần mở app hiện tại.
-- Nội dung "Điều khoản sử dụng" trong `src/features/account/pages/AccountPage.tsx` là bản nháp, HTX cần duyệt trước khi gửi Zalo.
+- "Điều khoản sử dụng" là trang `/terms` (`src/features/account/pages/TermsPage.tsx`, viết 07/12/2026 theo khung "Thỏa thuận sử dụng
+  dịch vụ Zalo": mục đánh số, khoản 1.1, ý (i)), nằm ngoài `/account/` để người chưa liên kết cũng đọc được. Mỗi câu phải đúng với
+  việc app đang làm: đổi luồng liên kết, quyền xin của Zalo, dữ liệu gửi đi hay cách thanh toán thì sửa mục tương ứng và ngày
+  `UPDATED_AT`. Vẫn là bản nháp, HTX cần duyệt trước khi gửi Zalo.
 - "Xóa dữ liệu của tôi" (chốt 07/12/2026) gỡ liên kết Zalo bằng `DELETE api/me/zalo-link` (máy chủ kết thúc mọi phiên Mini App của
   tài khoản) và xóa phiên trên máy. Tài khoản và giấy tờ nghiệp vụ vẫn giữ; muốn xóa hẳn tài khoản thì liên hệ HTX.
 - Tên Mini App ở Mini App Center vẫn là tên cũ cho tới khi ticket đổi tên được duyệt (xem mục 3). Code đã dùng tên mới.

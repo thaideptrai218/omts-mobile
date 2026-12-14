@@ -62,3 +62,17 @@ export async function scanPhoto(image: Blob): Promise<Blob> {
 export function evidencePhoto(image: Blob): Promise<Blob> {
   return shrinkImage(image, EVIDENCE_MAX_BYTES, SCAN_MAX_SIDE, 0.9);
 }
+
+/**
+ * Ảnh hiện trường gửi kèm một bản ghi: máy chủ chỉ nhận JPEG hoặc PNG tối đa 10 MB, đọc theo nội dung tệp. Ảnh đã hợp lệ giữ nguyên;
+ * ảnh loại khác (WebP, HEIC) hoặc quá lớn được vẽ lại thành JPEG.
+ */
+export function fieldPhoto(image: Blob): Promise<Blob> {
+  const accepted = image.type === "" || image.type === "image/jpeg" || image.type === "image/png";
+  return shrinkImage(image, accepted ? EVIDENCE_MAX_BYTES : 0, 2560);
+}
+
+/** Gắn các ảnh hiện trường vào form, mỗi ảnh một phần `field`. */
+export async function appendFieldPhotos(form: FormData, field: string, photos: readonly Blob[]) {
+  for (const photo of photos) appendPhoto(form, field, await fieldPhoto(photo));
+}

@@ -265,5 +265,14 @@ export type PlanSeedLotOption = {
 export type PlanNursingBatch = { id: string; code: string; itemName: string | null; productName: string | null; startDate: string; quantityIn: number; unit: string };
 export type PlanNursingBatchPage = { items: PlanNursingBatch[]; total: number };
 
+/** Nơi làm điền sẵn khi mở form tạo kế hoạch từ một bản ghi khác (đợt ươm, bè): vùng, việc ươm và đợt ươm (nguồn giống khi Thả giống). */
+export type WorkDayPlanPlace = { zoneId: string | null; nurseryAction: NurseryAction | null; nurseryBatchId: string | null };
+
 export type OutsiderBody ={ people: number; ratePerSession: number; payeeName: string | null; note: string | null };
 export type DeadlineMinutes = 15 | 30 | 60;
+
+/** Sửa kế hoạch (`PUT api/work-day-plans/{id}`): như khi tạo, không đổi loại việc và không đổi yêu cầu mua. */
+export type UpdateWorkDayPlan = Omit<CreateWorkDayPlan, "purchaseRequestId" | "clientOperationId"> & { rowVersion: string };
+
+/** Trả tiền một dòng người thuê ngoài (`POST .../outsiders/{id}/pay`): máy chủ lập phiếu chi đúng thành tiền của dòng. Tài khoản chỉ gửi khi chuyển khoản. */
+export type PayOutsiderBody = { method: "Cash" | "BankTransfer"; cashAccountId: string | null; note: string | null };

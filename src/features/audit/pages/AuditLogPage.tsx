@@ -1,10 +1,10 @@
-import type { AuditEventFacets, AuditFilter, AuditPeriod } from "@/features/audit/models/AuditEvent";
-import type { ZoneLookupItem } from "@/features/farming/models/Zone";
+import type { AuditFilter, AuditPeriod } from "@/features/audit/models/AuditEvent";
 import { useCallback, useState } from "react";
 import { Button, Input, Select, useNavigate } from "zmp-ui";
 
 import DateField from "@/components/DateField/DateField";
 import FormError from "@/components/FormError/FormError";
+import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import PagedList from "@/components/PagedList/PagedList";
 import { Row } from "@/components/Row/Row";
@@ -14,6 +14,7 @@ import { actionLabel, actorLabel, recordTypeLabel } from "@/features/audit/utils
 import { zoneLookup } from "@/features/farming/services/farmService";
 import { useLoad } from "@/hooks/useLoad";
 import { usePaged } from "@/hooks/usePaged";
+import { errorText } from "@/utils/errorText";
 import { date, dateTime } from "@/utils/format";
 
 /**
@@ -26,8 +27,6 @@ export default function AuditLogPage() {
   const [filter, setFilter] = useState<AuditFilter>(EMPTY_AUDIT_FILTER);
   const [period, setPeriod] = useState<AuditPeriod | null>(null);
   const [editing, setEditing] = useState(false);
-  const facets = useLoad(auditFacets, []);
-  const zones = useLoad(() => zoneLookup(), []);
 
   const fetchPage = useCallback(
     async (page: number) => {
@@ -47,8 +46,6 @@ export default function AuditLogPage() {
       {editing ? (
         <FilterForm
           value={filter}
-          facets={facets.data}
-          zones={zones.data}
           onApply={(next) => {
             setFilter(next);
             setEditing(false);
@@ -85,27 +82,25 @@ export default function AuditLogPage() {
 /** Bộ lọc: chỉ áp dụng khi bấm "Áp dụng". Thao tác chỉ liệt kê các thao tác của loại bản ghi đã chọn. */
 function FilterForm({
   value,
-  facets,
-  zones,
   onApply,
   onClose,
 }: {
   value: AuditFilter;
-  facets: AuditEventFacets | null;
-  zones: ZoneLookupItem[] | null;
   onApply: (filter: AuditFilter) => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<AuditFilter>(value);
   const [error, setError] = useState("");
+  const facets = useLoad(auditFacets, [], err => `Không tải được danh mục thao tác. ${errorText(err)}`);
+  const zones = useLoad(zoneLookup, [], err => `Không tải được danh sách vùng nuôi. ${errorText(err)}`);
   const set = (patch: Partial<AuditFilter>) => {
     setDraft((d) => ({ ...d, ...patch }));
     setError("");
   };
 
-  const recordTypes = [...(facets?.recordTypes ?? [])].sort((a, b) => recordTypeLabel(a).localeCompare(recordTypeLabel(b), "vi"));
-  const ofType = (facets?.actions ?? []).filter((a) => draft.recordType && a.startsWith(`${draft.recordType}.`));
-  const actions = [...(ofType.length ? ofType : facets?.actions ?? [])].sort((a, b) => actionLabel(a).localeCompare(actionLabel(b), "vi"));
+  const recordTypes = [...(facets.data?.recordTypes ?? [])].sort((a, b) => recordTypeLabel(a).localeCompare(recordTypeLabel(b), "vi"));
+  const ofType = (facets.data?.actions ?? []).filter((a) => draft.recordType && a.startsWith(`${draft.recordType}.`));
+  const actions = [...(ofType.length ? ofType : facets.data?.actions ?? [])].sort((a, b) => actionLabel(a).localeCompare(actionLabel(b), "vi"));
 
   const apply = () => {
     const problem = auditFilterError(draft);
@@ -118,43 +113,51 @@ function FilterForm({
       <DateField label="Từ ngày" value={draft.from} onChange={(from) => set({ from })} />
       <DateField label="Đến ngày" value={draft.to} onChange={(to) => set({ to })} />
       <p className="form__hint">Không chọn ngày thì xem 30 ngày gần nhất.</p>
-      <Select label="Người thao tác" value={draft.person} onChange={(v) => set({ person: String(v ?? "") })} closeOnSelect>
-        <Select.Option value="" title="Tất cả" />
-        <Select.Option value="system" title="Hệ thống (tự động)" />
-        {(facets?.people ?? []).map((p) => {
-          const key = p.accountId ? `account:${p.accountId}` : `employee:${p.employeeId}`;
-          return <Select.Option key={key} value={key} title={actorLabel(p)} />;
-        })}
-      </Select>
-      <Select
-        label="Loại bản ghi"
-        value={draft.recordType}
-        onChange={(v) => {
-          const recordType = String(v ?? "");
-          // Thao tác đã chọn không thuộc loại mới thì bỏ chọn.
-          set({ recordType, action: draft.action && recordType && !draft.action.startsWith(`${recordType}.`) ? "" : draft.action });
-        }}
-        closeOnSelect
-      >
-        <Select.Option value="" title="Tất cả" />
-        {recordTypes.map((t) => (
-          <Select.Option key={t} value={t} title={recordTypeLabel(t)} />
-        ))}
-      </Select>
-      <Select label="Thao tác" value={draft.action} onChange={(v) => set({ action: String(v ?? "") })} closeOnSelect>
-        <Select.Option value="" title="Tất cả" />
-        {actions.map((a) => (
-          <Select.Option key={a} value={a} title={actionLabel(a)} />
-        ))}
-      </Select>
-      {zones && zones.length > 0 && (
-        <Select label="Vùng nuôi" value={draft.zoneId} onChange={(v) => set({ zoneId: String(v ?? "") })} closeOnSelect>
-          <Select.Option value="" title="Tất cả" />
-          {zones.map((z) => (
-            <Select.Option key={z.id} value={z.id} title={z.name ?? z.code ?? ""} />
-          ))}
-        </Select>
-      )}
+      <Loadable data={facets.data} error={facets.error} reload={() => void facets.reload()}>
+        {(options) => (
+          <>
+            <Select label="Người thao tác" value={draft.person} onChange={(v) => set({ person: String(v ?? "") })} closeOnSelect>
+              <Select.Option value="" title="Tất cả" />
+              <Select.Option value="system" title="Hệ thống (tự động)" />
+              {options.people.map((p) => {
+                const key = p.accountId ? `account:${p.accountId}` : `employee:${p.employeeId}`;
+                return <Select.Option key={key} value={key} title={actorLabel(p)} />;
+              })}
+            </Select>
+            <Select
+              label="Loại bản ghi"
+              value={draft.recordType}
+              onChange={(v) => {
+                const recordType = String(v ?? "");
+                // Thao tác đã chọn không thuộc loại mới thì bỏ chọn.
+                set({ recordType, action: draft.action && recordType && !draft.action.startsWith(`${recordType}.`) ? "" : draft.action });
+              }}
+              closeOnSelect
+            >
+              <Select.Option value="" title="Tất cả" />
+              {recordTypes.map((t) => (
+                <Select.Option key={t} value={t} title={recordTypeLabel(t)} />
+              ))}
+            </Select>
+            <Select label="Thao tác" value={draft.action} onChange={(v) => set({ action: String(v ?? "") })} closeOnSelect>
+              <Select.Option value="" title="Tất cả" />
+              {actions.map((a) => (
+                <Select.Option key={a} value={a} title={actionLabel(a)} />
+              ))}
+            </Select>
+          </>
+        )}
+      </Loadable>
+      <Loadable data={zones.data} error={zones.error} reload={() => void zones.reload()}>
+        {(options) => options.length > 0 && (
+          <Select label="Vùng nuôi" value={draft.zoneId} onChange={(v) => set({ zoneId: String(v ?? "") })} closeOnSelect>
+            <Select.Option value="" title="Tất cả" />
+            {options.map((z) => (
+              <Select.Option key={z.id} value={z.id} title={z.name ?? z.code ?? ""} />
+            ))}
+          </Select>
+        )}
+      </Loadable>
       <Input
         label="Mã bản ghi (khớp phần đầu)"
         size="large"

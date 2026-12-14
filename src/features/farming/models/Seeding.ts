@@ -1,3 +1,4 @@
+import type { LaneProgressChange } from "@/features/farming/models/Lane";
 import type { CycleView } from "@/features/farming/models/Cycle";
 import type { RaftLaneState } from "@/features/farming/models/HarvestPlan";
 import type { WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
@@ -126,6 +127,10 @@ export type RaftProgressLane = {
   reasonCode: string | null;
   seededPercent: number;
   harvestedPercent: number | null;
+  /** Người sửa tay phần trăm gần nhất và các lần sửa, mới nhất trước. */
+  lastModifiedByName?: string | null;
+  lastModifiedAt?: string | null;
+  progressHistory?: LaneProgressChange[];
 };
 
 /** Các luống của bè trong một ngày, cùng chu kỳ đang mở ngày đó (null là bè chưa có chu kỳ). */
@@ -136,6 +141,8 @@ export type RaftProgress = {
   cycle: CycleView | null;
   lanes: RaftProgressLane[];
   notSeededLanes: number[];
+  /** Giống đã thả trên từng luống trong chu kỳ. */
+  seedLots?: { laneNumber: number; seedLots: { seedLotId: string; code: string; itemName: string | null; dates: string[] }[] }[];
 };
 
 /** Dữ liệu màn Thả giống: `cycle` null là bè chưa có chu kỳ đang mở, phiên đầu tiên ghi từ kế hoạch sẽ mở chu kỳ. */

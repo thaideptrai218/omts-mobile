@@ -11,6 +11,7 @@ export const sessionAtom = atom<AuthTokens | null>(null);
 
 /** Quyền hiệu lực từ `GET api/me/permissions`; null khi chưa tải hoặc đã đăng xuất. */
 export const permissionsAtom = atom<MyPermissions | null>(null);
+export const permissionsLoadErrorAtom = atom<{ accountId: string; message: string } | null>(null);
 
 /** Bật khi làm mới token thất bại: SessionGuard hiện MSG19 rồi đưa về màn liên kết tài khoản. */
 export const sessionExpiredAtom = atom(false);

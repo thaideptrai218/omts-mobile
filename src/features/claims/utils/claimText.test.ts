@@ -2,7 +2,7 @@ import type { QualityClaimOffer, QualityClaimRow } from "@/features/claims/model
 import { describe, expect, it } from "vitest";
 
 import type { QualityClaimRound } from "@/features/claims/models/QualityClaim";
-import { CLAIM_STATUS, claimBlocks, claimStatus, claimWindowOver, maxPriceCut, offerText, roundText } from "@/features/claims/utils/claimText";
+import { CLAIM_STATUS, claimBlocks, claimStatus, claimWindowOver, invoiceClaimOption, maxPriceCut, offerText, roundText } from "@/features/claims/utils/claimText";
 
 const claim = (id: string, invoiceId: string, statusId: number, offer: QualityClaimOffer | null = null): QualityClaimRow => ({
   id,
@@ -47,6 +47,19 @@ describe("claimBlocks", () => {
     const waiting = claim("k2", "a", CLAIM_STATUS.awaiting);
     expect(claimBlocks([resolved, waiting]).get("a")?.reason).toBe("returned");
     expect(claimBlocks([waiting, resolved]).get("a")?.reason).toBe("returned");
+  });
+});
+
+describe("Lối gửi khiếu nại của hóa đơn (CLAIM-01)", () => {
+  it("chỉ hiện lối gửi sau khi đã tải thành công danh sách khiếu nại", () => {
+    expect(invoiceClaimOption("a", undefined, null).kind).toBe("pending");
+    expect(invoiceClaimOption("a", undefined, new Map()).kind).toBe("ready");
+  });
+
+  it("mở khiếu nại đang có và kiểm hạn của hóa đơn chưa có khiếu nại", () => {
+    const blocks = claimBlocks([claim("k1", "a", CLAIM_STATUS.awaiting)]);
+    expect(invoiceClaimOption("a", undefined, blocks)).toMatchObject({ kind: "blocked", block: { claimId: "k1" } });
+    expect(invoiceClaimOption("b", "2000-01-01", blocks).kind).toBe("late");
   });
 });
 

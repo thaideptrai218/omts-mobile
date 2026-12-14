@@ -1,7 +1,7 @@
-import type { OrderDecisions, OrderDraft, OrderDraftLine, OrderQuestion, OrderSource, SaveSalesOrder } from "@/features/sales/models/SalesOrder";
+import type { OrderDecisions, OrderDraft, OrderDraftLine, OrderQuestion, OrderSource, SalesOrderView, SaveSalesOrder } from "@/features/sales/models/SalesOrder";
 import type { OrderProduct, OrderProductUnit } from "@/features/sales/models/SalesProduct";
 import { ApiError } from "@/services/errors";
-import { fromLocalInput, money, num, parseNumber } from "@/utils/format";
+import { fromLocalInput, money, num, parseNumber, toLocalInput } from "@/utils/format";
 
 /**
  * Quy tắc thuần của form tạo đơn đặt hàng, giống form "Đặt hàng" của bản web: tiền từng dòng, tổng đơn, kiểm tra trước khi gửi, thân gửi
@@ -20,6 +20,35 @@ export const newOrderDraft = (owner: boolean, deduplicationKey: string): OrderDr
   walkIn: false, customer: null, lines: [newOrderLine()], pickupAt: "", source: defaultSource(owner), discount: "", note: "", deduplicationKey,
 });
 export const defaultSource = (owner: boolean): OrderSource => (owner ? "Phone" : "AtPort");
+
+/** Form sửa một đơn đã lưu: các dòng giữ số đã giao, ghi chú và thuế suất của mình. */
+export const draftOfOrder = (order: SalesOrderView): OrderDraft => ({
+  walkIn: order.walkInCustomer,
+  customer: order.customer && { id: order.customer.id, code: order.customer.code, name: order.customer.name, phone: order.customer.phoneNumber },
+  lines: order.lines.map((line) => ({
+    key: ++lineKey, productId: line.productId, unitId: line.unitId, quantity: num(line.quantity), unitPrice: num(line.unitPrice),
+    saved: {
+      productId: line.productId, unitId: line.unitId, unitName: line.unitName, delivered: line.deliveredQuantity, note: line.note,
+      vatRateId: line.vatRateId ?? null, vatRateName: line.vatRateName ?? null, vatPercent: line.vatPercent ?? null,
+    },
+  })),
+  pickupAt: order.pickupAt ? toLocalInput(order.pickupAt) : "", source: order.source, discount: order.discount > 0 ? num(order.discount) : "", note: order.note ?? "", deduplicationKey: "",
+});
+
+/** Danh mục để sửa đơn: thêm sản phẩm hoặc đơn vị mà đơn đang dùng nhưng danh mục không còn, để dòng cũ vẫn hiện đúng tên. */
+export function withOrderProducts(products: readonly OrderProduct[], order: Pick<SalesOrderView, "lines"> | null): OrderProduct[] {
+  const list = [...products];
+  for (const line of order?.lines ?? []) {
+    const unit: OrderProductUnit = { unitId: line.unitId, name: line.unitName, factor: line.factor, isBase: line.factor === 1, salePrice: line.listPrice };
+    const at = list.findIndex((p) => p.id === line.productId);
+    if (at < 0) list.push({ id: line.productId, code: line.productCode, name: line.productName, unitPrice: null, statusId: 0, units: [unit], salesVatRateName: line.vatRateName, salesVatPercent: line.vatPercent });
+    else if (!list[at].units.some((u) => u.unitId === line.unitId)) list[at] = { ...list[at], units: [...list[at].units, unit] };
+  }
+  return list;
+}
+
+/** Phần đã lưu của dòng, khi dòng vẫn là sản phẩm đã lưu. */
+export const savedPart = (line: OrderDraftLine) => (line.saved?.productId === line.productId ? line.saved : undefined);
 
 /** Số lượng theo đơn vị của dòng: lớn hơn 0, tối đa 3 chữ số thập phân ("2,5"); sai thì null. */
 export function orderQuantity(text: string): number | null {
@@ -89,7 +118,9 @@ export function lineFacts(line: OrderDraftLine, products: readonly OrderProduct[
   const quantity = orderQuantity(line.quantity), unitPrice = orderPrice(line.unitPrice);
   const sold = quantity === null ? null : soldQuantity(quantity, unit);
   const amount = sold !== null && unitPrice !== null ? lineAmount(sold, unitPrice) : 0;
-  return { product, unit, quantity, sold, unitPrice, listPrice: product && unit ? listPriceOf(unit, product) : null, amount, vat: lineVat(amount, product?.salesVatPercent) };
+  const saved = savedPart(line);
+  const vatPercent = saved ? saved.vatPercent : product?.salesVatPercent, vatName = saved ? saved.vatRateName : product?.salesVatRateName;
+  return { product, unit, quantity, sold, unitPrice, listPrice: product && unit ? listPriceOf(unit, product) : null, amount, vat: lineVat(amount, vatPercent), vatName };
 }
 
 /** Tiền của đơn: tiền hàng (chưa thuế), thuế GTGT bán ra theo thuế suất của từng sản phẩm, và khách cần trả = tiền hàng + thuế − giảm giá. */
@@ -102,9 +133,10 @@ export function orderTotals(lines: readonly OrderDraftLine[], products: readonly
 
 /**
  * Lỗi đầu tiên của form, bằng lời của người dùng; rỗng khi gửi được. Mọi dòng trên form đều phải đủ (dòng thừa thì bỏ đi), để số dòng
- * máy chủ nêu trùng với số dòng trên màn. `now` là giờ hiện tại dạng giá trị ô ngày giờ ("2026-12-04T09:30", giờ HTX).
+ * máy chủ nêu trùng với số dòng trên màn. `earliest` là giờ hẹn lấy hàng sớm nhất dạng giá trị ô ngày giờ ("2026-12-04T09:30", giờ HTX): hiện tại với đơn mới, lúc đặt hàng với
+ * đơn đang sửa (giờ hẹn đã qua thì được giữ).
  */
-export function validateOrder(draft: OrderDraft, products: readonly OrderProduct[], now: string): string {
+export function validateOrder(draft: OrderDraft, products: readonly OrderProduct[], earliest: string, editing = false): string {
   if (!draft.walkIn && !draft.customer) return "Chọn khách hàng có hồ sơ, hoặc chọn Khách lẻ.";
   if (!draft.lines.length) return "Thêm ít nhất một dòng hàng.";
   if (draft.lines.length > MAX_ORDER_LINES) return `Một đơn có tối đa ${MAX_ORDER_LINES} dòng hàng.`;
@@ -114,11 +146,13 @@ export function validateOrder(draft: OrderDraft, products: readonly OrderProduct
     if (!f.unit) return `Dòng ${n}: chọn đơn vị.`;
     if (f.quantity === null) return `Dòng ${n}: nhập số lượng lớn hơn 0, tối đa 3 chữ số sau dấu phẩy.`;
     if (f.unitPrice === null) return `Dòng ${n}: nhập đơn giá bằng số đồng lớn hơn 0.`;
+    const saved = savedPart(line);
+    if (saved && saved.unitId === line.unitId && f.quantity < saved.delivered) return `Dòng ${n}: số lượng không được nhỏ hơn số đã giao (${num(saved.delivered, saved.unitName)}).`;
   }
   const discount = orderDiscount(draft.discount);
   if (discount === null) return "Giảm giá phải là số đồng không âm.";
   if (discount > orderTotals(draft.lines, products, 0).subtotal) return "Giảm giá không được lớn hơn tiền hàng.";
-  if (draft.pickupAt && draft.pickupAt.slice(0, 16) < now.slice(0, 16)) return "Hẹn lấy hàng không được ở quá khứ.";
+  if (draft.pickupAt && draft.pickupAt.slice(0, 16) < earliest.slice(0, 16)) return editing ? "Hẹn lấy hàng không được sớm hơn lúc đặt hàng." : "Hẹn lấy hàng không được ở quá khứ.";
   if (draft.note.trim().length > MAX_ORDER_NOTE) return `Ghi chú tối đa ${MAX_ORDER_NOTE} ký tự.`;
   return "";
 }
@@ -135,17 +169,18 @@ export function buildOrderBody(draft: OrderDraft, products: readonly OrderProduc
     discount: orderDiscount(draft.discount) ?? 0,
     discountDecidedByOwner: decisions.discount,
     lines: draft.lines.map((line, index) => {
-      const f = lineFacts(line, products);
+      const f = lineFacts(line, products), saved = savedPart(line);
       return {
         productId: line.productId,
         unitId: f.unit?.estimatedCage ? f.product?.units.find((unit) => unit.isBase)?.unitId ?? line.unitId : line.unitId,
         quantity: f.sold ?? 0,
         unitPrice: f.unitPrice ?? 0,
         priceDecidedByOwner: decisions.lines.includes(index),
-        note: null,
+        note: saved?.note ?? null,
+        ...(saved?.vatRateId ? { vatRateId: saved.vatRateId } : {}),
       };
     }),
-    deduplicationKey: draft.deduplicationKey,
+    ...(draft.deduplicationKey ? { deduplicationKey: draft.deduplicationKey } : {}),
   };
 }
 

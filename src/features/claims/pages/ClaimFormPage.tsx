@@ -18,7 +18,7 @@ import { errorText } from "@/utils/errorText";
 import { date, money, num } from "@/utils/format";
 import { ClaimsGate } from "@/features/claims/components/ClaimsGate/ClaimsGate";
 import { CLAIM_LIMITS, claimDraftError, myClaimBlocks, preparePhoto, submitClaim } from "@/features/claims/services/claimService";
-import { CLAIM_BLOCK_TEXT, claimWindowOver, claimWindowOverText } from "@/features/claims/utils/claimText";
+import { CLAIM_BLOCK_TEXT, claimWindowOver, claimWindowOverText, invoiceClaimOption } from "@/features/claims/utils/claimText";
 import { myInvoice, myInvoices } from "@/features/sales/services/invoiceService";
 import "@/features/claims/styles/claims.scss";
 
@@ -56,9 +56,8 @@ function InvoicePicker({ onPick }: { onPick: (id: string) => void }) {
   const cursor = useRef<PickerCursor>({ blocks: new Map(), nextPage: 1, hidden: 0 });
 
   const fetchPage = useCallback(async (page: number): Promise<Paged<MyInvoiceRow>> => {
-    // Trang 1 (mở màn hoặc tải lại) đọc lại khiếu nại, lỗi thì bỏ qua vì server vẫn chặn lúc gửi; mỗi lần tải dùng con trỏ của chính nó.
-    const at = page === 1 ? (cursor.current = { blocks: await myClaimBlocks().catch(() => new Map<string, InvoiceClaimBlock>()), nextPage: 1, hidden: 0 }) : cursor.current;
-    if (page === 1) setBlocks(at.blocks);
+    // Trang 1 tải khiếu nại trước khi lọc hóa đơn. Giữ vị trí cũ nếu tải lỗi để thử lại đúng trang.
+    const at = page === 1 ? { blocks: await myClaimBlocks(), nextPage: 1, hidden: 0 } : { ...cursor.current };
     let found: Paged<MyInvoiceRow>;
     let shown: MyInvoiceRow[];
     do {
@@ -67,6 +66,8 @@ function InvoicePicker({ onPick }: { onPick: (id: string) => void }) {
       shown = found.items.filter((r) => r.isPaid !== null && at.blocks.get(r.id)?.reason !== "returned");
       at.hidden += found.items.length - shown.length;
     } while (shown.length === 0 && found.items.length > 0 && (at.nextPage - 1) * found.pageSize < found.total);
+    cursor.current = at;
+    if (page === 1) setBlocks(at.blocks);
     return { ...found, items: shown, total: Math.max(0, found.total - at.hidden) };
   }, []);
   const list = usePaged(fetchPage);
@@ -99,8 +100,11 @@ function ClaimEditor({ invoiceId, onBack }: { invoiceId: string; onBack?: () => 
   const navigate = useNavigate();
   const { openSnackbar } = useSnackbar();
   const invoice = useLoad(() => myInvoice(invoiceId), [invoiceId]);
-  // Không đọc được khiếu nại thì vẫn cho gửi: server là chốt chặn cuối (MSG-GEN-09).
-  const blocks = useLoad(() => myClaimBlocks().catch(() => new Map<string, InvoiceClaimBlock>()), []);
+  const blocks = useLoad(myClaimBlocks, [], err => `Không tải được khiếu nại. ${errorText(err)}`);
+  const loaded = invoice.data;
+  const cancelled = loaded?.isPaid === null;
+  const option = invoiceClaimOption(invoiceId, loaded?.claimDeadline, blocks.data);
+  const blocked = option.kind === "blocked" ? option.block : null;
   const [draft, setDraft] = useState<QualityClaimDraft>({ description: "", photos: [] });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -125,9 +129,10 @@ function ClaimEditor({ invoiceId, onBack }: { invoiceId: string; onBack?: () => 
   };
 
   const send = async () => {
+    if (!loaded || cancelled || option.kind !== "ready" || busy) return;
     const problem = claimDraftError(draft);
     setError(problem);
-    if (problem || busy) return;
+    if (problem) return;
     setBusy(true);
     try {
       const saved = await submitClaim(invoiceId, draft);
@@ -139,21 +144,16 @@ function ClaimEditor({ invoiceId, onBack }: { invoiceId: string; onBack?: () => 
     }
   };
 
-  const loaded = invoice.data;
-  const cancelled = loaded?.isPaid === null;
-  const blocked = blocks.data?.get(invoiceId) ?? null;
-  const late = claimWindowOver(loaded?.claimDeadline);
-
   return (
     <ManagePage
       title="Gửi khiếu nại"
       onBack={onBack}
       footer={
-        blocked ? (
+        loaded && blocked ? (
           <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/account/claims/${blocked.claimId}`)}>
             Xem khiếu nại của hóa đơn này
           </Button>
-        ) : loaded && blocks.data && !cancelled && !late ? (
+        ) : loaded && !cancelled && option.kind === "ready" ? (
           <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void send()}>
             Gửi khiếu nại
           </Button>
@@ -171,7 +171,9 @@ function ClaimEditor({ invoiceId, onBack }: { invoiceId: string; onBack?: () => 
                 ["Tổng tiền", money(inv.total)],
               ]}
             />
-            {cancelled || blocked || late ? (
+            {option.kind === "pending" ? (
+              <Loadable data={blocks.data} error={blocks.error} reload={() => void blocks.reload()}>{() => null}</Loadable>
+            ) : cancelled || blocked || option.kind === "late" ? (
               <p className="card form__intro">
                 {blocked ? CLAIM_BLOCK_TEXT[blocked.reason] : cancelled ? "Hóa đơn này đã hủy nên không gửi khiếu nại được." : claimWindowOverText(inv.claimDeadline)}
               </p>

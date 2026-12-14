@@ -15,8 +15,8 @@ import { Section } from "@/components/Section/Section";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { date, money } from "@/utils/format";
-import { canUseFeature } from "@/utils/featureAccess";
 import { statusLabel, SUPPLIER_TYPE } from "@/utils/labels";
+import { hasPermissionAction } from "@/utils/permissionAction";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { MetaLines } from "@/features/purchasing/components/MetaLines/MetaLines";
 import { SupplierCertificates } from "@/features/purchasing/components/SupplierCertificates/SupplierCertificates";
@@ -27,12 +27,15 @@ function SupplierDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const permissions = useAtomValue(permissionsAtom);
+  const canEdit = hasPermissionAction(permissions, "SUPPLIERS", "Edit");
+  const canViewDebt = hasPermissionAction(permissions, "SUPPLIER_PAYMENTS", "View");
+  const canViewReceipts = hasPermissionAction(permissions, "PURCHASE_RECEIPTS", "View");
   const { data, error, reload, setData } = useLoad(() => getSupplier(id), [id]);
   const { busy, run } = useAction();
   const [confirming, setConfirming] = useState(false);
 
   const toggle = async () => {
-    if (!data) return;
+    if (!data || !canEdit) return;
     const inUse = data.statusId !== STATUS_IN_USE;
     const saved = await run(() => setSupplierInUse(id, inUse), inUse ? "Đã dùng lại nhà cung cấp." : "Đã ngừng dùng nhà cung cấp.");
     if (saved) setData(saved);
@@ -43,7 +46,7 @@ function SupplierDetailPage() {
     <ManagePage
       title="Nhà cung cấp"
       footer={
-        data ? (
+        data && canEdit ? (
           <Button fullWidth size="large" onClick={() => navigate(`/manage/suppliers/${id}/edit`)}>
             Sửa
           </Button>
@@ -70,20 +73,20 @@ function SupplierDetailPage() {
                   ["Ghi chú", s.note],
                 ]}
               />
-              <Actions>
-                {permissions && canUseFeature(permissions, "supplierPayments") && (
+              {(canEdit || canViewDebt) && <Actions>
+                {canViewDebt && (
                   <Button variant="secondary" size="large" onClick={() => navigate(`/manage/supplier-debts/${id}`)}>
                     Xem công nợ
                   </Button>
                 )}
-                <Button variant="secondary" size="large" type={inUse ? "danger" : "highlight"} onClick={() => setConfirming(true)}>
+                {canEdit && <Button variant="secondary" size="large" type={inUse ? "danger" : "highlight"} onClick={() => setConfirming(true)}>
                   {inUse ? "Ngừng dùng nhà cung cấp" : "Dùng lại nhà cung cấp"}
-                </Button>
-              </Actions>
+                </Button>}
+              </Actions>}
 
-              <SupplierCertificates supplier={s} onChange={setData} />
+              <SupplierCertificates supplier={s} canEdit={canEdit} onChange={setData} />
 
-              <Section title="Phiếu nhập">
+              {canViewReceipts && <Section title="Phiếu nhập">
                 {s.receipts.length === 0 ? (
                   <Empty icon="zi-file" title="Chưa có phiếu nhập" />
                 ) : (
@@ -109,10 +112,10 @@ function SupplierDetailPage() {
                     })}
                   </Rows>
                 )}
-              </Section>
+              </Section>}
 
               <ConfirmSheet
-                visible={confirming}
+                visible={canEdit && confirming}
                 title={inUse ? "Ngừng dùng nhà cung cấp?" : "Dùng lại nhà cung cấp?"}
                 message={
                   inUse

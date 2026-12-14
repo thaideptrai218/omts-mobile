@@ -18,12 +18,13 @@ const MAX_CERTIFICATES = 10;
 const isPdf = (url: string) => /\.pdf([?&#]|$)/i.test(decodeURIComponent(url));
 
 /** Chứng nhận của nhà cung cấp: xem, chụp thêm hoặc gỡ. Mỗi lần tải một ảnh; tệp PDF chỉ thêm được trên bản web. */
-export function SupplierCertificates({ supplier, onChange }: { supplier: SupplierView; onChange: (saved: SupplierView) => void }) {
+export function SupplierCertificates({ supplier, canEdit, onChange }: { supplier: SupplierView; canEdit: boolean; onChange: (saved: SupplierView) => void }) {
   const { openSnackbar } = useSnackbar();
   const { busy, run } = useAction();
   const [removing, setRemoving] = useState<number | null>(null);
 
   const add = async () => {
+    if (!canEdit) return;
     try {
       const photo = await choosePhoto();
       if (!photo) return;
@@ -35,7 +36,7 @@ export function SupplierCertificates({ supplier, onChange }: { supplier: Supplie
   };
 
   const remove = async () => {
-    if (removing === null) return;
+    if (!canEdit || removing === null) return;
     const saved = await run(() => removeSupplierCertificate(supplier.id, removing), "Đã gỡ chứng nhận.");
     if (saved) onChange(saved);
     setRemoving(null);
@@ -65,23 +66,23 @@ export function SupplierCertificates({ supplier, onChange }: { supplier: Supplie
             ) : (
               <img className="record-photo" src={url} alt={`Chứng nhận ${number} của ${supplier.name ?? "nhà cung cấp"}`} />
             )}
-            <Actions>
+            {canEdit && <Actions>
               <Button fullWidth variant="secondary" type="danger" size="large" disabled={busy} onClick={() => setRemoving(c.index)}>
                 Gỡ giấy chứng nhận {number}
               </Button>
-            </Actions>
+            </Actions>}
           </div>
         );
       })}
-      {supplier.certificates.length < MAX_CERTIFICATES ? (
+      {canEdit && (supplier.certificates.length < MAX_CERTIFICATES ? (
         <Button fullWidth variant="secondary" size="large" prefixIcon={<Icon icon="zi-camera" />} loading={busy} disabled={busy} onClick={() => void add()}>
           Chụp hoặc chọn ảnh chứng nhận
         </Button>
       ) : (
         <p className="screen__note">Đã đủ {MAX_CERTIFICATES} chứng nhận. Gỡ bớt để thêm mới.</p>
-      )}
+      ))}
       <ConfirmSheet
-        visible={removing !== null}
+        visible={canEdit && removing !== null}
         title="Gỡ giấy chứng nhận?"
         message="Giấy chứng nhận này sẽ không còn hiện ở nhà cung cấp."
         confirmText="Gỡ giấy chứng nhận"

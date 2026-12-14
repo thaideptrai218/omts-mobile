@@ -1,5 +1,6 @@
 import type { ZoneCycleItem } from "@/features/farming/models/Cycle";
-import { useEffect, useState } from "react";
+import { useAtomValue } from "jotai";
+import { useState } from "react";
 import { Select, useLocation, useNavigate } from "zmp-ui";
 
 import { Badge } from "@/components/Badge/Badge";
@@ -8,18 +9,21 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
+import { PermissionsPending } from "@/features/auth/components/PermissionsPending/PermissionsPending";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { CYCLE_STATUS, zoneCycles } from "@/features/farming/services/cultivationService";
 import { USAGE, zoneLookup } from "@/features/farming/services/farmService";
 import { useLoad } from "@/hooks/useLoad";
 import { date, num } from "@/utils/format";
+import { hasPermissionAction } from "@/utils/permissionAction";
 
-/** Màn mở từ chức năng nào: Chu kỳ nuôi, Thả giống hay Nhật ký nuôi. Hai chức năng sau đi thẳng tới chu kỳ đang mở của bè. */
+/** Màn mở từ chức năng nào: Chu kỳ nuôi, Thả giống hay Nhật ký nuôi. Thả giống đi thẳng tới chu kỳ đang mở, nhật ký đi thẳng tới bè. */
 type Goal = "cycles" | "seeding" | "logs";
 
 const PAGE: Record<Goal, { title: string; intro: string }> = {
   cycles: { title: "Chu kỳ nuôi", intro: "Chọn bè để bắt đầu, xem hoặc đóng chu kỳ nuôi." },
   seeding: { title: "Thả giống", intro: "Chọn bè đang nuôi để ghi phiên thả giống." },
-  logs: { title: "Nhật ký nuôi", intro: "Chọn bè đang nuôi để ghi nhật ký đi bè kèm ảnh." },
+  logs: { title: "Nhật ký nuôi", intro: "Chọn bè để ghi nhật ký đi bè kèm ảnh." },
 };
 
 function goalOf(search: string): Goal {
@@ -39,18 +43,22 @@ function cycleMeta(item: ZoneCycleItem): string {
 export default function CyclesPage() {
   const navigate = useNavigate();
   const goal = goalOf(useLocation().search);
-  const zones = useLoad(() => zoneLookup(), []);
+  const permissions = useAtomValue(permissionsAtom);
+  const seesCycles = hasPermissionAction(permissions, "CULTIVATION_CYCLES", "View");
+  const zones = useLoad(async () => seesCycles ? (await zoneLookup()).filter(z =>
+    hasPermissionAction(permissions, "CULTIVATION_CYCLES", "View", z.id)
+    && (goal !== "logs" || hasPermissionAction(permissions, "CULTIVATION_LOGS", "Create", z.id))) : [],
+    [permissions, seesCycles, goal]);
   const [zoneId, setZoneId] = useState("");
-  const rafts = useLoad(() => (zoneId ? zoneCycles(zoneId) : Promise.resolve<ZoneCycleItem[]>([])), [zoneId]);
-
-  // Mở sẵn vùng đầu tiên để người dùng chỉ còn chọn bè.
-  useEffect(() => {
-    if (!zoneId && zones.data?.length) setZoneId(zones.data[0].id);
-  }, [zones.data, zoneId]);
+  const selected = zones.data?.find(z => z.id === zoneId) ?? zones.data?.[0];
+  const selectedZone = selected?.id;
+  const rafts = useLoad(() => (selectedZone && hasPermissionAction(permissions, "CULTIVATION_CYCLES", "View", selectedZone)
+    ? zoneCycles(selectedZone) : Promise.resolve<ZoneCycleItem[]>([])), [selectedZone, permissions]);
 
   const open = (item: ZoneCycleItem) => {
     const openCycle = item.cycle?.statusId === CYCLE_STATUS.open ? item.cycle : null;
-    if (goal !== "cycles" && openCycle) navigate(`/manage/cycles/${openCycle.id}/${goal}`);
+    if (goal === "logs") navigate(`/manage/rafts/${item.raftId}/logs`, { state: { raftId: item.raftId, raftCode: item.raftCode, zoneId: selectedZone } });
+    else if (goal === "seeding" && openCycle) navigate(`/manage/cycles/${openCycle.id}/seeding`);
     else navigate(`/manage/cycles/raft/${item.raftId}`);
   };
 
@@ -58,12 +66,12 @@ export default function CyclesPage() {
   return (
     <ManagePage title={page.title}>
       <p className="form__intro">{page.intro}</p>
-      <Loadable data={zones.data} error={zones.error} reload={() => void zones.reload()}>
+      {!permissions ? <PermissionsPending /> : <Loadable data={zones.data} error={zones.error} reload={() => void zones.reload()}>
         {(list) =>
           list.length ? (
             <>
               <div className="card form">
-                <Select label="Vùng nuôi" value={zoneId} onChange={(v) => setZoneId(String(v))} closeOnSelect>
+                <Select label="Vùng nuôi" value={selectedZone} onChange={(v) => setZoneId(String(v))} closeOnSelect>
                   {list.map((z) => (
                     <Select.Option key={z.id} value={z.id} title={z.name ?? z.code ?? ""} />
                   ))}
@@ -87,13 +95,13 @@ export default function CyclesPage() {
                   )
                 }
               </Loadable>
-              {goal !== "cycles" && <p className="form__hint">Bè chưa có chu kỳ đang mở thì cần bắt đầu chu kỳ nuôi trước.</p>}
+              {goal === "seeding" && <p className="form__hint">Bè chưa có chu kỳ đang mở thì cần bắt đầu chu kỳ nuôi trước.</p>}
             </>
           ) : (
-            <Empty title="Chưa có vùng nuôi" text="Chủ HTX cần tạo vùng nuôi và bè trước." />
+            <Empty title="Chưa có vùng nuôi để chọn" text={goal === "logs" ? "Bạn có thể mở nhật ký đã có của bè từ danh sách Nhật ký nuôi." : undefined} />
           )
         }
-      </Loadable>
+      </Loadable>}
     </ManagePage>
   );
 }

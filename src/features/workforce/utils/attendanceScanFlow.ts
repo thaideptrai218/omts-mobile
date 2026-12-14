@@ -1,6 +1,7 @@
 import type { AttendanceScanBody, ScanRefusal } from "@/features/workforce/models/AttendanceSession";
 import type { AttendanceScanned } from "@/features/workforce/models/WorkDayPlan";
 import { describeScanRefusal } from "@/features/workforce/utils/attendanceScanText";
+import { isApiError, isNetworkError, TimeoutError } from "@/services/errors";
 
 /** Những thứ một lần quét cần từ bên ngoài (Zalo, máy chủ, bộ nhớ); màn truyền bản thật, kiểm thử truyền bản giả. */
 export type ScanFlowDeps = {
@@ -13,9 +14,10 @@ export type ScanFlowDeps = {
   now?: () => Date;
 };
 
-export type ScanOutcome = { kind: "already" } | { kind: "done"; result: AttendanceScanned } | { kind: "refused"; refusal: ScanRefusal };
+export type ScanOutcome = { kind: "already" } | { kind: "done"; result: AttendanceScanned } | { kind: "refused"; refusal: ScanRefusal; canRetry: boolean };
 
 export const NOT_IN_ZALO_TEXT = "Chỉ chấm công được khi mở app trong Zalo.";
+const pendingScans = new Map<string, Promise<ScanOutcome>>();
 
 /**
  * Một lần quét điểm danh, từ mã QR đến kết quả. `scanId` là định danh của lần quét (mỗi lần người dùng quét là một id mới, kể cả quét lại đúng mã cũ): id đã gửi rồi
@@ -23,17 +25,26 @@ export const NOT_IN_ZALO_TEXT = "Chỉ chấm công được khi mở app trong 
  * Không lấy được access token trong Zalo (từ chối quyền, Zalo lỗi tạm) thì vẫn gửi không kèm token: máy chủ ghi lần quét và trả LOCATION_REQUIRED cùng yêu cầu điền sẵn. Chỉ khi
  * thật sự ngoài Zalo mới dừng, không gửi gì. Mọi lỗi đổi thành `refused` có chữ cho nhân viên.
  */
-export async function runAttendanceScan(scanId: string, code: string, deps: ScanFlowDeps): Promise<ScanOutcome> {
-  if (deps.guard.has(scanId)) return { kind: "already" };
+export function runAttendanceScan(scanId: string, code: string, deps: ScanFlowDeps): Promise<ScanOutcome> {
+  if (deps.guard.has(scanId)) return Promise.resolve({ kind: "already" });
+  const pending = pendingScans.get(scanId);
+  if (pending) return pending;
+  const request = submitScan(scanId, code, deps).finally(() => pendingScans.delete(scanId));
+  pendingScans.set(scanId, request);
+  return request;
+}
+
+async function submitScan(scanId: string, code: string, deps: ScanFlowDeps): Promise<ScanOutcome> {
   try {
     const [access, location] = await Promise.all([deps.accessToken(), deps.locationToken()]);
     if (!access && !deps.insideZalo()) {
-      return { kind: "refused", refusal: { reasonCode: null, text: NOT_IN_ZALO_TEXT, distanceMeters: null, scanAttemptId: null, requestDraft: null, locationHelp: false, hint: null } };
+      return { kind: "refused", canRetry: false, refusal: { reasonCode: null, text: NOT_IN_ZALO_TEXT, distanceMeters: null, scanAttemptId: null, requestDraft: null, locationHelp: false, hint: null } };
     }
-    deps.guard.add(scanId);
     const result = await deps.post({ code, zaloAccessToken: access ?? undefined, locationToken: location ?? undefined, deviceId: deps.deviceId() });
+    deps.guard.add(scanId);
     return { kind: "done", result };
   } catch (e) {
-    return { kind: "refused", refusal: describeScanRefusal(e, code, deps.now?.()) };
+    return { kind: "refused", refusal: describeScanRefusal(e, code, deps.now?.()),
+      canRetry: isNetworkError(e) || e instanceof TimeoutError || (isApiError(e) && e.status === 503) };
   }
 }

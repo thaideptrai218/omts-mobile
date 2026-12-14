@@ -3,18 +3,25 @@ import type {
 } from "@/features/workforce/models/AttendanceSession";
 import type { EmployeeRequest, SubmitEmployeeRequest } from "@/features/workforce/models/EmployeeRequest";
 import type {
-  AttendanceScanned, CreateWorkDayPlan, DeadlineMinutes, OutsiderBody, PlanAttendanceAction, PlanAvailability, PlanJobTypeRef, PlanNursingBatchPage,
-  PlanResponsible, PlanSeedingOptions, PlanSeedLotOption, WorkDayPlan,
+  AttendanceScanned, CreateWorkDayPlan, DeadlineMinutes, OutsiderBody, PlanAttendanceAction, PlanAvailability, PlanJobTypeRef, PayOutsiderBody, PlanNursingBatchPage,
+  PlanResponsible, PlanSeedingOptions, PlanSeedLotOption, UpdateWorkDayPlan, WorkDayPlan,
 } from "@/features/workforce/models/WorkDayPlan";
 import type { WorkShiftOption } from "@/features/workforce/models/WorkShift";
 import { isApiError } from "@/services/errors";
 import { api } from "@/services/httpClient";
+import { queryString } from "@/utils/queryString";
 
 const BASE = "/api/work-day-plans";
 
 /** Kế hoạch của các vùng người dùng được xem, từ ngày đến ngày; không có thành viên và người thuê ngoài. */
 export const workDayPlans = (from: string, to: string) => api<WorkDayPlan[]>(`${BASE}?from=${from}&to=${to}`);
 export const getWorkDayPlan = (id: string) => api<WorkDayPlan>(`${BASE}/${id}`);
+/** Chi tiết (có người làm) của nhiều kế hoạch, mỗi lượt 6 kế hoạch để không dồn lên máy chủ. */
+export async function workDayPlanDetails(ids: string[]): Promise<WorkDayPlan[]> {
+  const found: WorkDayPlan[] = [];
+  for (let i = 0; i < ids.length; i += 6) found.push(...await Promise.all(ids.slice(i, i + 6).map(getWorkDayPlan)));
+  return found;
+}
 /**
  * Người phụ trách điểm danh hộ (vào ca hoặc ra ca) một người đã xác nhận; máy chủ trả cả kế hoạch. Người từng bị từ chối khi quét
  * thì bắt buộc `reason` (400 field "Reason"); lý do được lưu kèm giờ.
@@ -49,9 +56,10 @@ export const closeAttendanceSession = (planId: string, sessionId: string) =>
 export const planResponsibles = (zoneId: string) => api<PlanResponsible[]>(`${BASE}/responsibles?zoneId=${zoneId}`);
 
 /** Kế hoạch Thả giống: bè nào thả được (đọc làn theo ngày làm, không sau hôm nay) và các đợt ươm nguồn còn giống của vùng. */
-export const planSeedingOptions = (zoneId: string, day: string) => api<PlanSeedingOptions>(`${BASE}/seeding-options?zoneId=${zoneId}&date=${day}`);
-/** Kế hoạch Ươm giống Bắt đầu: các lô giống còn tồn kho, kèm phần các kế hoạch ươm khác đang giữ. */
-export const planSeedLotOptions = (zoneId: string) => api<PlanSeedLotOption[]>(`${BASE}/seed-lot-options?zoneId=${zoneId}`);
+export const planSeedingOptions = (zoneId: string, day: string, planId?: string) =>
+  api<PlanSeedingOptions>(`${BASE}/seeding-options${queryString({ zoneId, date: day, planId })}`);
+/** Kế hoạch Ươm giống Bắt đầu: các lô giống còn tồn kho, kèm phần các kế hoạch ươm khác đang giữ. `planId` là kế hoạch đang sửa (phần nó giữ không tính). */
+export const planSeedLotOptions = (zoneId: string, planId?: string) => api<PlanSeedLotOption[]>(`${BASE}/seed-lot-options${queryString({ zoneId, planId })}`);
 /** Kế hoạch Ươm giống Chăm sóc hoặc Hoàn tất: các đợt ươm đang ươm của vùng (tối đa 100, máy chủ không cho trang lớn hơn), theo mã. */
 export const planNursingBatches = async (zoneId: string) =>
   (await api<PlanNursingBatchPage>(`/api/nursery-batches?zoneId=${zoneId}&status=nursing&sortBy=code&sortDir=asc&pageSize=100`)).items;
@@ -77,6 +85,7 @@ export const planAvailability = (day: string, employeeIds: string[]) =>
   api<PlanAvailability[]>(`${BASE}/availability?date=${day}${employeeIds.slice(0, AVAILABILITY_LIMIT).map(id => `&employeeIds=${id}`).join("")}`);
 
 export const createWorkDayPlan = (body: CreateWorkDayPlan) => api<WorkDayPlan>(BASE, { method: "POST", body });
+export const updateWorkDayPlan = (id: string, body: UpdateWorkDayPlan) => api<WorkDayPlan>(`${BASE}/${id}`, { method: "PUT", body });
 export const cancelWorkDayPlan = (plan: WorkDayPlan, reason: string) =>
   api<WorkDayPlan>(`${BASE}/${plan.id}/cancel`, { method: "POST", body: { reason: reason || null, rowVersion: plan.rowVersion } });
 export const completeWorkDayPlan = (plan: WorkDayPlan) =>
@@ -106,3 +115,6 @@ export const addPlanOutsider = (id: string, body: OutsiderBody) => api<WorkDayPl
 export const editPlanOutsider = (id: string, outsiderId: string, rowVersion: string, body: OutsiderBody) =>
   api<WorkDayPlan>(`${BASE}/${id}/outsiders/${outsiderId}`, { method: "PUT", body: { ...body, rowVersion } });
 export const removePlanOutsider = (id: string, outsiderId: string) => api<WorkDayPlan>(`${BASE}/${id}/outsiders/${outsiderId}`, { method: "DELETE" });
+/** Chủ HTX hoặc Kế toán trả tiền một dòng thuê ngoài: máy chủ lập phiếu chi trong Sổ quỹ. */
+export const payPlanOutsider = (id: string, outsiderId: string, body: PayOutsiderBody) =>
+  api<WorkDayPlan>(`${BASE}/${id}/outsiders/${outsiderId}/pay`, { method: "POST", body });

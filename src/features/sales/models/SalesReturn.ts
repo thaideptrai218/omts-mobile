@@ -1,3 +1,6 @@
+import type { QualityClaimOffer } from "@/features/claims/models/QualityClaim";
+import type { Paged } from "@/models/Pagination";
+
 /** CLAIM-03 (BR-CLAIM-03): mỗi dòng hàng trả về được bán lại (`BackForSale`) hoặc bỏ đi (`ThrownAway`), Chủ HTX xem hàng rồi quyết. */
 export type SalesReturnOutcome = "BackForSale" | "ThrownAway";
 
@@ -16,22 +19,30 @@ export type SalesReturnPreviewLine = {
 };
 
 /**
- * Màn trả hàng trước khi lưu (SCR-CLAIM-03). `debtPart` là phần trừ vào công nợ của thương lái; `refundPart` là phần công nợ không trừ hết, HTX nợ lại
- * thương lái và Kế toán xử lý (BF-05.1). `rowVersion` là của hóa đơn, gửi lại khi lưu.
+ * Màn trả hàng trước khi lưu (SCR-CLAIM-03). `debtPart` là phần trừ công nợ, `refundPart` là phần có thể chi trả lại khách.
+ * `rowVersion` là của hóa đơn, gửi lại khi lưu. Với khách lẻ, máy chủ chỉ tính phần tiền khi đã chọn hồ sơ khách.
  */
 export type SalesReturnPreview = {
   invoiceId: string;
   invoiceCode: string;
   rowVersion: string;
   requiresCustomer: boolean;
+  customer: { id: string; name: string } | null;
   lines: SalesReturnPreviewLine[];
   value: number;
   customerDebt: number | null;
+  debtAfter: number | null;
+  owedBackAfter: number;
   ownerMustAgree: boolean;
   debtPart: number | null;
   refundPart: number | null;
   defaultOutcome: SalesReturnOutcome;
+  qualityClaims?: SalesReturnPreviewClaim[];
 };
+
+export type SalesReturnRef = { id: string; code: string };
+
+export type SalesReturnPreviewClaim = SalesReturnRef & { statusId: number; offer: QualityClaimOffer | null };
 
 /**
  * Câu trả lời cho MSG-HARVEST-02: hàu trả về của lô bị bỏ mà lô còn đang bán. Còn bán tiếp (`stillForSale`), hoặc đóng lô ngay với phần chưa bán
@@ -52,19 +63,90 @@ export type ThrownAwayLotQuestion = {
   remainingKg: number;
 };
 
-/** Lưu phiếu trả hàng cho khiếu nại. Không gửi `refund`: phần HTX nợ lại thương lái để Kế toán xử lý (BF-05.1). */
+export type SalesReturnRefundMethod = "Cash" | "OtherTransfer";
+
+export type SalesReturnRefund = { method: SalesReturnRefundMethod; bankReference?: string };
+
+/** CLAIM-03: trả toàn bộ hóa đơn. Luồng khiếu nại bỏ `refund` để Kế toán xử lý phần HTX nợ lại (BF-05.1). */
 export type CreateSalesReturn = {
   reason: string;
   rowVersion: string;
   lines: { invoiceLineId: string; outcome: SalesReturnOutcome }[];
-  qualityClaimId: string;
+  qualityClaimId?: string;
+  customerId?: string;
+  ownerAgreed?: boolean;
+  refund?: SalesReturnRefund;
   thrownAwayLots: ThrownAwayLotAnswer[];
 };
 
 export type SalesReturnSaved = {
-  return: { id: string; code: string; value: number; debtPart: number; refundPart: number };
+  return: SalesReturnDetail;
   debtAfter: number;
   owedBack: number;
   message: string;
   messageCode: string;
 };
+
+/** Phiếu trả trong chi tiết hóa đơn, gồm cả phiếu đã hủy. */
+export type SalesInvoiceReturn = SalesReturnRef & {
+  returnDate: string;
+  value: number;
+  statusId: number;
+  reason: string;
+};
+
+export type SalesReturnCustomer = SalesReturnRef & { name: string };
+
+export type SalesReturnDetail = SalesInvoiceReturn & {
+  invoiceId: string;
+  invoiceCode: string;
+  customer: SalesReturnCustomer | null;
+  salesOrder: SalesReturnRef | null;
+  qualityClaim: SalesReturnRef | null;
+  zoneCode: string;
+  recordedBy: { id: string; name: string };
+  lines: SalesReturnLine[];
+  lots: SalesReturnLot[];
+  backForSaleKg: number;
+  discardedKg: number;
+  debtPart?: number | null;
+  refundPart?: number | null;
+  voucherCode: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  canCancel: boolean;
+  rowVersion: string;
+};
+
+export type SalesReturnLine = {
+  invoiceLineId: string;
+  productName: string | null;
+  productCode: string | null;
+  harvestLotId: string;
+  lotCode: string;
+  returnedKg: number;
+  outcome: SalesReturnOutcome;
+  discardedKg: number;
+};
+
+export type SalesReturnLot = {
+  harvestLotId: string;
+  lotCode: string;
+  remainingKg: number;
+  remainingAfterCancelKg: number;
+};
+
+export type CancelSalesReturn = { reason: string; rowVersion: string; confirmNegativeRemaining?: boolean };
+
+export type SalesReturnRow = SalesReturnRef & {
+  returnDate: string;
+  invoiceCode: string;
+  customer: SalesReturnCustomer | null;
+  zoneCode: string;
+  value: number;
+  statusId: number;
+  backForSaleKg: number;
+  discardedKg: number;
+};
+
+export type SalesReturnList = Paged<SalesReturnRow>;

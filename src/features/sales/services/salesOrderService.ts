@@ -42,6 +42,14 @@ export const getSalesOrder = (id: string) => api<SalesOrderView>(`/api/sales-ord
  */
 export const createSalesOrder = (body: SaveSalesOrder) => api<SalesOrderSaved>("/api/sales-orders", { method: "POST", body });
 
+/** Sửa đơn còn mở: gửi lại toàn bộ form, các dòng được thay hết. 409 MSG-ORDER-03 khi số lượng thấp hơn số đã giao. */
+export const updateSalesOrder = (order: Pick<SalesOrderView, "id" | "rowVersion">, body: SaveSalesOrder) =>
+  api<SalesOrderSaved>(`/api/sales-orders/${order.id}`, { method: "PUT", body: { ...body, rowVersion: order.rowVersion } });
+
+/** Kết thúc đơn đang giao dù chưa giao đủ: đơn thành Hoàn thành, tiền ứng còn lại thành tín dụng của khách. */
+export const finishSalesOrder = (order: Pick<SalesOrderView, "id" | "rowVersion">) =>
+  api<SalesOrderClosed>(`/api/sales-orders/${order.id}/finish`, { method: "POST", body: { rowVersion: order.rowVersion } });
+
 /** Hủy đơn còn mở, bắt buộc có lý do. 409 MSG-ORDER-01 khi đơn còn hóa đơn chưa hủy. */
 export const cancelSalesOrder = (order: Pick<SalesOrderView, "id" | "rowVersion">, reason: string) =>
   api<SalesOrderClosed>(`/api/sales-orders/${order.id}/cancel`, { method: "POST", body: { reason, rowVersion: order.rowVersion } });
@@ -50,8 +58,12 @@ export const cancelSalesOrder = (order: Pick<SalesOrderView, "id" | "rowVersion"
  * Sản phẩm đang bán kèm đơn vị và giá niêm yết, để chọn khi tạo đơn; sản phẩm chưa có đơn vị Lồng được thêm Lồng ước tính để vẫn đặt theo lồng.
  * Số kg mỗi lồng chỉ Chủ HTX đọc được; không đọc được thì sản phẩm đó đặt theo kg như cũ.
  */
-export async function listOrderProducts(): Promise<OrderProduct[]> {
-  const [rows, cages] = await Promise.all([api<OrderProduct[]>("/api/products"), listSalesProducts(true).catch((): SalesProduct[] => [])]);
+export async function listOrderProducts(includeCageEstimate = true): Promise<OrderProduct[]> {
+  const estimates: Promise<SalesProduct[]> = includeCageEstimate ? listSalesProducts(true).catch(() => []) : Promise.resolve([]);
+  const [rows, cages] = await Promise.all([
+    api<OrderProduct[]>("/api/products"),
+    estimates,
+  ]);
   const kgPerCage = new Map(cages.map((product) => [product.id, product.kgPerCage]));
   return rows
     .filter((product) => product.statusId === PRODUCT_IN_USE && product.units.length > 0)

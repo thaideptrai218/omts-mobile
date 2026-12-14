@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useSnackbar } from "zmp-ui";
 
 import { silentZaloLogin } from "@/features/auth/services/linkService";
 import { MESSAGES } from "@/constants/messages";
-import { loadPermissions } from "@/features/auth/services/permissionsService";
+import { requestPermissions } from "@/features/auth/services/permissionsService";
 import { flashMessageAtom, permissionsAtom, sessionAtom, sessionExpiredAtom } from "@/features/auth/state/authAtoms";
 
 /** Đường dẫn chỉ mở được khi đã liên kết tài khoản. */
@@ -60,10 +60,7 @@ function SessionGuard() {
 
   const accountId = session?.accountId;
   useEffect(() => {
-    if (!accountId || permissions) return;
-    loadPermissions().catch(() => {
-      // Lỗi mạng: trang chủ hiện trạng thái tương ứng, không cần xử lý thêm ở đây.
-    });
+    if (accountId && permissions?.accountId !== accountId) requestPermissions();
   }, [accountId, permissions]);
 
   return null;

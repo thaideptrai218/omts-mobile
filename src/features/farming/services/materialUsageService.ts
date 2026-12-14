@@ -96,6 +96,10 @@ export function recordMaterialUsage(raftId: string, draft: MaterialUsageDraft) {
   return api<MaterialUsageRecorded>(`/api/rafts/${raftId}/material-usages`, { method: "POST", body });
 }
 
+/** Xóa bản ghi ghi nhầm, kèm lý do: phiếu xuất bị hủy và vật tư trở lại kho. */
+export const removeMaterialUsage = (usage: MaterialUsageView, reason: string) =>
+  api<void>(`/api/material-usages/${usage.id}/remove`, { method: "POST", body: { reason: reason.trim(), rowVersion: usage.rowVersion } });
+
 /** CYCLE-03.1: sửa kèm lý do (ghi vào nhật ký hệ thống). Phiên bản cũ thì server trả MSG06. */
 export function editMaterialUsage(usage: MaterialUsageView, draft: MaterialUsageEditDraft, reason: string) {
   const body: EditMaterialUsage = {

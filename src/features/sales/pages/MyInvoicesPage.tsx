@@ -1,4 +1,3 @@
-import type { InvoiceClaimBlock } from "@/features/claims/models/QualityClaim";
 import type { MyInvoice } from "@/features/sales/models/SalesInvoice";
 import { useEffect, useState } from "react";
 import { Button, useLocation, useNavigate } from "zmp-ui";
@@ -14,7 +13,7 @@ import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
 import { myClaimBlocks } from "@/features/claims/services/claimService";
-import { CLAIM_BLOCK_TEXT, claimWindowOver, claimWindowOverText } from "@/features/claims/utils/claimText";
+import { CLAIM_BLOCK_TEXT, claimWindowOverText, invoiceClaimOption } from "@/features/claims/utils/claimText";
 import { PurchasePager } from "@/features/sales/components/PurchaseRequest/PurchaseRequest";
 import { myInvoice, myInvoices } from "@/features/sales/services/invoiceService";
 import { useLoad } from "@/hooks/useLoad";
@@ -36,23 +35,18 @@ export default function MyInvoicesPage() {
   const [page, setPage] = useState(1);
   const list = useLoad(() => myInvoices(page), [page]);
   const [opened, setOpened] = useState<MyInvoice | null>(null);
-  // Khiếu nại chặn hóa đơn đang mở (đã trả hàng theo khiếu nại, hoặc khiếu nại chưa xong); null là gửi được.
-  const [claimBlock, setClaimBlock] = useState<InvoiceClaimBlock | null>(null);
   // Hóa đơn đang mở: hàng đó hiện "Đang mở…", các hàng vẫn là nút bấm nhưng bấm thêm thì bỏ qua cho tới khi mở xong.
   const [openingId, setOpeningId] = useState<string | null>(null);
   const busy = openingId !== null;
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<{ id: string; text: string } | null>(null);
 
   const open = async (id: string) => {
     setOpeningId(id);
-    setError("");
+    setFailure(null);
     try {
-      // Không đọc được khiếu nại thì vẫn hiện nút gửi: server là chốt chặn cuối (MSG-GEN-09).
-      const [invoice, blocks] = await Promise.all([myInvoice(id), myClaimBlocks().catch(() => new Map<string, InvoiceClaimBlock>())]);
-      setClaimBlock(blocks.get(id) ?? null);
-      setOpened(invoice);
+      setOpened(await myInvoice(id));
     } catch (err) {
-      setError(errorText(err));
+      setFailure({ id, text: errorText(err) });
     } finally {
       setOpeningId(null);
     }
@@ -65,8 +59,6 @@ export default function MyInvoicesPage() {
 
   if (opened) {
     const token = originTokenFrom(opened.qrUrl ?? "");
-    const late = !claimBlock && claimWindowOver(opened.claimDeadline);
-    const until = opened.claimDeadline ? ` Gửi được đến hết ngày ${date(opened.claimDeadline)}.` : "";
     return (
       <ManagePage title={`Hóa đơn ${opened.code}`} onBack={() => setOpened(null)}
         footer={token ? <Button fullWidth size="large" onClick={() => navigate(`/trace?origin=${encodeURIComponent(token)}`)}>Xem nguồn gốc hàng đã mua</Button> : undefined}>
@@ -101,31 +93,17 @@ export default function MyInvoicesPage() {
           </div>
         </Section>
         {/* CLAIM-01: hóa đơn đã hủy không khiếu nại được; đã trả hàng theo khiếu nại hoặc đang có khiếu nại chưa xong thì mở khiếu nại đó. */}
-        {opened.isPaid !== null && (
-          <Section title="Hàng có vấn đề?">
-            <p className="form__hint">
-              {claimBlock ? CLAIM_BLOCK_TEXT[claimBlock.reason] : late ? claimWindowOverText(opened.claimDeadline) : `Gửi khiếu nại kèm ảnh, HTX sẽ kiểm tra và trả lời bạn.${until}`}
-            </p>
-            {!late && <Actions>
-              {claimBlock ? (
-                <Button variant="secondary" size="large" onClick={() => navigate(`/account/claims/${claimBlock.claimId}`)}>
-                  Xem khiếu nại của hóa đơn này
-                </Button>
-              ) : (
-                <Button variant="secondary" size="large" onClick={() => navigate(`/account/claims/new?invoice=${encodeURIComponent(opened.id)}`)}>
-                  Gửi khiếu nại về hóa đơn này
-                </Button>
-              )}
-            </Actions>}
-          </Section>
-        )}
+        {opened.isPaid !== null && <InvoiceClaims key={opened.id} invoice={opened} />}
       </ManagePage>
     );
   }
 
   return (
     <ManagePage title="Hóa đơn của tôi">
-      <FormError text={error} />
+      {failure && <div className="card form">
+        <FormError text={failure.text} />
+        <Button fullWidth size="large" variant="secondary" onClick={() => void open(failure.id)}>Thử lại</Button>
+      </div>}
       <Loadable data={list.data} error={list.error} reload={() => void list.reload()}>
         {(data) => (
           <>
@@ -147,5 +125,38 @@ export default function MyInvoicesPage() {
         )}
       </Loadable>
     </ManagePage>
+  );
+}
+
+function InvoiceClaims({ invoice }: { invoice: MyInvoice }) {
+  const navigate = useNavigate();
+  const blocks = useLoad(myClaimBlocks, [], err => `Không tải được khiếu nại. ${errorText(err)}`);
+  const until = invoice.claimDeadline ? ` Gửi được đến hết ngày ${date(invoice.claimDeadline)}.` : "";
+  return (
+    <Section title="Hàng có vấn đề?">
+      <Loadable data={blocks.data} error={blocks.error} reload={() => void blocks.reload()}>
+        {(data) => {
+          const option = invoiceClaimOption(invoice.id, invoice.claimDeadline, data);
+          if (option.kind === "blocked") return (
+            <>
+              <p className="form__hint">{CLAIM_BLOCK_TEXT[option.block.reason]}</p>
+              <Actions><Button variant="secondary" size="large" onClick={() => navigate(`/account/claims/${option.block.claimId}`)}>
+                Xem khiếu nại của hóa đơn này
+              </Button></Actions>
+            </>
+          );
+          if (option.kind === "late") return <p className="form__hint">{claimWindowOverText(invoice.claimDeadline)}</p>;
+          if (option.kind !== "ready") return null;
+          return (
+            <>
+              <p className="form__hint">Gửi khiếu nại kèm ảnh, HTX sẽ kiểm tra và trả lời bạn.{until}</p>
+              <Actions><Button variant="secondary" size="large" onClick={() => navigate(`/account/claims/new?invoice=${encodeURIComponent(invoice.id)}`)}>
+                Gửi khiếu nại về hóa đơn này
+              </Button></Actions>
+            </>
+          );
+        }}
+      </Loadable>
+    </Section>
   );
 }

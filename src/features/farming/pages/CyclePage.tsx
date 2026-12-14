@@ -11,10 +11,12 @@ import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
 import { CycleBadge } from "@/features/farming/components/CycleBadge/CycleBadge";
 import { CycleForm, cycleDraftOf } from "@/features/farming/components/CycleForm/CycleForm";
+import { RecordHistory } from "@/features/farming/components/RecordHistory/RecordHistory";
 import {
   cancelCycle, closeCycle, closePreview, CULTIVATION_LIMITS, cycleDraftError, cycleSummary, editCycle, getCycle,
 } from "@/features/farming/services/cultivationService";
 import { useAction } from "@/hooks/useAction";
+import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { date, num } from "@/utils/format";
 import "@/features/farming/styles/laneOptions.scss";
@@ -24,6 +26,14 @@ type Mode = "view" | "edit" | "close";
 /** "đã có / dự kiến": số thật của chu kỳ cạnh ước tính của kế hoạch, hoặc "chưa đặt" khi không có ước tính. */
 const versus = (actual: string, planned: string | null) => `${actual} (kế hoạch: ${planned ?? "chưa đặt"})`;
 
+/** "Hàu giống bản địa 3 cm · lô PN000013-1 · đợt ươm NU000007"; chu kỳ chưa thả giống thì không có. */
+function seedText(cycle: CycleView): string | null {
+  const names = [...new Set(cycle.seedItemNames ?? [])];
+  const name = names.length > 1 ? names.join(" + ") : cycle.seedItemName ?? cycle.seedLot?.itemName ?? names[0] ?? null;
+  const parts = [name, cycle.seedLot ? `lô ${cycle.seedLot.code}` : null, cycle.nurseryCode ? `đợt ươm ${cycle.nurseryCode}` : null].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
 /** Tổng kết chu kỳ (BR-CYCLE-06) dạng các dòng thông tin. */
 function summaryFacts(s: CycleSummary): [string, ReactNode][] {
   const unit = s.seedUnit ?? "";
@@ -32,7 +42,11 @@ function summaryFacts(s: CycleSummary): [string, ReactNode][] {
     ["Số ngày nuôi", num(s.daysOfFarming, "ngày")],
     ["Giống đã thả", versus(`${num(s.seedHung, unit)} trong ${num(s.seedingSessionCount, "phiên")}`, s.expectedSeedQuantity === null ? null : num(s.expectedSeedQuantity, unit))],
     ["Đã thu hoạch", versus(`khoảng ${num(s.kgHarvested, "kg")} trong ${num(s.harvestLotCount, "lô")}`, s.targetYieldKg === null ? null : num(s.targetYieldKg, "kg"))],
+    ["Số lồng đã thu", s.harvestedCages ? num(s.harvestedCages, "lồng") : null],
     ["Lần thu cuối", s.lastHarvestDate ? date(s.lastHarvestDate) : "Chưa thu"],
+    ["Luống đang hỏng", s.damagedLanes?.length ? s.damagedLanes.join(", ") : null],
+    ["Luống mất giống", s.lostLanes?.length ? s.lostLanes.map((l) => `luống ${l.laneNumber} (${date(l.date)}: ${l.reason})`).join("; ") : null],
+    ["Ươm giống (ước tính)", s.nursery ? `${s.nursery.batchCode}: vào ươm ${num(Math.round(s.nursery.quantityIn), "mảnh")}, sống ${num(Math.round(s.nursery.survivors), "mảnh")}, hao ${num(Math.round(s.nursery.lossPieces), "mảnh")}${s.nursery.lossPercent === null ? "" : ` (${num(s.nursery.lossPercent)}%)`}` : null],
     ["Đánh giá", s.assessment],
   ];
 }
@@ -60,6 +74,7 @@ export default function CyclePage() {
   const [asking, setAsking] = useState<"cancel" | "close" | null>(null);
   const [error, setError] = useState("");
   const { busy, run } = useAction();
+  const can = useBusinessPermission();
 
   const back = () => { setMode("view"); setError(""); };
 
@@ -144,6 +159,7 @@ export default function CyclePage() {
             <>
               <Facts items={[
                 ["Trạng thái", <CycleBadge key="status" cycle={cycle} />],
+                ["Giống đang nuôi", seedText(cycle)],
                 ["Loại hàu nuôi", cycle.productName],
                 ["Bắt đầu nuôi", date(cycle.startDate)],
                 ["Ngày đóng", cycle.closeDate ? date(cycle.closeDate) : null],
@@ -153,6 +169,13 @@ export default function CyclePage() {
               <Section title={cycle.closeDate ? "Tổng kết chu kỳ" : "Tổng kết nếu đóng hôm nay"}>
                 <Facts items={summaryFacts(summary)} />
               </Section>
+              <div className="button-stack">
+                <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/rafts/${cycle.raftId}/lanes`)}>Các luống của bè</Button>
+                {can("HARVESTS", "View") && <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/rafts/${cycle.raftId}/harvest`)}>Thu hoạch của bè</Button>}
+                <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/rafts/${cycle.raftId}/history?cycle=${cycleId}`)}>Lịch sử thả giống và thu hoạch</Button>
+                {can("PROVENANCE", "Edit") && <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/cycles/${cycleId}/trace-corrections`)}>Sửa dữ liệu truy xuất</Button>}
+                <RecordHistory kind="cultivation-cycles" id={cycleId} />
+              </div>
               {cycle.canEdit && (
                 <div className="button-stack">
                   <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => startEdit(cycle)}>Sửa ngày bắt đầu và kế hoạch</Button>

@@ -40,7 +40,7 @@ const FIELD_JOBS = new Set(["thu hoạch", "ươm", "treo giống"]);
 const isFieldJob = (name: string) => FIELD_JOBS.has(name.trim().toLowerCase());
 const ids = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
 
-export default function WorkforcePage() { return <WorkforceGate mode="manager"><BoardContent /></WorkforceGate>; }
+export default function WorkforcePage() { return <WorkforceGate mode="board"><BoardContent /></WorkforceGate>; }
 
 /**
  * Bảng phân công và chấm công trong ngày (SCR-LABOR-02). Quản lý vùng làm trong vùng của bè, Chủ HTX mọi vùng; server kiểm
@@ -69,12 +69,13 @@ function BoardContent() {
   const [error, setError] = useState("");
   const { openSnackbar } = useSnackbar();
   const today = day === todayIso();
+  const seesAssignments = can("WORK_ASSIGNMENTS", "View");
   const seesStaff = can("ATTENDANCE", "View");
-  const lookup = useLoad(() => workLookups(day), [day]);
-  const zones = useLoad(zoneLookup, []);
-  const rafts = useLoad(() => zone ? listRafts(zone, 101) : Promise.resolve([]), [zone]);
-  const rows = useLoad(() => workList(day), [day]);
-  const plans = usePlanOfEmployee(day);
+  const lookup = useLoad(() => seesAssignments ? workLookups(day) : Promise.resolve(null), [day, seesAssignments]);
+  const zones = useLoad(() => seesAssignments ? zoneLookup() : Promise.resolve([]), [seesAssignments]);
+  const rafts = useLoad(() => seesAssignments && zone ? listRafts(zone, 101) : Promise.resolve([]), [zone, seesAssignments]);
+  const rows = useLoad(() => seesAssignments ? workList(day) : Promise.resolve([]), [day, seesAssignments]);
+  const plans = usePlanOfEmployee(day, seesAssignments);
   const staff = useLoad(() => seesStaff ? staffList(day) : Promise.resolve([]), [day, seesStaff]);
   useEffect(() => {
     if (!zone && zones.data?.length) setZone((zones.data.find(z => can("WORK_ASSIGNMENTS", "Create", z.id)) ?? zones.data[0]).id);
@@ -146,8 +147,9 @@ function BoardContent() {
   const moving = (moveAsk ?? []).map(id => lookup.data?.employees.find(e => e.id === id)).map(e => e ? `${e.name}${e.raftCode ? ` (bè ${e.raftCode})` : ""}` : "").filter(Boolean);
   const newRaft = rafts.data?.find(r => r.id === raft)?.code ?? "";
 
-  return <ManagePage title="Phân công và chấm công">
+  return <ManagePage title={seesAssignments ? "Phân công và chấm công" : "Chấm công"}>
     <DateField label="Ngày làm việc" value={day} onChange={value => { if (value) setDay(value); }} />
+    {seesAssignments && <>
     <div className="action-row">
       {day >= todayIso() && can("WORK_ASSIGNMENTS", "Create") && <Button size="large" disabled={busy} onClick={() => open("assign")}>Phân công nhân viên</Button>}
       {day >= todayIso() && can("WORK_ASSIGNMENTS", "Create") && <Button size="large" variant="secondary" disabled={busy} onClick={() => navigate("/manage/work-plans")}>Hôm nay: kế hoạch ngày làm</Button>}
@@ -173,7 +175,8 @@ function BoardContent() {
           {can("WORK_ASSIGNMENTS", "Delete", a.zoneId) && <Button size="large" variant="secondary" disabled={busy} onClick={() => { setRemoving(a); setError(""); }}>Gỡ phân công</Button>}
         </div>}
       </div>)}</div> : <Empty title="Chưa có phân công trong ngày" text="Chỉ hiển thị dữ liệu trong các vùng bạn có quyền." />}</Loadable>
-    {seesStaff && <Loadable data={staff.data} error={staff.error} reload={() => void staff.reload()}>{items => items.length > 0 && <Section title="Nhân viên chính thức">
+    </>}
+    {seesStaff && <Loadable data={staff.data} error={staff.error} reload={() => void staff.reload()}>{items => items.length ? <Section title="Nhân viên chính thức">
       <p className="form__hint">Chấm công không cần phân công bè, tính theo ngày công.</p>
       <div className="workforce-cards">{items.map(s => <div className="card form" key={s.employeeId}>
         <p className="block__title">{s.employeeName}{s.employeeCode ? ` · ${s.employeeCode}` : ""}</p>
@@ -184,9 +187,9 @@ function BoardContent() {
           {!s.checkedOutAt && <Button size="large" variant="secondary" disabled={busy} onClick={() => { setMark({ id: s.employeeId, staff: true, name: s.employeeName, detail: "Nhân viên chính thức", out: true, checkedIn: !!s.checkedInAt }); setError(""); }}>Ra ca</Button>}
         </div>}
       </div>)}</div>
-    </Section>}</Loadable>}
+    </Section> : !seesAssignments && <Empty title="Chưa có nhân viên chính thức để chấm công" />}</Loadable>}
     <div className="button-stack">
-      {(permissions.isCooperativeOwner || can("WORK_ASSIGNMENTS", "View")) && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => navigate("/manage/leave-requests")}>Yêu cầu của nhân viên</Button>}
+      {seesAssignments && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => navigate("/manage/leave-requests")}>Yêu cầu của nhân viên</Button>}
       <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => { void rows.reload(); void staff.reload(); }}>Tải lại</Button>
     </div>
 

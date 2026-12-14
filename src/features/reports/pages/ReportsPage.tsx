@@ -1,6 +1,7 @@
 import type { HarvestYieldGroup, HarvestYieldGrouping, HarvestYieldReport, YieldPeriod, YieldRange } from "@/features/reports/models/HarvestYield";
+import { useAtomValue } from "jotai";
 import { useState } from "react";
-import { Button, Select, Sheet } from "zmp-ui";
+import { Button, Sheet } from "zmp-ui";
 
 import { Badge } from "@/components/Badge/Badge";
 import { Chips } from "@/components/Chips/Chips";
@@ -13,11 +14,13 @@ import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
-import { zoneLookup } from "@/features/farming/services/farmService";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
+import { ZoneFilter } from "@/features/farming/components/ZoneFilter/ZoneFilter";
 import { harvestYield } from "@/features/reports/services/reportService";
 import { cycleText, groupTitle, GROUPINGS, lotStatus, NOT_FINAL_TEXT, periodRange, PERIODS } from "@/features/reports/utils/yieldText";
 import { useLoad } from "@/hooks/useLoad";
 import { date, num } from "@/utils/format";
+import { hasPermissionAction } from "@/utils/permissionAction";
 import "@/features/reports/pages/ReportsPage.scss";
 
 /**
@@ -26,7 +29,7 @@ import "@/features/reports/pages/ReportsPage.scss";
  * tính lúc xem; lô còn đang bán thì số còn đổi (MSG-HARVEST-04). Chủ HTX xem mọi vùng, Quản lý vùng xem vùng của mình.
  */
 export default function ReportsPage() {
-  const zones = useLoad(() => zoneLookup(), []);
+  const permissions = useAtomValue(permissionsAtom);
   const [period, setPeriod] = useState<YieldPeriod>("thisMonth");
   const [custom, setCustom] = useState<YieldRange>({ from: null, to: null });
   const [zoneId, setZoneId] = useState("");
@@ -47,16 +50,7 @@ export default function ReportsPage() {
           <p className="form__hint">Khoảng ngày thu hoạch</p>
           <Chips options={PERIODS} value={period} onChange={setPeriod} />
           {period === "custom" && <CustomRange value={custom} onApply={setCustom} />}
-          {zones.data && zones.data.length > 1 && (
-            <div className="card form">
-              <Select label="Vùng nuôi" value={zoneId} onChange={(v) => setZoneId(String(v ?? ""))} closeOnSelect>
-                <Select.Option value="" title="Tất cả vùng" />
-                {zones.data.map((z) => (
-                  <Select.Option key={z.id} value={z.id} title={z.name ?? z.code ?? ""} />
-                ))}
-              </Select>
-            </div>
-          )}
+          <ZoneFilter value={zoneId} onChange={setZoneId} allowZone={(id) => hasPermissionAction(permissions, "HARVEST_LOTS", "View", id)} />
           <p className="form__hint">Gom số liệu</p>
           <Chips options={GROUPINGS} value={groupBy} onChange={setGroupBy} />
         </div>

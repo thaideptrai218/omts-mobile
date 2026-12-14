@@ -1,3 +1,4 @@
+import type { SalesInvoiceReturn } from "@/features/sales/models/SalesReturn";
 import type { OriginState } from "@/models/OriginState";
 import type { Paged } from "@/models/Pagination";
 
@@ -15,7 +16,34 @@ export type SalesInvoiceLine = {
   listPrice: number;
   amount: number;
   soldWholeLot: boolean;
+  /** Đơn vị của dòng (giá và số lượng theo đơn vị này); hóa đơn cũ không có thì tính theo kg. */
+  unit?: { id: string; name: string; factor: number } | null;
+  quantity?: number | null;
+  salesOrderLineId?: string | null;
+  vatRateName?: string | null;
+  vatPercent?: number | null;
+  vatAmount?: number | null;
+  /** Phiếu cân mà dòng lấy kg. */
+  weighingSheetId?: string | null;
+  weighingSheetCode?: string | null;
 };
+
+/** Một dòng của danh sách hóa đơn (`GET api/sales-invoices`). */
+export type SalesInvoiceRow = {
+  id: string;
+  code: string;
+  invoicedAt: string;
+  customer: { name: string } | null;
+  total: number;
+  statusId: number;
+  isPaid: boolean | null;
+  unpaidAmount: number;
+  salesOrder?: { id: string; code: string } | null;
+};
+
+export type SalesInvoiceFilter = "all" | "unpaid" | "cancelled";
+
+export type SalesInvoiceSearch = { page: Paged<SalesInvoiceRow>; completedTotal: number };
 
 export type SalesInvoicePayment = {
   id: string;
@@ -41,12 +69,25 @@ export type SalesInvoice = {
   walkInCustomer: boolean;
   purchaseRequestId: string | null;
   lines: SalesInvoiceLine[];
+  /** Đơn đặt hàng sinh ra hóa đơn; hóa đơn cũ không có. */
+  salesOrder?: { id: string; code: string } | null;
+  note?: string | null;
   totalKg: number;
   subtotal: number;
+  vatTotal?: number | null;
+  discount?: number;
+  otherCharges?: number;
+  /** Giảm giá sau khiếu nại. */
+  priceCutTotal?: number;
   total: number;
   paymentTerm: SalesPaymentTerm;
   statusId: number;
   status: string;
+  /** Việc người đang xem làm được lúc này: "Edit", "Cancel", "Resend"... */
+  allowedActions?: string[];
+  salesReturns?: SalesInvoiceReturn[];
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
   payments: SalesInvoicePayment[];
   qrToken: string | null;
   qrUrl: string | null;

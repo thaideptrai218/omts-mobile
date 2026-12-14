@@ -1,8 +1,9 @@
 import type { BusyLeads, EligibleRaft, HarvestPlanLineDraft } from "@/features/farming/models/HarvestPlan";
-import { Button, Select } from "zmp-ui";
+import { Button, Input, Select } from "zmp-ui";
 
 import { Loadable } from "@/components/Loadable/Loadable";
 import { NumberInput } from "@/components/NumberInput/NumberInput";
+import { PLAN_NOTE_LIMIT } from "@/features/farming/utils/harvestPlanEdit";
 import { planResponsibles } from "@/features/workforce/services/workDayPlanService";
 import { useLoad } from "@/hooks/useLoad";
 import { date } from "@/utils/format";
@@ -25,7 +26,7 @@ export function HarvestLineEditor({ title, line, raft, day, busy, options, taken
             title={`${r.raftCode} · vùng ${r.zone.code}${r.product ? ` · ${r.product.name}` : ""}`} />
         ))}
       </Select>
-      {raft && <p className="form__hint">{raft.lanes.filter((l) => l.state === "Free").length}/{raft.lanes.length} luống còn thu được.</p>}
+      {raft && raft.lanes.length > 0 && <p className="form__hint">{raft.lanes.filter((l) => l.state === "Free").length}/{raft.lanes.length} luống còn thu được.</p>}
       {early && <p className="form__hint">Hàu của bè dự kiến đủ ngày thu từ {date(early)}. Thu sớm hơn vẫn lưu được.</p>}
       <NumberInput label="Số lồng dự kiến (không bắt buộc)" decimal value={line.cages} disabled={busy} onChange={(cages) => onChange({ cages })}
         helperText="Gợi ý theo phần các đơn còn thiếu. 0,5 là nửa lồng." />
@@ -35,7 +36,7 @@ export function HarvestLineEditor({ title, line, raft, day, busy, options, taken
         <Loadable data={leads.data} error={leads.error} reload={() => void leads.reload()}>
           {(items) => (
             <Select label={busyLeads ? "Người phụ trách (bắt buộc)" : "Người phụ trách"} placeholder="Chọn người phụ trách" value={line.responsible} disabled={busy} closeOnSelect onChange={(v) => onChange({ responsible: String(v) })}>
-              {!busyLeads && <Select.Option value="" title="Mặc định: Quản lý vùng của vùng" />}
+              {!busyLeads && (!line.id || !line.responsible) && <Select.Option value="" title="Mặc định: Quản lý vùng của vùng" />}
               {items.map((l) => (
                 <Select.Option key={l.accountId} value={l.accountId}
                   title={`${l.name}${l.isCaller ? " (tôi)" : ""}${busyLeads?.people.some((p) => p.id === l.accountId) ? ` · đang phụ trách ${busyLeads.planCode}` : ""}`} />
@@ -43,6 +44,9 @@ export function HarvestLineEditor({ title, line, raft, day, busy, options, taken
             </Select>
           )}
         </Loadable>
+      )}
+      {line.note !== undefined && (
+        <Input label="Ghi chú cho bè (không bắt buộc)" value={line.note} maxLength={PLAN_NOTE_LIMIT.line} disabled={busy} onChange={(e) => onChange({ note: e.target.value })} />
       )}
       {onRemove && (
         <Button fullWidth size="large" variant="secondary" type="danger" disabled={busy} onClick={onRemove}>

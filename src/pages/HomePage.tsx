@@ -3,6 +3,7 @@ import { useAtomValue } from "jotai";
 import { Button, Page, useNavigate } from "zmp-ui";
 
 import { AreaCard } from "@/components/AreaCard/AreaCard";
+import { PermissionsPending } from "@/features/auth/components/PermissionsPending/PermissionsPending";
 import { seaGreeting } from "@/constants/seaGreetings";
 import HomeMenu from "@/features/dashboard/components/HomeMenu/HomeMenu";
 import OwnerDashboard from "@/features/dashboard/components/OwnerDashboard/OwnerDashboard";
@@ -93,7 +94,7 @@ function HomePage() {
           <p>{seaGreeting(now)}</p>
         </div>
         {!permissions || !role ? (
-          <div className="skeleton skeleton--dashboard" aria-busy />
+          <PermissionsPending />
         ) : permissions.isCooperativeOwner ? (
           <OwnerDashboard role={role} permissions={permissions} />
         ) : permissions.subjectType === "Trader" ? (
@@ -109,7 +110,6 @@ function HomePage() {
               <AreaCard area="people" title="Công việc của tôi" hint="Phân công, chấm công" onClick={() => navigate("/account/work")} />
             </div>
             <HomeMenu role={role} permissions={permissions} exclude="myWork" />
-            {role.note && <p className="screen__note">{role.note}</p>}
           </>
         )}
       </div>
