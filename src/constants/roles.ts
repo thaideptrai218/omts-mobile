@@ -23,7 +23,7 @@ export const ROLES: Record<RoleKey, Role> = {
   staff: {
     key: "staff",
     label: "Nhân viên",
-    actions: ["myWork", "schedule", "water", "purchases", "suppliers", "assignments", "attendance", "cultivationLog"],
+    actions: ["myWork", "schedule", "water", "purchases", "suppliers", "assignments", "attendance", "cultivationLog", "invoices"],
   },
   trader: {
     key: "trader",

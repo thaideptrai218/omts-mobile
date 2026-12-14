@@ -20,6 +20,10 @@ export const ROUTES: ManageRoute[] = [
   { path: "/manage/weighings/:lotId", element: lazyPage(() => import("@/features/sales/pages/LotSheetsPage")) },
   { path: "/manage/weighings/:lotId/sheets/:sheetId", element: lazyPage(() => import("@/features/sales/pages/WeighingSheetPage")) },
   { path: "/manage/invoices", element: lazyPage(() => import("@/features/sales/pages/InvoicesPage")) },
+  // CLAIM-03: tên danh sách cố định đứng trước mã hóa đơn.
+  { path: "/manage/invoices/returns", element: lazyPage(() => import("@/features/sales/pages/SalesReturnsPage")) },
+  { path: "/manage/invoices/returns/:id", element: lazyPage(() => import("@/features/sales/pages/SalesReturnDetailPage")) },
+  { path: "/manage/invoices/:id/return", element: lazyPage(() => import("@/features/sales/pages/SalesReturnFormPage")) },
   { path: "/manage/invoices/:id/edit", element: lazyPage(() => import("@/features/sales/pages/InvoiceFormPage")) },
   { path: "/manage/invoices/:id", element: lazyPage(() => import("@/features/sales/pages/InvoiceDetailPage")) },
   { path: "/manage/customers", element: lazyPage(() => import("@/features/customers/pages/CustomersPage")) },

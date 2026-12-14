@@ -51,7 +51,10 @@ export default function OrderCustomerPicker({ walkIn, customer, disabled, locked
 }
 
 /** Tìm hồ sơ khách hàng đang dùng; chưa gõ gì thì hiện các hồ sơ đầu danh sách. */
-export function CustomerSearch({ onPick }: { onPick: (customer: OrderCustomer) => void }) {
+export function CustomerSearch({ onPick, emptyText = "Không có khách hàng đang dùng khớp với từ tìm. Khách chưa có hồ sơ thì chọn Khách lẻ, hoặc thêm hồ sơ ở mục Khách hàng." }: {
+  onPick: (customer: OrderCustomer) => void;
+  emptyText?: string;
+}) {
   const [search, setSearch] = useState("");
   const found = useLoad(() => listCustomers({ search: search || undefined, status: "InUse", pageSize: 20 }), [search]);
   return (
@@ -66,7 +69,7 @@ export function CustomerSearch({ onPick }: { onPick: (customer: OrderCustomer) =
             ))}
           </Rows>
         ) : (
-          <p className="form__hint">Không có khách hàng đang dùng khớp với từ tìm. Khách chưa có hồ sơ thì chọn Khách lẻ, hoặc thêm hồ sơ ở mục Khách hàng.</p>
+          <p className="form__hint">{emptyText}</p>
         )}
       </Loadable>
     </>

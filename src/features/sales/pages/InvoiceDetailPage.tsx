@@ -9,15 +9,19 @@ import { Facts } from "@/components/Facts/Facts";
 import FormError from "@/components/FormError/FormError";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
+import { Row } from "@/components/Row/Row";
+import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
-import { permissionsAtom } from "@/features/auth/state/authAtoms";
+import { permissionsAtom, sessionAtom } from "@/features/auth/state/authAtoms";
 import { CancelInvoice } from "@/features/sales/components/CancelInvoice/CancelInvoice";
+import { SalesReturnBadge } from "@/features/sales/components/SalesReturnBadge/SalesReturnBadge";
 import { useQrImage } from "@/features/sales/hooks/useQrImage";
 import { finishInvoice, getInvoice, INVOICE_STATUS, publishCheck, resendInvoice } from "@/features/sales/services/invoiceService";
 import { invoiceSendNote } from "@/features/sales/utils/invoiceSendText";
+import { hasSalesReturnPermission, invoiceAllowsSalesReturn } from "@/features/sales/utils/salesReturn";
 import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
-import { dateTime, money, num } from "@/utils/format";
+import { date, dateTime, money, num } from "@/utils/format";
 import { hasPermissionAction } from "@/utils/permissionAction";
 import { originTokenFrom } from "@/utils/scanTargets";
 import "@/features/sales/styles/sales.scss";
@@ -32,7 +36,10 @@ const lotNote = (lot: InvoiceLotOrigin) =>
 export default function InvoiceDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const canViewOrder = hasPermissionAction(useAtomValue(permissionsAtom), "SALES_ORDERS", "View");
+  const session = useAtomValue(sessionAtom);
+  const cachedPermissions = useAtomValue(permissionsAtom);
+  const permissions = cachedPermissions?.accountId === session?.accountId ? cachedPermissions : null;
+  const canViewOrder = hasPermissionAction(permissions, "SALES_ORDERS", "View");
   const invoice = useLoad(() => getInvoice(id), [id]);
   const [asking, setAsking] = useState(false);
   const [lots, setLots] = useState<InvoiceLotOrigin[] | null>(null);
@@ -114,7 +121,11 @@ export default function InvoiceDetailPage() {
               <InvoiceFacts row={value} />
             </div>
             <InvoiceLines row={value} />
+            {hasSalesReturnPermission(permissions, "View", value.zone.id) && <InvoiceReturns row={value} />}
             <div className="button-stack">
+              {invoiceAllowsSalesReturn(permissions, value) && (
+                <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/invoices/${value.id}/return`)}>Trả hàng</Button>
+              )}
               {canViewOrder && value.salesOrder && <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/sales-orders/${value.salesOrder?.id}`)}>Xem đơn {value.salesOrder.code}</Button>}
               {value.allowedActions?.includes("Edit") && <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/invoices/${value.id}/edit`)}>Sửa hóa đơn</Button>}
               <CancelInvoice invoice={value} onCancelled={invoice.setData} onFailed={() => void invoice.reload()} />
@@ -135,6 +146,20 @@ export default function InvoiceDetailPage() {
         </div>
       </Sheet>
     </ManagePage>
+  );
+}
+
+function InvoiceReturns({ row }: { row: SalesInvoice }) {
+  const navigate = useNavigate();
+  return (
+    <Section title="Trả hàng">
+      {row.salesReturns?.length ? (
+        <Rows>
+          {row.salesReturns.map((item) => <Row key={item.id} title={item.code} meta={`${date(item.returnDate)} · ${money(item.value)}`}
+            badge={<SalesReturnBadge statusId={item.statusId} />} onClick={() => navigate(`/manage/invoices/returns/${item.id}`)} />)}
+        </Rows>
+      ) : <p className="form__hint">Hóa đơn này chưa có phiếu trả hàng.</p>}
+    </Section>
   );
 }
 

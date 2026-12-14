@@ -1,3 +1,4 @@
+import type { SalesInvoiceReturn } from "@/features/sales/models/SalesReturn";
 import type { OriginState } from "@/models/OriginState";
 import type { Paged } from "@/models/Pagination";
 
@@ -84,6 +85,7 @@ export type SalesInvoice = {
   status: string;
   /** Việc người đang xem làm được lúc này: "Edit", "Cancel", "Resend"... */
   allowedActions?: string[];
+  salesReturns?: SalesInvoiceReturn[];
   cancelledAt?: string | null;
   cancelReason?: string | null;
   payments: SalesInvoicePayment[];

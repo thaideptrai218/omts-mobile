@@ -2,6 +2,7 @@ import type { MyPermissions } from "@/features/auth/models/Permissions";
 import type { RoleKey } from "@/features/dashboard/models/Dashboard";
 import type { Access, FeatureKey } from "@/models/Navigation";
 import { hasFunction } from "@/features/auth/services/permissionsService";
+import { hasSalesReturnPermission } from "@/features/sales/utils/salesReturn";
 import { roleName } from "@/utils/labels";
 import { hasPermissionAction } from "@/utils/permissionAction";
 
@@ -71,6 +72,7 @@ export function canUseFeature(permissions: MyPermissions, key: FeatureKey): bool
   if (access.employee && (permissions.subjectType === "Staff" || permissions.isCooperativeOwner)) return true;
   if (access.owner && permissions.isCooperativeOwner) return true;
   if (access.trader && permissions.subjectType === "Trader") return true;
+  if (key === "invoices" && hasSalesReturnPermission(permissions, "View")) return true;
   return access.functions?.some((code) => access.view
     ? hasPermissionAction(permissions, code, "View") : hasFunction(permissions, code)) ?? false;
 }

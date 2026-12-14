@@ -203,6 +203,10 @@ const SERVER_FIELD: Record<string, string> = {
   "Debt reduction amount": "Tiền trừ công nợ",
   "Refund amount + Debt reduction amount": "Tổng tiền trừ công nợ và tiền hoàn lại",
   "Refund method": "Hình thức hoàn tiền",
+  "Refund bank reference": "Mã giao dịch hoàn tiền",
+  "Refund cash account": "Tài khoản chi hoàn tiền",
+  "Quality claim": "Khiếu nại",
+  thrownAwayLots: "Cách xử lý lô có hàu bỏ đi",
   // Khiếu nại (BF-05.1): số tiền giảm lớn hơn 0, tối đa 50% tổng hóa đơn, đồng chẵn.
   "Price cut amount": "Số tiền giảm (lớn hơn 0, tối đa 50% tổng hóa đơn)",
   "Effective date": "Ngày hiệu lực",
@@ -514,19 +518,58 @@ const ATTENDANCE_FIELD_TEXT: Record<string, string> = {
   "Scan attempt": "Chỉ gửi yêu cầu từ lần quét bị từ chối của chính bạn, cùng ngày, cùng vào hay ra ca, và giờ cần ghi trong vòng 30 phút quanh lần quét.",
 };
 
+/** MSG-GEN-09 và mã tương thích MSG61 mô tả bản ghi chưa thể đổi trạng thái. */
+function wrongStatusText(d: ProblemDetails): string {
+  const detail = String(d.detail ?? "");
+  const reasonCode = String(d.reasonCode ?? "");
+  const sentence = SERVER_SENTENCE_REASONS.has(reasonCode) || (reasonCode === "BUSY_ELSEWHERE" && d.otherPlanCode);
+  if (sentence && VIETNAMESE.test(detail)) return lockStepWording(detail);
+  if (reasonCode === "CLAIM_WINDOW_OVER") {
+    const until = typeof d.claimDeadline === "string" ? ` (hạn đến hết ngày ${date(d.claimDeadline)})` : "";
+    return `Hóa đơn này đã quá hạn gửi khiếu nại${until}.`;
+  }
+  const planReason = PLAN_REASON[reasonCode];
+  if (planReason) return planReason;
+  const weighing = weighingReason(d);
+  if (weighing) return weighing;
+  // Thiếu loại việc đang dùng: gặp khi lập kế hoạch (JOB_TYPE_MISSING) hoặc khi xác nhận người; máy chủ viết sẵn câu tiếng Việt.
+  const jobName = (d.parameters as { job_name?: unknown } | undefined)?.job_name;
+  if (typeof jobName === "string") return vietnameseOr(d, `Chưa có loại việc “${jobName}” đang dùng. Hãy thêm hoặc dùng lại loại việc này trong Lao động rồi thử lại.`);
+  if (d.cycleId) return "Ngày này thuộc chu kỳ nuôi đã đóng nên không ghi hay sửa được. Hãy chọn ngày khác.";
+  if (/under a quality claim/i.test(detail)) return "Hóa đơn này đang có khiếu nại chờ HTX trả lời.";
+  if (/^Sales invoice .* is returned\b/i.test(detail)) return "Hóa đơn này đã có phiếu trả hàng.";
+  if (/^Sales invoice .* is (?:cancelled|canceled|đã hủy)/i.test(detail)) return "Hóa đơn này đã hủy.";
+  if (/^Sales return .* is (?:cancelled|canceled|đã hủy)/i.test(detail)) return "Phiếu trả hàng này đã được hủy.";
+  if (/^Quality claim is/i.test(detail)) return "Khiếu nại này đã được trả lời. Phản hồi không sửa được.";
+  if (/^Sales invoice .* is Paid/i.test(detail)) return "Hóa đơn này đã trả đủ, không cần thanh toán thêm.";
+  return "Không đổi được trạng thái: trạng thái hiện tại của bản ghi không cho phép thao tác này.";
+}
+
+function invalidFieldText(d: ProblemDetails): string {
+  return ATTENDANCE_FIELD_TEXT[String(d.field ?? "")] ??
+    (d.field === "Cash account" && /payOS/i.test(String(d.hint ?? ""))
+      ? "HTX chưa cài tài khoản nhận tiền cho thanh toán trong app. Vui lòng báo HTX hoặc trả theo cách khác."
+      : d.field === "LanePercent" && typeof d.laneNumber === "number"
+        ? lanePercentText(d.laneNumber, d)
+        : MESSAGES.MSG01(fieldName(d)));
+}
+
+function deniedText(d: ProblemDetails): string {
+  if (/from this sales return/i.test(String(d.detail ?? ""))) {
+    return `Bạn chưa có quyền đóng lô ${param(d, "lot_code")}. Hãy chọn còn bán tiếp hoặc nhờ Chủ HTX lập phiếu trả hàng.`;
+  }
+  return weighingReason(d) ?? MESSAGES.MSG02;
+}
+
 /**
  * Chữ tiếng Việt cho từng mã lỗi backend (`UserMessages.cs`). Mã có tham số mà server chỉ đưa vào `detail`
  * (tên người sửa, danh sách bản ghi…) thì hiện câu chung không kèm tham số.
  */
 const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)> = {
-  MSG01: (d) =>
-    ATTENDANCE_FIELD_TEXT[String(d.field ?? "")] ??
-    (d.field === "Cash account" && /payOS/i.test(String(d.hint ?? ""))
-      ? "HTX chưa cài tài khoản nhận tiền cho thanh toán trong app. Vui lòng báo HTX hoặc trả theo cách khác."
-      : d.field === "LanePercent" && typeof d.laneNumber === "number"
-        ? lanePercentText(d.laneNumber, d)
-        : MESSAGES.MSG01(fieldName(d))),
-  MSG02: (d) => weighingReason(d) ?? MESSAGES.MSG02,
+  MSG01: invalidFieldText,
+  "MSG-GEN-01": invalidFieldText,
+  MSG02: deniedText,
+  "MSG-GEN-08": deniedText,
   MSG03: "Bản ghi này đã tồn tại. Hệ thống mở bản ghi có sẵn để bạn kiểm tra, không tạo bản sao.",
   MSG04: (d) => {
     const detail = String(d.detail ?? "");
@@ -556,30 +599,8 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   LICENSE_REPLACED: "Giấy tờ này đã được thay bằng giấy tờ mới nên không sửa được nữa.",
   MSG57: MESSAGES.MSG57,
   MSG59: "Số lượng phải lớn hơn 0 và đơn giá không được âm.",
-  // Mã cũ của MSG-GEN-09. Khiếu nại và vật tư sửa bè nói rõ lý do; các trường hợp khác giữ câu chung.
-  MSG61: (d) => {
-    const detail = String(d.detail ?? "");
-    const reasonCode = String(d.reasonCode ?? "");
-    const sentence = SERVER_SENTENCE_REASONS.has(reasonCode) || (reasonCode === "BUSY_ELSEWHERE" && d.otherPlanCode);
-    if (sentence && VIETNAMESE.test(detail)) return lockStepWording(detail);
-    if (reasonCode === "CLAIM_WINDOW_OVER") {
-      const until = typeof d.claimDeadline === "string" ? ` (hạn đến hết ngày ${date(d.claimDeadline)})` : "";
-      return `Hóa đơn này đã quá hạn gửi khiếu nại${until}.`;
-    }
-    const planReason = PLAN_REASON[reasonCode];
-    if (planReason) return planReason;
-    const weighing = weighingReason(d);
-    if (weighing) return weighing;
-    // Thiếu loại việc đang dùng: gặp khi lập kế hoạch (JOB_TYPE_MISSING) hoặc khi xác nhận người; máy chủ viết sẵn câu tiếng Việt.
-    const jobName = (d.parameters as { job_name?: unknown } | undefined)?.job_name;
-    if (typeof jobName === "string") return vietnameseOr(d, `Chưa có loại việc “${jobName}” đang dùng. Hãy thêm hoặc dùng lại loại việc này trong Lao động rồi thử lại.`);
-    if (d.cycleId) return "Ngày này thuộc chu kỳ nuôi đã đóng nên không ghi hay sửa được. Hãy chọn ngày khác.";
-    if (/under a quality claim/i.test(detail)) return "Hóa đơn này đang có khiếu nại chờ HTX trả lời.";
-    if (/^Sales invoice .* is returned/i.test(detail)) return "Hóa đơn này đã trả hàng nên không gửi khiếu nại được.";
-    if (/^Quality claim is/i.test(detail)) return "Khiếu nại này đã được trả lời. Phản hồi không sửa được.";
-    if (/^Sales invoice .* is Paid/i.test(detail)) return "Hóa đơn này đã trả đủ, không cần thanh toán thêm.";
-    return "Không đổi được trạng thái: trạng thái hiện tại của bản ghi không cho phép thao tác này.";
-  },
+  MSG61: wrongStatusText,
+  "MSG-GEN-09": wrongStatusText,
   MSG68: "Mật khẩu tạm đã hết hạn. Vui lòng nhờ Chủ HTX cấp lại.",
   // Câu hỏi xác nhận khi đánh dấu thả giống xong; màn Thả giống tự hỏi lại, đây là câu dự phòng.
   "MSG-CYCLE-01": "Bạn vẫn muốn đánh dấu thả giống xong? Chủ HTX sẽ được báo để xem lại việc thả giống.",
@@ -593,6 +614,10 @@ const SERVER_TEXT: Record<string, string | ((details: ProblemDetails) => string)
   "MSG-PLAN-08": "Đơn này đã có kế hoạch thu hoạch. Mỗi đơn chỉ có một kế hoạch: mở kế hoạch đó để sửa, hoặc hủy nó trước.",
   "MSG-CYCLE-07": "Đây là đóng sớm nên cần Chủ HTX đồng ý. Đánh dấu ô xác nhận khi Chủ HTX đã đồng ý rồi đóng lại.",
   // Thu hoạch: máy chủ viết sẵn tiếng Việt.
+  "MSG-HARVEST-02": (d) => {
+    const lot = String(d.lotCode ?? param(d, "lot_code"));
+    return `Cần xác nhận lô${lot ? ` ${lot}` : ""} còn bán tiếp hay đóng sau khi bỏ hàu trả về.`;
+  },
   "MSG-HARVEST-06": (d) => vietnameseOr(d, "Chỉ ghi nhận thu hoạch từ kế hoạch thu hoạch. Hãy mở kế hoạch thu hoạch của bè và chọn Thu hoạch theo kế hoạch."),
   "MSG-HARVEST-07": (d) => vietnameseOr(d, `Lô ${param(d, "lot_code")} chưa cân tại cảng nên chưa thể bán. Hãy cân lô trước khi lập hóa đơn.`),
   // Truy xuất nguồn gốc (TRACE-01, TRACE-03) và trang nguồn gốc công khai (ORIGIN-01).
