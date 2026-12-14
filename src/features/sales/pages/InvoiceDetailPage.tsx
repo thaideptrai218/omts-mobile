@@ -1,5 +1,6 @@
 import type { InvoiceLotOrigin, SalesInvoice, SalesInvoiceSent } from "@/features/sales/models/SalesInvoice";
 import type { InvoiceSendNote } from "@/features/sales/utils/invoiceSendText";
+import { useAtomValue } from "jotai";
 import { useState } from "react";
 import { Button, Sheet, useNavigate, useParams } from "zmp-ui";
 
@@ -9,6 +10,7 @@ import FormError from "@/components/FormError/FormError";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { CancelInvoice } from "@/features/sales/components/CancelInvoice/CancelInvoice";
 import { useQrImage } from "@/features/sales/hooks/useQrImage";
 import { finishInvoice, getInvoice, INVOICE_STATUS, publishCheck, resendInvoice } from "@/features/sales/services/invoiceService";
@@ -16,6 +18,7 @@ import { invoiceSendNote } from "@/features/sales/utils/invoiceSendText";
 import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
 import { dateTime, money, num } from "@/utils/format";
+import { hasPermissionAction } from "@/utils/permissionAction";
 import { originTokenFrom } from "@/utils/scanTargets";
 import "@/features/sales/styles/sales.scss";
 
@@ -29,6 +32,7 @@ const lotNote = (lot: InvoiceLotOrigin) =>
 export default function InvoiceDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const canViewOrder = hasPermissionAction(useAtomValue(permissionsAtom), "SALES_ORDERS", "View");
   const invoice = useLoad(() => getInvoice(id), [id]);
   const [asking, setAsking] = useState(false);
   const [lots, setLots] = useState<InvoiceLotOrigin[] | null>(null);
@@ -111,7 +115,7 @@ export default function InvoiceDetailPage() {
             </div>
             <InvoiceLines row={value} />
             <div className="button-stack">
-              {value.salesOrder && <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/sales-orders/${value.salesOrder?.id}`)}>Xem đơn {value.salesOrder.code}</Button>}
+              {canViewOrder && value.salesOrder && <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/sales-orders/${value.salesOrder?.id}`)}>Xem đơn {value.salesOrder.code}</Button>}
               {value.allowedActions?.includes("Edit") && <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/invoices/${value.id}/edit`)}>Sửa hóa đơn</Button>}
               <CancelInvoice invoice={value} onCancelled={invoice.setData} onFailed={() => void invoice.reload()} />
             </div>

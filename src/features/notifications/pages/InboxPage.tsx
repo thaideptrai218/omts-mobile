@@ -1,14 +1,16 @@
 import type { NotificationView } from "@/features/notifications/models/Notification";
-import { useAtom, useAtomValue } from "jotai";
-import { useCallback, useEffect, useState } from "react";
+import { useAtom, useAtomValue, useStore } from "jotai";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Icon, Sheet, useNavigate } from "zmp-ui";
 
 import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
 import { Empty } from "@/components/Empty/Empty";
+import FormError from "@/components/FormError/FormError";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/features/notifications/services/inboxService";
 import { canReadNotice, kindOf, notificationTarget } from "@/features/notifications/utils/notificationKinds";
+import { confirmedNoticeRead } from "@/features/notifications/utils/noticeRead";
 import { errorText } from "@/utils/errorText";
 
 import { unreadCountAtom } from "@/features/notifications/state/inboxAtoms";
@@ -25,35 +27,57 @@ function timeOf(value: string) {
 function NotificationsPage() {
   const navigate = useNavigate();
   const session = useAtomValue(sessionAtom);
+  const accountId = session?.accountId;
+  const store = useStore();
   const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
   const [items, setItems] = useState<NotificationView[] | null>(null);
   const [unread, setUnread] = useAtom(unreadCountAtom);
   const [error, setError] = useState("");
   const [confirmReadAll, setConfirmReadAll] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
+  const [markingId, setMarkingId] = useState<string | null>(null);
+  const [readFailure, setReadFailure] = useState<{ notice: NotificationView | null; text: string } | null>(null);
+  const writing = useRef(false);
   const [shown, setShown] = useState<NotificationView | null>(null);
 
   const load = useCallback(async () => {
     setError("");
     try {
       const page = await listNotifications();
+      if (store.get(sessionAtom)?.accountId !== accountId) return;
       setItems(page.items);
       setUnread(page.unreadCount);
     } catch (err) {
-      setError(errorText(err));
+      if (store.get(sessionAtom)?.accountId === accountId) setError(errorText(err));
     }
-  }, [setUnread]);
+  }, [accountId, setUnread, store]);
 
   useEffect(() => {
-    if (session) void load();
-    else setItems(null);
-  }, [session, load]);
+    setItems(null);
+    setReadFailure(null);
+    if (accountId) void load();
+  }, [accountId, load]);
 
-  const open = (n: NotificationView) => {
+  const open = async (n: NotificationView) => {
+    if (writing.current) return;
+    setReadFailure(null);
     if (!n.readAt) {
-      setItems((current) => current?.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)) ?? null);
-      setUnread((count) => Math.max(0, count - 1));
-      void markNotificationRead(n.id).catch(() => undefined);
+      writing.current = true;
+      setMarkingId(n.id);
+      try {
+        const saved = confirmedNoticeRead(n, await markNotificationRead(n.id));
+        if (store.get(sessionAtom)?.accountId !== accountId) return;
+        if (!saved) throw new Error("Máy chủ chưa xác nhận đã đọc.");
+        setItems((current) => current?.map((item) => item.id === saved.id ? saved : item) ?? null);
+        setUnread((count) => Math.max(0, count - 1));
+        n = saved;
+      } catch (err) {
+        if (store.get(sessionAtom)?.accountId === accountId) setReadFailure({ notice: n, text: errorText(err) });
+        return;
+      } finally {
+        writing.current = false;
+        setMarkingId(null);
+      }
     }
     const to = notificationTarget(n, owner);
     if (to) navigate(to);
@@ -61,13 +85,19 @@ function NotificationsPage() {
   };
 
   const readAll = async () => {
+    if (writing.current) return;
+    writing.current = true;
+    setReadFailure(null);
     setMarkingAll(true);
     try {
-      await markAllNotificationsRead();
+      const result = await markAllNotificationsRead();
+      if (store.get(sessionAtom)?.accountId !== accountId) return;
+      setUnread(result.unreadCount);
       await load();
     } catch (err) {
-      setError(errorText(err));
+      if (store.get(sessionAtom)?.accountId === accountId) setReadFailure({ notice: null, text: errorText(err) });
     } finally {
+      writing.current = false;
       setMarkingAll(false);
       setConfirmReadAll(false);
     }
@@ -105,9 +135,17 @@ function NotificationsPage() {
               <div className="form">
                 {/* Số chưa đọc của server tính cả thông báo không hiện: danh sách trống vẫn có nút để xóa số trên chuông. */}
                 {unread > 0 && (
-                  <Button fullWidth size="large" variant="secondary" onClick={() => setConfirmReadAll(true)}>
+                  <Button fullWidth size="large" variant="secondary" disabled={markingAll || markingId !== null} onClick={() => setConfirmReadAll(true)}>
                     Đánh dấu đã đọc tất cả
                   </Button>
+                )}
+                {readFailure && (
+                  <div className="card form">
+                    <FormError text={`Không đánh dấu được thông báo đã đọc. ${readFailure.text}`} />
+                    <Button fullWidth size="large" variant="secondary" onClick={() => void (readFailure.notice ? open(readFailure.notice) : readAll())}>
+                      Thử lại
+                    </Button>
+                  </div>
                 )}
                 {list.length === 0 && <Empty icon="zi-notif-off" title="Chưa có thông báo" />}
                 <ul className="list">
@@ -115,12 +153,13 @@ function NotificationsPage() {
                     const kind = kindOf(n);
                     return (
                       <li key={n.id}>
-                        <button type="button" className={`notice${n.readAt ? "" : " is-unread"}`} onClick={() => open(n)}>
+                        <button type="button" className={`notice${n.readAt ? "" : " is-unread"}`}
+                          disabled={markingAll || markingId !== null} onClick={() => void open(n)}>
                           <span className={`notice__icon tone-${kind.tone}`}>
                             <Icon icon={kind.icon} size={24} />
                           </span>
                           <span className="notice__text">
-                            {!n.readAt && <span className="badge badge--new">Mới</span>}
+                            {markingId === n.id ? <span role="status">Đang đánh dấu đã đọc…</span> : !n.readAt && <span className="badge badge--new">Mới</span>}
                             <span className="notice__title">{kind.title}</span>
                             <span className="notice__body">{kind.body(n)}</span>
                             <span className="notice__time">{timeOf(n.createdAt)}</span>

@@ -1,4 +1,5 @@
 import type { EmploymentChanged } from "@/features/organization/models/Employee";
+import { useAtomValue } from "jotai";
 import { useState } from "react";
 import { Button, Sheet, useNavigate, useParams } from "zmp-ui";
 
@@ -9,6 +10,9 @@ import { Facts } from "@/components/Facts/Facts";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Section } from "@/components/Section/Section";
+import { Row } from "@/components/Row/Row";
+import { Rows } from "@/components/Rows/Rows";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { date, todayIso } from "@/utils/format";
@@ -26,6 +30,7 @@ const FOLLOW_UP: Record<string, string> = {
 function EmployeeDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const canOpenAccount = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
   const { data, error, reload, setData } = useLoad(() => getEmployee(id), [id]);
   const { busy, run } = useAction();
   const [ending, setEnding] = useState(false);
@@ -83,7 +88,7 @@ function EmployeeDetailPage() {
                   <Badge text={status.text} tone={status.tone} />
                 </p>
               </div>
-              {followUp && FOLLOW_UP[followUp.action] && (
+              {canOpenAccount && followUp && FOLLOW_UP[followUp.action] && (
                 <div className="card form">
                   <p className="form__intro">{FOLLOW_UP[followUp.action]}</p>
                   <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/accounts/${followUp.accountId}`)}>
@@ -121,13 +126,10 @@ function EmployeeDetailPage() {
               )}
               <Section title="Tài khoản đăng nhập">
                 {e.account ? (
-                  <button type="button" className="card row" onClick={() => navigate(`/manage/accounts/${e.account!.id}`)}>
-                    <span className="row__text">
-                      <span className="row__title">{e.account.displayName ?? e.account.username}</span>
-                      <span className="row__meta">{e.account.username}</span>
-                    </span>
-                    <Badge {...statusLabel(e.account.status)} />
-                  </button>
+                  <Rows>
+                    <Row title={e.account.displayName ?? e.account.username} meta={e.account.username} badge={<Badge {...statusLabel(e.account.status)} />}
+                      onClick={canOpenAccount ? () => navigate(`/manage/accounts/${e.account!.id}`) : undefined} />
+                  </Rows>
                 ) : (
                   <p className="form__hint">Chưa có tài khoản. Tạo tài khoản cho nhân viên trên trang web của HTX Thủy Sản Trung Nam.</p>
                 )}

@@ -1,5 +1,6 @@
 import type { WaterCrop, WaterDateRange, WaterDraft, WaterFilter, WaterListItem, WaterPhotoAttempt, WaterView } from "@/features/farming/models/WaterMeasurement";
 import type { PhotoSource } from "@/models/Zalo";
+import { useAtomValue } from "jotai";
 import { useEffect, useRef, useState } from "react";
 import { Button, Icon, Select, useLocation, useNavigate, useSnackbar } from "zmp-ui";
 
@@ -16,6 +17,8 @@ import { Section } from "@/components/Section/Section";
 import { useLoad } from "@/hooks/useLoad";
 import { isNetworkError } from "@/services/errors";
 import { choosePhoto } from "@/services/zaloService";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
+import { hasPermissionAction } from "@/utils/permissionAction";
 import { errorText } from "@/utils/errorText";
 import { date, dateTime, num } from "@/utils/format";
 import { violatedText, WATER_ALERT, waterStatusLabel } from "@/utils/labels";
@@ -63,6 +66,8 @@ function WaterPage() {
   // Tổng quan chỉ Chủ HTX và Quản lý vùng đọc được; người khác nhận 403 thì bỏ qua, không báo lỗi.
   const overview = useLoad(() => waterOverview(true).catch(() => null), []);
   const [zoneId, setZoneId] = useState(initialZone ?? "");
+  const permissions = useAtomValue(permissionsAtom);
+  const canRecord = !!zoneId && hasPermissionAction(permissions, "WATER_MEASUREMENTS", "Create", zoneId);
   const [filter, setFilter] = useState<WaterFilter>("All");
   const [range, setRange] = useState<WaterDateRange | null>(null);
   const [page, setPage] = useState(1);
@@ -106,6 +111,7 @@ function WaterPage() {
   const moreError = page > 1 && !list.data ? list.error : "";
 
   const send = async (next: WaterPhotoAttempt) => {
+    if (!hasPermissionAction(permissions, "WATER_MEASUREMENTS", "Create", next.zoneId)) return;
     setAttempt(null);
     setReading(true);
     try {
@@ -122,6 +128,7 @@ function WaterPage() {
 
   // Chạm một lần mở thẳng camera sau; "Chọn ảnh có sẵn" mở thư viện. Ảnh gốc giữ làm bằng chứng, chỉ thu nhỏ khi quá 10 MB.
   const takePhoto = async (source: PhotoSource = "camera") => {
+    if (!canRecord) return;
     try {
       const photo = await choosePhoto([source]);
       if (photo) setFraming(await evidencePhoto(photo));
@@ -168,12 +175,12 @@ function WaterPage() {
     <ManagePage
       title="Chỉ số nước"
       footer={
-        step ? undefined : (
+        step || !canRecord ? undefined : (
           <div className="sheet-actions">
-            <Button fullWidth size="large" prefixIcon={<Icon icon="zi-camera" />} disabled={!zoneId} onClick={() => void takePhoto()}>
+            <Button fullWidth size="large" prefixIcon={<Icon icon="zi-camera" />} onClick={() => void takePhoto()}>
               Chụp máy đo để ghi số đo
             </Button>
-            <Button fullWidth variant="tertiary" disabled={!zoneId} onClick={() => void takePhoto("album")}>
+            <Button fullWidth size="large" variant="tertiary" onClick={() => void takePhoto("album")}>
               Chọn ảnh có sẵn
             </Button>
           </div>
@@ -192,7 +199,7 @@ function WaterPage() {
                 value={zoneId || undefined}
                 onChange={(v) => changeZone(String(v))}
                 closeOnSelect
-                disabled={!!step}
+                disabled={canRecord && !!step}
                 helperText={step ? "Đang ghi số đo cho vùng này. Lưu hoặc hủy lần đo để đổi vùng." : undefined}
               >
                 {list.map((z) => {
@@ -238,7 +245,7 @@ function WaterPage() {
         </div>
       )}
 
-      {step && (
+      {canRecord && step && (
         <div className="water-capture" ref={captureRef}>
           <Section title={CAPTURE_TITLES[step]}>
             <div className="card">

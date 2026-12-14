@@ -51,8 +51,9 @@ const ACTIONS: [NurseryAction, string][] = [["Start", NURSERY_ACTION_TEXT.Start]
  * Truyền `plan` là sửa kế hoạch đó (như web): loại việc và việc ươm không đổi. Kế hoạch Thu hoạch đi theo kế hoạch thu hoạch nên chỉ sửa giờ xong,
  * người phụ trách, số người và ghi chú; kế hoạch đang làm thì ngày và nơi làm không đổi. Bè, đợt ươm, lô giống đang chọn của kế hoạch luôn giữ được.
  */
-export default function WorkDayPlanForm({ day: initialDay, plan, initialKind, initialRequestId, initialPlace, onSaved }: {
-  day: string; plan?: WorkDayPlan; initialKind?: PlanKind; initialRequestId?: string | null; initialPlace?: WorkDayPlanPlace; onSaved: (plan: WorkDayPlan) => void;
+export default function WorkDayPlanForm({ day: initialDay, plan, initialKind, initialRequestId, initialPlace, initialSeedLotId, onSaved }: {
+  day: string; plan?: WorkDayPlan; initialKind?: PlanKind; initialRequestId?: string | null; initialPlace?: WorkDayPlanPlace;
+  initialSeedLotId?: string | null; onSaved: (plan: WorkDayPlan) => void;
 }) {
   const can = useBusinessPermission();
   const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
@@ -72,6 +73,7 @@ export default function WorkDayPlanForm({ day: initialDay, plan, initialKind, in
   // Thả giống: đợt ươm nguồn; Ươm Bắt đầu: lô giống; Ươm Chăm sóc, Hoàn tất: đợt ươm đang chạy. Số lượng dùng chung cho hai nguồn.
   const [source, setSource] = useState(plan ? plan.sourceNurseryBatch?.id ?? "" : initialKind === "Seeding" ? initialPlace?.nurseryBatchId ?? "" : "");
   const [lot, setLot] = useState(plan?.sourceSeedLot?.id ?? "");
+  const [preferredLot, setPreferredLot] = useState(plan ? null : initialSeedLotId);
   const [batch, setBatch] = useState(plan ? plan.nurseryBatch?.id ?? "" : initialKind === "Nursery" ? initialPlace?.nurseryBatchId ?? "" : "");
   const [quantity, setQuantity] = useState(plan?.expectedQuantity == null ? "" : num(plan.expectedQuantity));
   // Việc khác: loại công việc. Ca làm việc: "" là không chọn ca.
@@ -112,6 +114,15 @@ export default function WorkDayPlanForm({ day: initialDay, plan, initialKind, in
   }, [harvest]);
   const chosen = requests.data?.find(r => r.id === requestId) ?? null;
   useEffect(() => { if (!zone && zones.data?.length) setZone(zones.data[0].id); }, [zone, zones.data]);
+  useEffect(() => {
+    if (!starting || !zone || !preferredLot || !lots.data) return;
+    const available = lots.data.find(l => l.id === preferredLot && l.available > 0);
+    if (available) {
+      setLot(available.id);
+      setQuantity(quantityDraft(available.available));
+      setPreferredLot(null);
+    }
+  }, [starting, zone, preferredLot, lots.data]);
   // Mặc định người phụ trách là chính mình (người gọi); Quản lý vùng chỉ chọn được mình.
   useEffect(() => { if (leads.data?.length && responsible !== plan?.responsible.id && !leads.data.some(l => l.accountId === responsible)) setResponsible((leads.data.find(l => l.isCaller) ?? leads.data[0]).accountId); }, [leads.data, responsible, plan]);
   // Chọn yêu cầu thì ngày làm lấy ngày nhận hàng của yêu cầu, nếu ngày đang chọn sau ngày đó.
@@ -170,6 +181,7 @@ export default function WorkDayPlanForm({ day: initialDay, plan, initialKind, in
   const pickLot = (id: string) => {
     const next = lotList.find(l => l.id === id);
     setLot(id);
+    setPreferredLot(null);
     setQuantity(next ? quantityDraft(next.available) : "");
   };
 
@@ -335,6 +347,8 @@ export default function WorkDayPlanForm({ day: initialDay, plan, initialKind, in
             Kế hoạch này lấy được tối đa {num(chosenBatch.available, "mảnh")}.</p>}
         </>}</Loadable>}
       {starting && <Loadable data={lots.data} error={lots.error} reload={() => void lots.reload()}>{() => <>
+        {preferredLot && !lot && !freeLots.some(l => l.id === preferredLot) &&
+          <p className="form__hint">Lô giống đã chọn không còn đủ giống để lập kế hoạch ươm. Bạn có thể chọn lô khác.</p>}
         {freeLots.length || chosenLot || ownLot
           ? <Select label="Lô giống nguồn (bắt buộc)" placeholder="Chọn lô giống" value={lot} disabled={busy} closeOnSelect onChange={v => pickLot(String(v))}>
             {[...freeLots, ...(chosenLot && !freeLots.includes(chosenLot) ? [chosenLot] : [])].map(l =>

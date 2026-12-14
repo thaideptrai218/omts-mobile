@@ -1,5 +1,5 @@
 import type { WorkDayPlan } from "@/features/workforce/models/WorkDayPlan";
-import { Button, useNavigate } from "zmp-ui";
+import { Button, useLocation, useNavigate } from "zmp-ui";
 import { Facts } from "@/components/Facts/Facts";
 import { Section } from "@/components/Section/Section";
 import { canLockPlan, RECORD_LOCK_TEXT, RECORD_NOT_YET_TEXT, recordGate, recordGateHint } from "@/features/workforce/utils/workPlanText";
@@ -14,12 +14,13 @@ import "@/features/workforce/styles/workforce.scss";
  */
 export function PlanRecord({ plan }: { plan: WorkDayPlan }) {
   const navigate = useNavigate();
+  const seedLotId = new URLSearchParams(useLocation().search).get("seedLot");
   // Máy chủ có chốt người: chưa đến ngày làm hoặc chưa chốt người thì chưa ghi được. Đã chốt thì ghi được như đã đủ người.
   const gate = recordGate(plan, todayIso());
   const running = plan.status === "Ready" || plan.status === "Locked" || plan.status === "InProgress";
   const { record } = plan;
 
-  const work = recordWork(plan);
+  const work = recordWork(plan, seedLotId);
 
   return <Section title="Ghi nhận">
     {record ? <>
@@ -53,7 +54,7 @@ export function PlanRecord({ plan }: { plan: WorkDayPlan }) {
 }
 
 /** Màn ghi nhận của kế hoạch: nút, chữ giải thích và đường dẫn; null khi loại việc này không có bản ghi hoặc kế hoạch còn thiếu thông tin. */
-function recordWork(plan: WorkDayPlan): { action: string; hint: string; button: string; path: string } | null {
+function recordWork(plan: WorkDayPlan, seedLotId: string | null): { action: string; hint: string; button: string; path: string } | null {
   if (plan.kind === "Seeding" && plan.raft) return {
     action: "ghi nhận thả giống", button: "Ghi nhận thả giống", hint: "Bạn chọn các luống, nhập lượng giống và chụp ảnh tại bè.",
     path: `/manage/rafts/${plan.raft.id}/seeding?plan=${plan.id}`,
@@ -64,7 +65,7 @@ function recordWork(plan: WorkDayPlan): { action: string; hint: string; button: 
   };
   if (plan.kind === "Nursery" && (plan.nurseryAction === "Start" || (!plan.nurseryAction && !plan.nurseryBatch))) return {
     action: "ghi nhận ươm giống", button: "Ghi nhận bắt đầu ươm", hint: "Bạn nhập số mảnh vào ươm và chụp ảnh.",
-    path: `/manage/nursery/new?plan=${plan.id}`,
+    path: `/manage/nursery/new?plan=${plan.id}${seedLotId ? `&seedLot=${encodeURIComponent(seedLotId)}` : ""}`,
   };
   if (plan.kind === "Harvest" && plan.harvestPlan) return {
     action: "ghi nhận thu hoạch", button: "Ghi nhận thu hoạch", hint: `Lô ghi theo dòng ${plan.harvestPlan.lineNumber} của kế hoạch thu hoạch ${plan.harvestPlan.harvestPlanCode}.`,

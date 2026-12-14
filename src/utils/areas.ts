@@ -10,7 +10,7 @@ export const FEATURE_AREA: Record<FeatureKey, AreaKey> = {
   customers: "sell", bankAccount: "sell",
   workPlans: "people", myWork: "people", leaveRequests: "people", attendanceSettings: "people", assignments: "people",
   attendance: "people", schedule: "people",
-  staff: "org", accounts: "org", permissions: "org", cooperative: "org", traderRequests: "org", settings: "org",
+  staff: "org", accounts: "org", permissions: "org", cooperative: "org", traderRequests: "org",
   auditLog: "org", reports: "org",
 };
 

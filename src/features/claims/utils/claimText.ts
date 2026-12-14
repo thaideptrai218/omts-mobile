@@ -98,6 +98,14 @@ export function claimBlocks(claims: QualityClaimRow[]): Map<string, InvoiceClaim
   return blocks;
 }
 
+/** CLAIM-01: chỉ quyết định có thể gửi khi đã đọc được các khiếu nại của thương lái. */
+export function invoiceClaimOption(invoiceId: string, deadline: string | undefined, blocks: Map<string, InvoiceClaimBlock> | null) {
+  if (!blocks) return { kind: "pending" } as const;
+  const block = blocks.get(invoiceId);
+  if (block) return { kind: "blocked", block } as const;
+  return { kind: claimWindowOver(deadline) ? "late" : "ready" } as const;
+}
+
 /** Đã qua hạn gửi khiếu nại của hóa đơn chưa (HTX đặt số ngày, cả ngày cuối vẫn gửi được). Không có hạn thì coi như còn. */
 export function claimWindowOver(deadline: string | undefined, today = todayIso()) {
   return !!deadline && today > deadline;

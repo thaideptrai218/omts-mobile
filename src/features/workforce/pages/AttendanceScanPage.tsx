@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, useLocation, useNavigate } from "zmp-ui";
 import { Badge } from "@/components/Badge/Badge";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
@@ -19,7 +19,7 @@ type Phase = { kind: "checking" } | ScanOutcome;
  * Kết quả điểm danh bằng mã QR của phiên: nút Quét mã đọc được mã vào ca hoặc ra ca thì mở màn này với `?code=` và `?scan=` (mã định danh của lần quét). Màn lấy vị trí
  * ngay ("Đang kiểm tra vị trí…"), gửi mã cùng hai token của Zalo và mã máy một lần cho mỗi lần quét; máy chủ kiểm tra mã, phiên, vị trí và máy rồi ghi giờ. Thành công thì
  * báo giờ, kế hoạch, khoảng cách; bị từ chối thì nói rõ lý do, và khi có thể thì mời gửi yêu cầu chấm công điền sẵn.
- * Quay lại màn này từ nút Back thì không gửi lại: lần quét đó đã gửi rồi (mã QR cũ chắc chắn đã hết hạn và sẽ bị ghi một lần từ chối sai).
+ * Khi quay lại màn này, lần quét đã được máy chủ xác nhận sẽ hiện "Đã gửi".
  */
 export default function AttendanceScanPage() {
   const params = new URLSearchParams(useLocation().search);
@@ -31,18 +31,19 @@ export default function AttendanceScanPage() {
   const [phase, setPhase] = useState<Phase>({ kind: "checking" });
   const [requesting, setRequesting] = useState(false);
   const [requested, setRequested] = useState(false);
-  const started = useRef<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
-  // Mỗi lần quét gửi một lần, kể cả khi màn vẽ lại hoặc mở lại. Token vị trí dùng một lần và sống ngắn nên lấy ngay trước khi gửi.
+  // Token vị trí dùng một lần và sống ngắn nên lấy ngay trước khi gửi.
   useEffect(() => {
-    if (!code || started.current === scanId) return;
-    started.current = scanId;
+    if (!code) return;
+    let active = true;
     setRequested(false);
     setPhase({ kind: "checking" });
     void runAttendanceScan(scanId, code, {
       guard: sentScans, accessToken: zaloAccessTokenOrNull, locationToken: zaloLocationTokenOrNull, insideZalo, deviceId, post: scanAttendance,
-    }).then((outcome) => { if (started.current === scanId) setPhase(outcome); });
-  }, [code, scanId]);
+    }).then((outcome) => { if (active) setPhase(outcome); });
+    return () => { active = false; };
+  }, [code, scanId, attempt]);
 
   const refusal = phase.kind === "refused" ? phase.refusal : null;
   const result = phase.kind === "done" ? phase.result : null;
@@ -68,6 +69,7 @@ export default function AttendanceScanPage() {
         : refusal ? <>
           <div><Badge text="Chưa điểm danh được" tone="danger" /></div>
           <p className="scan-result__line">{refusal.text}</p>
+          {phase.kind === "refused" && phase.canRetry && <Button fullWidth size="large" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>Thử lại</Button>}
           {refusal.locationHelp && <Button fullWidth size="large" variant="secondary" onClick={() => void openZaloPermissionSetting()}>Mở cài đặt quyền vị trí</Button>}
           {requested
             ? <p className="status-note" role="status">Đã gửi yêu cầu chấm công. Người phụ trách hoặc Chủ HTX sẽ xem và duyệt.</p>

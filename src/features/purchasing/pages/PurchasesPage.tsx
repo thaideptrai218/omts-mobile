@@ -1,4 +1,5 @@
 import type { PurchaseReceiptStatusFilter as Filter, ReceiptRow } from "@/features/purchasing/models/PurchaseReceipt";
+import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 import { Button, useNavigate } from "zmp-ui";
 
@@ -9,10 +10,12 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { useAction } from "@/hooks/useAction";
 import { useLoad } from "@/hooks/useLoad";
 import { date, money } from "@/utils/format";
 import { statusLabel } from "@/utils/labels";
+import { hasPermissionAction } from "@/utils/permissionAction";
 import { MetaLines } from "@/features/purchasing/components/MetaLines/MetaLines";
 import { RECEIPT_CANCELLED, RECEIPT_COMPLETED, RECEIPT_DRAFT, searchReceipts } from "@/features/purchasing/services/purchasingService";
 import { receiptRemaining } from "@/features/purchasing/utils/receiptMoney";
@@ -33,6 +36,9 @@ const PAGE_SIZE = 20;
  */
 function PurchasesPage() {
   const navigate = useNavigate();
+  const permissions = useAtomValue(permissionsAtom);
+  const canCreate = hasPermissionAction(permissions, "PURCHASE_RECEIPTS", "Create")
+    && hasPermissionAction(permissions, "SUPPLIERS", "View");
   const [filter, setFilter] = useState<Filter>("all");
   const { data, error, reload } = useLoad(() => searchReceipts({ statusId: STATUS_OF[filter], pageSize: PAGE_SIZE }), [filter]);
   const [extra, setExtra] = useState<ReceiptRow[]>([]);
@@ -54,11 +60,11 @@ function PurchasesPage() {
   return (
     <ManagePage
       title="Phiếu nhập"
-      footer={
+      footer={canCreate ? (
         <Button fullWidth size="large" onClick={() => navigate("/manage/purchases/new")}>
           Lập phiếu nhập
         </Button>
-      }
+      ) : undefined}
     >
       <Chips
         options={[

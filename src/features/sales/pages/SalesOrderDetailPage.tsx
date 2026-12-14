@@ -1,4 +1,5 @@
 import type { SalesOrderView } from "@/features/sales/models/SalesOrder";
+import { useAtomValue } from "jotai";
 import { useNavigate, useParams } from "zmp-ui";
 
 import { Badge } from "@/components/Badge/Badge";
@@ -8,6 +9,7 @@ import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { harvestPlansOfOrder } from "@/features/farming/services/harvestPlanService";
 import CancelOrder from "@/features/sales/components/CancelOrder/CancelOrder";
 import OrderActions from "@/features/sales/components/OrderActions/OrderActions";
@@ -16,10 +18,10 @@ import SalesGate from "@/features/sales/components/SalesGate/SalesGate";
 import { INVOICE_STATUS } from "@/features/sales/services/invoiceService";
 import { getSalesOrder } from "@/features/sales/services/salesOrderService";
 import { lineQuantityText, orderProgressText, orderStatus, SOURCE_TEXT } from "@/features/sales/utils/salesOrderText";
-import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { dateTime, money, num } from "@/utils/format";
 import { statusLabel } from "@/utils/labels";
+import { hasPermissionAction } from "@/utils/permissionAction";
 import "@/features/sales/styles/sales.scss";
 
 /** Chi tiết một đơn đặt hàng (`/manage/sales-orders/:id`): khách, hàng đặt, kế hoạch thu hoạch, tiền và tiến độ giao; lập hóa đơn, sửa, kết thúc và hủy đơn. */
@@ -28,14 +30,15 @@ export default function SalesOrderDetailPage() { return <SalesGate mode="orders"
 function OrderDetail() {
   const { id = "" } = useParams();
   const order = useLoad(() => getSalesOrder(id), [id]);
-  const seesPlans = useBusinessPermission()("HARVEST_PLANS", "View");
+  const permissions = useAtomValue(permissionsAtom);
+  const seesPlans = hasPermissionAction(permissions, "HARVEST_PLANS", "View");
   return (
     <ManagePage title={order.data ? `Đơn ${order.data.code}` : "Đơn đặt hàng"}>
       <Loadable data={order.data} error={order.error} reload={() => void order.reload()}>
         {(value) => (
           <div className="form">
             <OrderFacts order={value} />
-            {seesPlans && <OrderPlans order={value} />}
+            {seesPlans && <OrderPlans order={value} canCreate={hasPermissionAction(permissions, "HARVEST_PLANS", "Create") && value.allowedActions.includes("PlanHarvest")} />}
             <OrderLines order={value} />
             <OrderMoney order={value} />
             {value.invoices.length > 0 && <OrderInvoices order={value} />}
@@ -67,11 +70,11 @@ function OrderFacts({ order }: { order: SalesOrderView }) {
 }
 
 /** Tạo đơn chưa sinh kế hoạch nào, vì phải có người chọn thu ở bè nào: Chủ HTX lập ngay tại đây. */
-function OrderPlans({ order }: { order: SalesOrderView }) {
+function OrderPlans({ order, canCreate }: { order: SalesOrderView; canCreate: boolean }) {
   const plans = useLoad(() => harvestPlansOfOrder(order.id), [order.id]);
   return (
     <OrderHarvestPlans salesOrderId={order.id} salesOrderCode={order.code} plans={plans.data} error={plans.error} reload={() => void plans.reload()}
-      canCreate={order.allowedActions.includes("PlanHarvest")} nextStep="mỗi bè sẽ có kế hoạch ngày làm để mời người." />
+      canCreate={canCreate} nextStep="mỗi bè sẽ có kế hoạch ngày làm để mời người." />
   );
 }
 

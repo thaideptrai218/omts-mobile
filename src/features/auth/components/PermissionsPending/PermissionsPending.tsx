@@ -1,23 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { useAtomValue } from "jotai";
 
 import { Loadable } from "@/components/Loadable/Loadable";
-import { loadPermissions } from "@/features/auth/services/permissionsService";
-import { errorText } from "@/utils/errorText";
+import { requestPermissions } from "@/features/auth/services/permissionsService";
+import { permissionsLoadErrorAtom, sessionAtom } from "@/features/auth/state/authAtoms";
 
 /**
- * Chỗ chờ của các cổng quyền (Mua bán, Khiếu nại, Công việc) khi chưa có quyền của phiên. Tự tải lại quyền thay vì
- * chỉ chờ `SessionGuard`: lần tải đó bỏ qua lỗi (ví dụ mở app lúc mất mạng), nên trước đây màn đứng mãi ở "Đang tải...".
- * Lỗi thì hiện chữ lỗi và nút "Thử lại" như mọi màn khác.
+ * Trạng thái tải quyền dùng chung cho Tổng quan và các cổng quyền. SessionGuard bắt đầu tải khi có phiên.
  */
 export function PermissionsPending() {
-  const [error, setError] = useState("");
-  const load = useCallback(() => {
-    setError("");
-    loadPermissions().catch((err: unknown) => setError(errorText(err)));
-  }, []);
-  useEffect(load, [load]);
+  const failure = useAtomValue(permissionsLoadErrorAtom);
+  const session = useAtomValue(sessionAtom);
+  const error = failure && failure.accountId === session?.accountId ? `Không tải được quyền truy cập. ${failure.message}` : "";
   return (
-    <Loadable data={null} error={error} reload={load}>
+    <Loadable data={null} error={error} reload={requestPermissions}>
       {() => null}
     </Loadable>
   );

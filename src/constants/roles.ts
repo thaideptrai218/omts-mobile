@@ -18,7 +18,7 @@ export const ROLES: Record<RoleKey, Role> = {
   zoneManager: {
     key: "zoneManager",
     label: "Quản lý vùng",
-    actions: ["water", "purchases", "suppliers", "workPlans", "assignments", "attendance", "myWork", "cycles", "seedLots", "nursery", "seeding", "cultivationLog", "harvestPlans", "harvestLots", "oysterDisposals", "customerOrders", "invoices", "materialUsage", "inputUses", "customers", "claims", "lotTrace", "trace"],
+    actions: ["water", "purchases", "suppliers", "workPlans", "assignments", "attendance", "myWork", "cycles", "seedLots", "nursery", "seeding", "cultivationLog", "harvestPlans", "harvestLots", "oysterDisposals", "customerOrders", "invoices", "materialUsage", "inputUses", "customers", "claims", "lotTrace", "reports", "trace"],
   },
   staff: {
     key: "staff",
@@ -29,12 +29,6 @@ export const ROLES: Record<RoleKey, Role> = {
     key: "trader",
     label: "Thương lái",
     actions: ["orders", "weighSlips", "myInvoices", "payment", "claims", "trace"],
-  },
-  admin: {
-    key: "admin",
-    label: "Quản trị hệ thống",
-    actions: ["accounts", "permissions", "zones", "auditLog", "settings"],
-    note: "Các thao tác quản trị đầy đủ nằm trên bản web.",
   },
   viewer: {
     key: "viewer",

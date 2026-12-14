@@ -1,4 +1,5 @@
-import type { CustomerPayment, PaymentSavedState } from "@/features/finance/models/CustomerPayment";
+import type { CustomerPayment, CustomerPaymentAllocation, PaymentSavedState } from "@/features/finance/models/CustomerPayment";
+import { useAtomValue } from "jotai";
 import { useState } from "react";
 import { Button, useLocation, useNavigate, useParams } from "zmp-ui";
 
@@ -12,6 +13,7 @@ import { ReasonSheet } from "@/components/ReasonSheet/ReasonSheet";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { cancelCustomerPayment, confirmCustomerPayment, getCustomerPayment } from "@/features/finance/services/customerPaymentService";
 import { debtSentence, KIND_TEXT, METHOD_TEXT, needsSettlement, PAYMENT_STATUS, paymentStatus, paymentTitle } from "@/features/finance/utils/financeText";
 import { MAX_NOTE } from "@/features/finance/utils/paymentDraft";
@@ -19,6 +21,7 @@ import { useAction } from "@/hooks/useAction";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { date, dateTime, money } from "@/utils/format";
+import { hasPermissionAction } from "@/utils/permissionAction";
 import "@/features/finance/styles/finance.scss";
 
 /**
@@ -28,7 +31,6 @@ import "@/features/finance/styles/finance.scss";
  */
 export default function CustomerPaymentDetailPage() {
   const { id = "" } = useParams();
-  const navigate = useNavigate();
   // Công nợ sau khi ghi chỉ có khi vừa lưu từ form; mở lại phiếu sau đó thì không hiện.
   const saved = (useLocation().state as PaymentSavedState | null) ?? null;
   const [debtAfter, setDebtAfter] = useState<number | null>(saved?.debtAfter ?? null);
@@ -102,17 +104,7 @@ export default function CustomerPaymentDetailPage() {
                   {allocations.length === 0 ? (
                     <p className="form__hint">Phiếu không chỉ định hóa đơn: tiền được trừ dần vào các hóa đơn chưa trả, cũ nhất trước.</p>
                   ) : (
-                    <Rows>
-                      {allocations.map((a) => (
-                        <Row
-                          key={a.invoiceId}
-                          title={`Hóa đơn ${a.invoiceCode}`}
-                          meta={`${date(a.invoicedAt)} · tổng ${money(a.invoiceTotal)}`}
-                          value={money(a.amount)}
-                          onClick={() => navigate(`/manage/invoices/${a.invoiceId}`)}
-                        />
-                      ))}
-                    </Rows>
+                    <AllocatedInvoices allocations={allocations} />
                   )}
                 </Section>
               )}
@@ -167,5 +159,20 @@ export default function CustomerPaymentDetailPage() {
         }}
       </Loadable>
     </ManagePage>
+  );
+}
+
+/** SALE-09: chỉ mở hóa đơn khi có quyền xem hóa đơn; máy chủ vẫn kiểm vùng của từng hóa đơn. */
+function AllocatedInvoices({ allocations }: { allocations: CustomerPaymentAllocation[] }) {
+  const navigate = useNavigate();
+  const canView = hasPermissionAction(useAtomValue(permissionsAtom), "SALES_INVOICES", "View");
+  return (
+    <Rows>
+      {allocations.map((a) => (
+        <Row key={a.invoiceId} title={`Hóa đơn ${a.invoiceCode}`} meta={`${date(a.invoicedAt)} · tổng ${money(a.invoiceTotal)}`}
+          value={money(a.amount)}
+          onClick={canView ? () => navigate(`/manage/invoices/${a.invoiceId}`) : undefined} />
+      ))}
+    </Rows>
   );
 }

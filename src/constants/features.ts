@@ -151,11 +151,6 @@ export const FEATURES = {
     icon: "zi-list-1",
     description: "Xem lịch sử thao tác quan trọng trong hệ thống.",
   },
-  settings: {
-    title: "Cài đặt",
-    icon: "zi-setting",
-    description: "Cấu hình chung của hệ thống.",
-  },
   suppliers: {
     title: "Nhà cung cấp",
     icon: "zi-user-circle",
@@ -254,7 +249,6 @@ export const FEATURE_HINTS: Record<keyof typeof FEATURES, string> = {
   accounts: "Tạo, khóa tài khoản",
   permissions: "Ai được làm việc gì",
   auditLog: "Ai đã làm gì, khi nào",
-  settings: "Cấu hình chung",
   suppliers: "Danh sách và công nợ",
   purchases: "Giống, vật tư đã nhập",
   supplierPayments: "Các lần đã trả tiền",
@@ -309,7 +303,6 @@ export const FEATURE_ROUTES: Record<FeatureKey, string> = {
   accounts: "/manage/accounts",
   permissions: "/manage/roles",
   cooperative: "/manage/cooperative",
-  settings: "/manage/cooperative",
   traderRequests: "/account/trader-requests",
   seedLots: "/manage/seed-lots",
   harvestLots: "/manage/harvest-lots",

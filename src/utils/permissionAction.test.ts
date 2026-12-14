@@ -1,5 +1,8 @@
 import type { FunctionAccess, GrantedPermission, MyPermissions } from "@/features/auth/models/Permissions";
 import { describe, expect, it } from "vitest";
+import { FEATURE_ROUTES } from "@/constants/features";
+import { ROLES } from "@/constants/roles";
+import { allVisibleFeatures } from "@/features/dashboard/utils/roleMenu";
 import { canReviewRequest, REQUEST_STATUS } from "@/features/workforce/utils/workText";
 import { canUseFeature } from "./featureAccess";
 import { hasPermissionAction } from "./permissionAction";
@@ -29,15 +32,36 @@ describe("Quyền phân công và duyệt yêu cầu nhân viên (LABOR-05)", ()
 });
 
 describe("Quyền đọc theo vùng (BR-FARM-08)", () => {
-  it("kiểm riêng từng thao tác của vai trò trong đúng vùng", () => {
+  it.each(["CULTIVATION_LOGS", "WATER_MEASUREMENTS", "SALES_INVOICES"])("kiểm riêng từng thao tác của %s trong đúng vùng", (code) => {
     const grant = (zoneId: string, row: Partial<GrantedPermission>) => ({
       zoneId, zoneCode: null, zoneName: null, allZones: false, role: "Nhân viên",
-      permissions: [{ functionCode: "CULTIVATION_LOGS", canView: false, canCreate: false, canEdit: false, canDelete: false, otherPermissions: [], ...row }],
+      permissions: [{ functionCode: code, canView: false, canCreate: false, canEdit: false, canDelete: false, otherPermissions: [], ...row }],
     });
-    const permissions = { ...access([permission("CULTIVATION_LOGS", ["View", "Create"])]), grants: [grant("a", { canView: true }), grant("b", { canCreate: true })] };
-    expect(hasPermissionAction(permissions, "CULTIVATION_LOGS", "View", "a")).toBe(true);
-    expect(hasPermissionAction(permissions, "CULTIVATION_LOGS", "Create", "a")).toBe(false);
-    expect(hasPermissionAction(permissions, "CULTIVATION_LOGS", "Create", "b")).toBe(true);
-    expect(hasPermissionAction(permissions, "CULTIVATION_LOGS", "View", "b")).toBe(false);
+    const permissions = { ...access([permission(code, ["View", "Create"])]), grants: [grant("a", { canView: true }), grant("b", { canCreate: true })] };
+    expect(hasPermissionAction(permissions, code, "View", "a")).toBe(true);
+    expect(hasPermissionAction(permissions, code, "Create", "a")).toBe(false);
+    expect(hasPermissionAction(permissions, code, "Create", "b")).toBe(true);
+    expect(hasPermissionAction(permissions, code, "View", "b")).toBe(false);
+  });
+});
+
+describe("Quyền vào báo cáo và nhà cung cấp (HARVEST-04, PURCHASE-07)", () => {
+  it("chỉ thêm Báo cáo sản lượng vào menu Quản lý vùng khi có quyền xem lô", () => {
+    expect(allVisibleFeatures(access([permission("HARVEST_LOTS", ["Export"])]), ROLES.zoneManager)).not.toContain("reports");
+    expect(allVisibleFeatures(access([permission("HARVEST_LOTS", ["View"])]), ROLES.zoneManager)).toContain("reports");
+  });
+
+  it("Chủ HTX mở Hồ sơ HTX qua mục Tổ chức sau khi dọn bộ Quản trị", () => {
+    expect(ROLES).not.toHaveProperty("admin");
+    expect(allVisibleFeatures({ ...access([]), isCooperativeOwner: true }, ROLES.owner)).toContain("cooperative");
+    expect(FEATURE_ROUTES.cooperative).toBe("/manage/cooperative");
+  });
+
+  it("quyền đọc danh mục không cấp thêm, sửa hoặc mở công nợ nhà cung cấp", () => {
+    const permissions = access([permission("SUPPLIERS", ["View"]), permission("SUPPLIER_PAYMENTS", ["Edit"])]);
+    expect(hasPermissionAction(permissions, "SUPPLIERS", "Create")).toBe(false);
+    expect(hasPermissionAction(permissions, "SUPPLIERS", "Edit")).toBe(false);
+    expect(hasPermissionAction(permissions, "SUPPLIER_PAYMENTS", "View")).toBe(false);
+    expect(canUseFeature(permissions, "supplierPayments")).toBe(false);
   });
 });

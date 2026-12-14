@@ -46,7 +46,7 @@ export default function SeedLotPage() {
             ["Khách trả lại", seedLotKg(lot, lot.returnedFromSaleKg)],
           ]} />
           {canNurse(lot) && can("CULTIVATION_CYCLES", "Create") && <div className="button-stack">
-            <Button fullWidth size="large" onClick={() => navigate("/manage/nursery/new")}>Đem ươm lô này</Button>
+            <Button fullWidth size="large" onClick={() => navigate(`/manage/nursery/new?seedLot=${encodeURIComponent(lot.id)}`)}>Đem ươm lô này</Button>
           </div>}
           {lot.cycles.length > 0 && <Section title="Chu kỳ nuôi dùng lô này">
             <Rows>{lot.cycles.map((c) => <Row key={c.id} title={`Bè ${c.raftCode}`} meta={`vùng ${c.zoneCode}`}

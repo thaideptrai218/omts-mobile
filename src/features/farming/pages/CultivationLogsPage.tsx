@@ -53,7 +53,11 @@ export default function CultivationLogsPage() {
       return { logs, raftCode: picked?.raftCode ?? raft?.code ?? "", cycleStart: "", canRecord, canRead };
     }
     const [logs, cycle] = await Promise.all([canRead ? listLogs(cycleId) : [], canReadCycle ? getCycle(cycleId) : null]);
-    return { logs, raftCode: cycle?.raftCode ?? logs[0]?.raftCode ?? "", cycleStart: cycle?.startDate ?? "", canRecord: cycle?.canEdit ?? false, canRead };
+    const mayCreate = hasPermissionAction(permissions, "CULTIVATION_LOGS", "Create");
+    // Chi tiết chu kỳ chưa trả mã vùng. Chu kỳ chưa có nhật ký thì đọc vùng từ bè của chu kỳ.
+    const zoneId = logs[0]?.zoneId ?? (cycle?.canEdit && mayCreate ? (await getRaft(cycle.raftId)).zone.id : null);
+    const canRecord = !!cycle?.canEdit && !!zoneId && hasPermissionAction(permissions, "CULTIVATION_LOGS", "Create", zoneId);
+    return { logs, raftCode: cycle?.raftCode ?? logs[0]?.raftCode ?? "", cycleStart: cycle?.startDate ?? "", canRecord, canRead };
   }, [cycleId, raftId, selected, permissions, canRead, canReadCycle]);
   /** null: đang xem; "new": ghi nhật ký mới; một nhật ký: đang sửa nhật ký đó. */
   const [editing, setEditing] = useState<"new" | CultivationLogView | null>(null);
@@ -146,7 +150,7 @@ export default function CultivationLogsPage() {
                 ["Chu kỳ bắt đầu", cycleStart ? date(cycleStart) : null],
                 ["Số lần đi bè đã ghi", num(logs.length, "lần")],
               ]} />
-              {!canRecord && <p className="form__hint">{cycleStart ? "Chu kỳ đã đóng hoặc bè đã ngừng dùng nên chỉ còn xem được nhật ký." : "Bạn không có quyền ghi nhật ký cho bè này."}</p>}
+              {!canRecord && <p className="form__hint">Bạn chỉ có thể xem nhật ký của bè này.</p>}
               <Section title="Các lần đi bè">
                 {logs.length ? (
                   <div className="log-list">

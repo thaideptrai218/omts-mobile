@@ -3,7 +3,7 @@ import type { AttendanceScanned } from "@/features/workforce/models/WorkDayPlan"
 import { describe, expect, it } from "vitest";
 
 import { NOT_IN_ZALO_TEXT, runAttendanceScan, type ScanFlowDeps } from "@/features/workforce/utils/attendanceScanFlow";
-import { ApiError } from "@/services/errors";
+import { ApiError, NetworkError } from "@/services/errors";
 import { createSentScans } from "@/utils/sentScans";
 
 const CODE = "OMTS-PLAN.0123456789abcdef0123456789abcdef.0123456789abcdef0123456789abcdef.IN.1790000000." + "A".repeat(64);
@@ -23,6 +23,29 @@ function deps(over: Partial<ScanFlowDeps> = {}) {
 }
 
 describe("runAttendanceScan", () => {
+  it("lỗi mạng không đánh dấu đã gửi và lần thử lại chỉ đánh dấu sau khi máy chủ trả kết quả (LABOR-04)", async () => {
+    const { deps: flow } = deps();
+    const post = flow.post;
+    const id = "lan-quet-loi";
+    const failed = await runAttendanceScan(id, CODE, { ...flow, post: async () => { throw new NetworkError(); } });
+    expect(failed).toMatchObject({ kind: "refused", canRetry: true });
+    expect(flow.guard.has(id)).toBe(false);
+    const retried = await runAttendanceScan(id, CODE, { ...flow, post: async (body) => {
+      expect(flow.guard.has(id)).toBe(false);
+      return post(body);
+    } });
+    expect(retried.kind).toBe("done");
+    expect(flow.guard.has(id)).toBe(true);
+  });
+
+  it("hai màn chờ cùng lần quét dùng chung một POST (LABOR-04)", async () => {
+    const { deps: flow, posted } = deps();
+    const id = "lan-quet-dong-thoi";
+    const [first, second] = await Promise.all([runAttendanceScan(id, CODE, flow), runAttendanceScan(id, CODE, flow)]);
+    expect(first).toEqual(second);
+    expect(posted).toHaveLength(1);
+  });
+
   it("posts the code with both tokens and the device id", async () => {
     const { posted, deps: d } = deps();
     const out = await runAttendanceScan("scan-1", CODE, d);
@@ -57,6 +80,7 @@ describe("runAttendanceScan", () => {
     expect(out.kind === "refused" && out.refusal.requestDraft?.scanAttemptId).toBe("sa1");
     expect(out.kind === "refused" && out.refusal.locationHelp).toBe(true);
     expect(out.kind === "refused" && out.refusal.text).not.toBe(NOT_IN_ZALO_TEXT);
+    expect(d.guard.has("scan-1")).toBe(false);
   });
 
   it("outside Zalo it stops with the outside-Zalo text and posts nothing", async () => {

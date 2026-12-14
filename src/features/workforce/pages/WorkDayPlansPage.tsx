@@ -40,12 +40,16 @@ function Today() {
   const week = query.get("view") === "week";
   const createKind = query.get("create") as PlanKind | null;
   const createRequest = query.get("request");
+  const seedLotId = query.get("seedLot");
   const createPlace = { zoneId: query.get("zone"), nurseryAction: query.get("action") as NurseryAction | null, nurseryBatchId: query.get("batch") };
   const [creating, setCreating] = useState(!!createKind);
   const [editing, setEditing] = useState(false);
   const list = useLoad(() => workDayPlans(day, day), [day]);
 
-  const go = (nextDay: string, plan: string | null, inWeek = week) => navigate(workPlansPath(nextDay, plan, inWeek), { replace: true, animate: false });
+  const go = (nextDay: string, plan: string | null, inWeek = week) => {
+    const lotQuery = seedLotId && plan && plan === selected ? `&seedLot=${encodeURIComponent(seedLotId)}` : "";
+    navigate(`${workPlansPath(nextDay, plan, inWeek)}${lotQuery}`, { replace: true, animate: false });
+  };
   /** Ngày đang xem theo ngày của kế hoạch vừa mở hoặc vừa tạo (kể cả từ thông báo), để "Quay lại" về đúng danh sách. */
   const changed = (plan: WorkDayPlan) => { if (plan.workDate !== day) go(plan.workDate, selected); };
   const goBack = () => {
@@ -58,6 +62,7 @@ function Today() {
 
   return <ManagePage title="Hôm nay" footer={footer} onBack={selected || creating ? goBack : undefined}>
     {creating ? <WorkDayPlanForm day={day} initialKind={createKind ?? undefined} initialRequestId={createRequest} initialPlace={createPlace}
+      initialSeedLotId={createKind === "Nursery" ? seedLotId : null}
       onSaved={plan => { setCreating(false); go(plan.workDate, plan.id); }} />
       : selected ? <WorkDayPlanDetail key={selected} planId={selected} editing={editing} onEditing={setEditing} onChanged={changed} />
         : <>

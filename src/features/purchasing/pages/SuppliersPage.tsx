@@ -1,4 +1,5 @@
 import type { SupplierStatusFilter as StatusFilter, SupplierTypeFilter as TypeFilter } from "@/features/purchasing/models/Supplier";
+import { useAtomValue } from "jotai";
 import { useState } from "react";
 import { Button, Select, useNavigate } from "zmp-ui";
 
@@ -10,13 +11,18 @@ import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { SearchBox } from "@/components/SearchBox/SearchBox";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { useLoad } from "@/hooks/useLoad";
 import { statusLabel, SUPPLIER_TYPE } from "@/utils/labels";
+import { hasPermissionAction } from "@/utils/permissionAction";
 import { listSuppliers, STATUS_DISCONTINUED, STATUS_IN_USE } from "@/features/purchasing/services/purchasingService";
 
 /** Danh sách nhà cung cấp giống, vật tư. Lọc theo loại và trạng thái; tìm theo tên hoặc số điện thoại. */
 function SuppliersPage() {
   const navigate = useNavigate();
+  const permissions = useAtomValue(permissionsAtom);
+  const canCreate = hasPermissionAction(permissions, "SUPPLIERS", "Create");
+  const canViewDebt = hasPermissionAction(permissions, "SUPPLIER_PAYMENTS", "View");
   const [search, setSearch] = useState("");
   const [type, setType] = useState<TypeFilter>("all");
   const [status, setStatus] = useState<StatusFilter>("inUse");
@@ -33,15 +39,15 @@ function SuppliersPage() {
   return (
     <ManagePage
       title="Nhà cung cấp"
-      footer={
+      footer={canCreate ? (
         <Button fullWidth size="large" onClick={() => navigate("/manage/suppliers/new")}>
           Thêm nhà cung cấp
         </Button>
-      }
+      ) : undefined}
     >
-      <Button fullWidth variant="secondary" size="large" className="more" onClick={() => navigate("/manage/supplier-debts")}>
+      {canViewDebt && <Button fullWidth variant="secondary" size="large" className="more" onClick={() => navigate("/manage/supplier-debts")}>
         Xem công nợ nhà cung cấp
-      </Button>
+      </Button>}
       <div className="block">
         <SearchBox label="Tìm nhà cung cấp" placeholder="Tên hoặc số điện thoại" onSearch={setSearch} />
         <Chips
