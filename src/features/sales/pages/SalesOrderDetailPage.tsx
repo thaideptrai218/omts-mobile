@@ -10,8 +10,10 @@ import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
 import { harvestPlansOfOrder } from "@/features/farming/services/harvestPlanService";
 import CancelOrder from "@/features/sales/components/CancelOrder/CancelOrder";
+import OrderActions from "@/features/sales/components/OrderActions/OrderActions";
 import OrderHarvestPlans from "@/features/sales/components/OrderHarvestPlans/OrderHarvestPlans";
 import SalesGate from "@/features/sales/components/SalesGate/SalesGate";
+import { INVOICE_STATUS } from "@/features/sales/services/invoiceService";
 import { getSalesOrder } from "@/features/sales/services/salesOrderService";
 import { lineQuantityText, orderProgressText, orderStatus, SOURCE_TEXT } from "@/features/sales/utils/salesOrderText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
@@ -20,10 +22,7 @@ import { dateTime, money, num } from "@/utils/format";
 import { statusLabel } from "@/utils/labels";
 import "@/features/sales/styles/sales.scss";
 
-/** Hóa đơn đã hủy (`StatusIds.SalesInvoice.Cancelled`). */
-const INVOICE_CANCELLED = 3502;
-
-/** Chi tiết một đơn đặt hàng (`/manage/sales-orders/:id`): khách, hàng đặt, kế hoạch thu hoạch, tiền và tiến độ giao, nút hủy đơn. Sửa, tạo hóa đơn từ đơn làm trên bản web. */
+/** Chi tiết một đơn đặt hàng (`/manage/sales-orders/:id`): khách, hàng đặt, kế hoạch thu hoạch, tiền và tiến độ giao; lập hóa đơn, sửa, kết thúc và hủy đơn. */
 export default function SalesOrderDetailPage() { return <SalesGate mode="orders"><OrderDetail /></SalesGate>; }
 
 function OrderDetail() {
@@ -40,6 +39,7 @@ function OrderDetail() {
             <OrderLines order={value} />
             <OrderMoney order={value} />
             {value.invoices.length > 0 && <OrderInvoices order={value} />}
+            <OrderActions order={value} onChanged={order.setData} onFailed={() => void order.reload()} />
             <CancelOrder order={value} onCancelled={order.setData} onFailed={() => void order.reload()} />
           </div>
         )}
@@ -116,7 +116,7 @@ function OrderInvoices({ order }: { order: SalesOrderView }) {
       <Rows>
         {order.invoices.map((invoice) => (
           <Row key={invoice.id} title={invoice.code} meta={dateTime(invoice.invoicedAt)} value={money(invoice.total)}
-            badge={<Badge text={statusLabel(invoice.status).text} tone={invoice.statusId === INVOICE_CANCELLED ? "neutral" : "success"} />}
+            badge={<Badge text={statusLabel(invoice.status).text} tone={invoice.statusId === INVOICE_STATUS.cancelled ? "neutral" : "success"} />}
             onClick={() => navigate(`/manage/invoices/${invoice.id}`)} />
         ))}
       </Rows>

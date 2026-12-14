@@ -169,6 +169,20 @@ export function nextDay(day: string): string {
   return value.toISOString().slice(0, 10);
 }
 
+/** Ngày cách một ngày "yyyy-MM-dd" một số ngày (âm là lùi lại). */
+export function shiftDay(day: string, days: number): string {
+  const value = new Date(`${day}T12:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+/** Đội làm việc của kế hoạch: tên những người đã xác nhận và số người thuê ngoài; null khi chưa có ai. */
+export function crewText(plan: Pick<WorkDayPlan, "members" | "staffing">): string | null {
+  const names = (plan.members ?? []).filter((m) => isConfirmed(m.state)).map((m) => m.name);
+  if (plan.staffing.outsiders > 0) names.push(`${plan.staffing.outsiders} người thuê ngoài`);
+  return names.length ? names.join(", ") : null;
+}
+
 /** Ca chọn được cho kế hoạch ở vùng này (như web): đang dùng, và không giới hạn vùng hoặc có vùng này. Chưa chọn vùng thì mọi ca đang dùng. */
 export const shiftFits = (shift: Pick<WorkShiftOption, "isActive" | "zones">, zoneId: string) =>
   shift.isActive && (!zoneId || !shift.zones.length || shift.zones.some(z => z.id === zoneId));
@@ -202,8 +216,13 @@ export function planShiftText(shift: PlanShiftRef): string {
 /** "3/5 người" trong danh sách. */
 export const peopleText = (plan: Pick<WorkDayPlan, "staffing">) => `${plan.staffing.present}/${plan.staffing.required} người`;
 
-/** Màn Hôm nay với ngày và kế hoạch đang xem nằm trên đường dẫn, để quay lại từ màn khác về đúng chỗ. */
-export const workPlansPath = (day: string, plan?: string | null) => `/manage/work-plans?date=${day}${plan ? `&plan=${plan}` : ""}`;
+/** Kế hoạch đang làm trước, đã hủy cuối; trong mỗi nhóm theo giờ bắt đầu rồi mã. */
+export const byPlanOrder = (a: WorkDayPlan, b: WorkDayPlan) =>
+  Number(a.status === "Cancelled") - Number(b.status === "Cancelled") || (a.startsAt ?? "").localeCompare(b.startsAt ?? "") || a.code.localeCompare(b.code);
+
+/** Màn Hôm nay với ngày, kế hoạch đang xem và kiểu xem cả tuần nằm trên đường dẫn, để quay lại từ màn khác về đúng chỗ. */
+export const workPlansPath = (day: string, plan?: string | null, week = false) =>
+  `/manage/work-plans?date=${day}${plan ? `&plan=${plan}` : ""}${week ? "&view=week" : ""}`;
 
 /**
  * Số người còn thiếu khi máy chủ từ chối chốt người vì thiếu người (409 CONFIRM_SHORT), để hỏi "Còn thiếu n người, vẫn chốt?".

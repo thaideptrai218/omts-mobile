@@ -60,6 +60,10 @@ export type CycleView = {
   /** Đợt ươm chu kỳ cũ gắn vào (bản trước 13/11/2026): phiên thả giống lấy giống từ đợt này, không chọn lô giống. */
   nurseryBatchId: string | null;
   nurseryCode: string | null;
+  /** Giống đang nuôi: lô giống và tên giống của các phiên thả; chu kỳ cũ thả nhiều giống thì `seedItemNames` có từ hai tên. Backend cũ không gửi. */
+  seedLot?: { code: string; itemName: string | null } | null;
+  seedItemName?: string | null;
+  seedItemNames?: string[] | null;
 };
 
 export type LaneView = { id: string; laneNumber: number; statusId: number; status: string };
@@ -92,6 +96,14 @@ export type CycleSummary = {
   earlyReason: EarlyCloseReason | null;
   notHarvestedLanes: number[];
   assessment: string | null;
+  /** Số lồng đã thu. Các trường dưới đây backend cũ không gửi. */
+  harvestedCages?: number;
+  /** Luống ngừng dùng khi đang có giống (mất giống), kèm lý do. */
+  lostLanes?: { laneNumber: number; date: string; reason: string }[] | null;
+  /** Luống đang hỏng chưa sửa của chu kỳ đang mở. */
+  damagedLanes?: number[] | null;
+  /** Đợt ươm của chu kỳ, số mảnh đều là ước tính. */
+  nursery?: { batchCode: string; quantityIn: number; survivors: number; lossPieces: number; lossPercent: number | null } | null;
 };
 
 /** Những gì cần xem trước khi đóng chu kỳ (CYCLE-06 bước 1, 2, 4). Câu hỏi của server bằng tiếng Anh nên app không hiện. */

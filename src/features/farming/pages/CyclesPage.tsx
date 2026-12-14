@@ -13,13 +13,13 @@ import { USAGE, zoneLookup } from "@/features/farming/services/farmService";
 import { useLoad } from "@/hooks/useLoad";
 import { date, num } from "@/utils/format";
 
-/** Màn mở từ chức năng nào: Chu kỳ nuôi, Thả giống hay Nhật ký nuôi. Hai chức năng sau đi thẳng tới chu kỳ đang mở của bè. */
+/** Màn mở từ chức năng nào: Chu kỳ nuôi, Thả giống hay Nhật ký nuôi. Thả giống đi thẳng tới chu kỳ đang mở, nhật ký đi thẳng tới bè. */
 type Goal = "cycles" | "seeding" | "logs";
 
 const PAGE: Record<Goal, { title: string; intro: string }> = {
   cycles: { title: "Chu kỳ nuôi", intro: "Chọn bè để bắt đầu, xem hoặc đóng chu kỳ nuôi." },
   seeding: { title: "Thả giống", intro: "Chọn bè đang nuôi để ghi phiên thả giống." },
-  logs: { title: "Nhật ký nuôi", intro: "Chọn bè đang nuôi để ghi nhật ký đi bè kèm ảnh." },
+  logs: { title: "Nhật ký nuôi", intro: "Chọn bè để ghi nhật ký đi bè kèm ảnh." },
 };
 
 function goalOf(search: string): Goal {
@@ -50,7 +50,8 @@ export default function CyclesPage() {
 
   const open = (item: ZoneCycleItem) => {
     const openCycle = item.cycle?.statusId === CYCLE_STATUS.open ? item.cycle : null;
-    if (goal !== "cycles" && openCycle) navigate(`/manage/cycles/${openCycle.id}/${goal}`);
+    if (goal === "logs") navigate(`/manage/rafts/${item.raftId}/logs`);
+    else if (goal === "seeding" && openCycle) navigate(`/manage/cycles/${openCycle.id}/seeding`);
     else navigate(`/manage/cycles/raft/${item.raftId}`);
   };
 
@@ -87,7 +88,7 @@ export default function CyclesPage() {
                   )
                 }
               </Loadable>
-              {goal !== "cycles" && <p className="form__hint">Bè chưa có chu kỳ đang mở thì cần bắt đầu chu kỳ nuôi trước.</p>}
+              {goal === "seeding" && <p className="form__hint">Bè chưa có chu kỳ đang mở thì cần bắt đầu chu kỳ nuôi trước.</p>}
             </>
           ) : (
             <Empty title="Chưa có vùng nuôi" text="Chủ HTX cần tạo vùng nuôi và bè trước." />

@@ -42,6 +42,14 @@ export const getSalesOrder = (id: string) => api<SalesOrderView>(`/api/sales-ord
  */
 export const createSalesOrder = (body: SaveSalesOrder) => api<SalesOrderSaved>("/api/sales-orders", { method: "POST", body });
 
+/** Sửa đơn còn mở: gửi lại toàn bộ form, các dòng được thay hết. 409 MSG-ORDER-03 khi số lượng thấp hơn số đã giao. */
+export const updateSalesOrder = (order: Pick<SalesOrderView, "id" | "rowVersion">, body: SaveSalesOrder) =>
+  api<SalesOrderSaved>(`/api/sales-orders/${order.id}`, { method: "PUT", body: { ...body, rowVersion: order.rowVersion } });
+
+/** Kết thúc đơn đang giao dù chưa giao đủ: đơn thành Hoàn thành, tiền ứng còn lại thành tín dụng của khách. */
+export const finishSalesOrder = (order: Pick<SalesOrderView, "id" | "rowVersion">) =>
+  api<SalesOrderClosed>(`/api/sales-orders/${order.id}/finish`, { method: "POST", body: { rowVersion: order.rowVersion } });
+
 /** Hủy đơn còn mở, bắt buộc có lý do. 409 MSG-ORDER-01 khi đơn còn hóa đơn chưa hủy. */
 export const cancelSalesOrder = (order: Pick<SalesOrderView, "id" | "rowVersion">, reason: string) =>
   api<SalesOrderClosed>(`/api/sales-orders/${order.id}/cancel`, { method: "POST", body: { reason, rowVersion: order.rowVersion } });

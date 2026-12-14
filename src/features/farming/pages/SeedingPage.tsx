@@ -24,12 +24,14 @@ import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
+import { RecordHistory, RecordHistorySheet } from "@/features/farming/components/RecordHistory/RecordHistory";
 import {
   completeSeeding, completionPreview, correctSeeding, CULTIVATION_LIMITS, CYCLE_STATUS, getCycle, raftCycles, raftProgress, recordSeeding, removeSeeding, SEEDING_PHOTOS,
   seedingDraftError, seedingList, seedLots,
 } from "@/features/farming/services/cultivationService";
 import { lanePercentRefusal, percentText, seedingLimits, unknownShares } from "@/features/farming/utils/lanePercents";
-import { freshSeedingList, seedingChoices } from "@/features/farming/utils/seedingLanes";
+import { openCrewOf } from "@/features/farming/utils/openCrew";
+import { freshSeedingList, lanesText, recordLanesText, seedingChoices } from "@/features/farming/utils/seedingLanes";
 import { LockPlanSheet } from "@/features/workforce/components/LockPlanSheet/LockPlanSheet";
 import { getWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
 import {
@@ -117,21 +119,6 @@ function noCycleProblem(screen: SeedingScreen): string {
 /** Tên những người đã xác nhận trong kế hoạch: đội làm việc của phiên. */
 const crewNames = (plan: WorkDayPlan) => (plan.members ?? []).filter((m) => isConfirmed(m.state)).map((m) => m.name).join(", ");
 
-const lanesText = (lanes: number[]) => (lanes.length ? `luống ${lanes.join(", ")}` : "không còn luống nào");
-
-/** "luống 1 (60%), 2 (100%)": các luống của phiên kèm phần mỗi luống, phiên cũ chưa có phần trăm thì chỉ số luống. */
-function recordLanesText(record: SeedingRecordView): string {
-  const shares = new Map((record.lanePercents ?? []).map((p) => [p.laneNumber, p.percent]));
-  if (!record.laneNumbers.length) return lanesText([]);
-  return `luống ${record.laneNumbers.map((n) => (shares.has(n) ? `${n} (${percentText(shares.get(n)!)}%)` : String(n))).join(", ")}`;
-}
-
-/** Tên người trong đội còn chưa chấm công ra (MSG-LABOR-37). */
-function openCrewOf(error: unknown): OpenAttendanceEmployee[] | null {
-  if (!isApiError(error, "MSG-LABOR-37")) return null;
-  return Array.isArray(error.details.employees) ? (error.details.employees as OpenAttendanceEmployee[]) : [];
-}
-
 /**
  * Thả giống của một chu kỳ (CYCLE-02, SCR-CYCLE-02): mỗi phiên treo giống trên một hoặc nhiều luống, kèm "% luống đạt (ước lượng)" của từng luống. Phiên mới chỉ
  * ghi từ một kế hoạch ngày làm Thả giống của bè (`?plan=<id>`, mở từ màn Hôm nay): ngày, đợt ươm nguồn và đội làm việc lấy từ kế hoạch, chỉ xem. Bè chưa có chu kỳ
@@ -146,6 +133,8 @@ export default function SeedingPage() {
   const [lots, setLots] = useState<SeedLotList | null>(null);
   /** null: đang xem; "new": ghi phiên mới; một phiên: đang sửa phiên đó. */
   const [editing, setEditing] = useState<"new" | SeedingRecordView | null>(null);
+  /** Phiên không sửa được nữa: bấm vào thì xem lịch sử. */
+  const [historyId, setHistoryId] = useState<string | null>(null);
   const [draft, setDraft] = useState(() => newDraft(null));
   const [error, setError] = useState("");
   // Máy chủ từ chối phần trăm của một luống: hiện ngay dưới các ô phần trăm.
@@ -318,6 +307,7 @@ export default function SeedingPage() {
               <SeedingForm screen={screen} lots={lots} draft={draft} editing={editing === "new" ? null : editing} busy={busy} error={error} percentError={percentError}
                 onChange={(d) => { setDraft(d); setError(""); setPercentError(""); }} />
               <div className="button-stack">
+                {editing !== "new" && <RecordHistory kind="seeding-records" id={editing.id} />}
                 {editing !== "new" && <Button fullWidth size="large" variant="tertiary" type="danger" disabled={busy} onClick={() => setReasonFor("remove")}>Xóa phiên này</Button>}
                 <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={close}>Không, quay lại</Button>
               </div>
@@ -372,7 +362,7 @@ export default function SeedingPage() {
                       <Row key={record.id} title={`${date(record.seedingDate)} · ${record.nurseryCode ? `đợt ươm ${record.nurseryCode}` : `lô ${record.seedLot.code}`}`}
                         meta={`${recordLanesText(record)} · ${num(record.quantity, record.nurseryBatchId ? "mảnh" : record.seedLot.unit)}${record.recordedByName ? ` · ${record.recordedByName} ghi` : ""}`}
                         badge={record.canCorrect ? <Badge text="Sửa được" tone="neutral" /> : undefined}
-                        onClick={record.canCorrect ? () => void openForm(screen, record) : undefined} />
+                        onClick={record.canCorrect ? () => void openForm(screen, record) : () => setHistoryId(record.id)} />
                     ))}
                   </Rows>
                 ) : (
@@ -383,6 +373,7 @@ export default function SeedingPage() {
           );
         }}
       </Loadable>
+      <RecordHistorySheet kind="seeding-records" id={historyId} onClose={() => setHistoryId(null)} />
       <ReasonSheet visible={reasonFor !== null} busy={busy} required maxLength={CULTIVATION_LIMITS.reason} danger={reasonFor === "remove"}
         title={reasonFor === "remove" ? "Xóa phiên thả giống này?" : "Lưu thay đổi của phiên?"}
         intro={reasonFor === "remove" ? "Phiên bị xóa vẫn còn trong lịch sử thao tác cùng lý do." : "Ghi lý do sửa để người khác hiểu vì sao số liệu đổi."}

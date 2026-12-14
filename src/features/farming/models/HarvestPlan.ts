@@ -20,7 +20,21 @@ export type HarvestPlanZone = { id: string; code: string; name: string };
 
 export type HarvestPlanProduct = { id: string; code: string; name: string; sizeMinCm: number | null; sizeMaxCm: number | null };
 
-export type HarvestPlanOrder = { id: string; code: string; statusId: number; status: string; customer: { id: string; code: string; name: string } | null };
+export type HarvestPlanOrder = { id: string; code: string; statusId: number; status: string; customer: { id: string; code: string; name: string } | null;
+  /** Yêu cầu mua của đơn chưa được nhận: phải nhận trước khi chốt kế hoạch. */
+  unacceptedRequestCode?: string | null };
+
+/** "Cân và giao hàng": một đơn của kế hoạch với số kg đặt, số kg đã cân trên các lô của kế hoạch và các hóa đơn đã lập. */
+export type HarvestPlanOrderOverview = {
+  orderId: string;
+  orderCode: string;
+  customer: { id: string; code: string; name: string } | null;
+  inPlan: boolean;
+  orderedKg: number;
+  weighedKg: number;
+  invoiceCodes: string[];
+  canInvoice: boolean;
+};
 
 export type HarvestPlanPerson = { id: string; name: string };
 
@@ -93,6 +107,8 @@ export type HarvestPlan = {
   allowedActions: HarvestPlanAction[];
   rowVersion: string;
   staffing?: HarvestPlanStaffing | null;
+  /** Rỗng khi người dùng không được xem phiếu cân. */
+  orderOverview?: HarvestPlanOrderOverview[];
 };
 
 /** Người của các bè cộng lại so với số người cần; `ready` false là còn bè thiếu người, chưa chốt và chưa nhận đơn được. */
@@ -162,6 +178,8 @@ export type HarvestPlanOrderDraft = { salesOrder: HarvestPlanOrder; plannedAt: s
 
 /** Một dòng gửi lên khi lưu kế hoạch: một bè, không kèm luống (luống chọn lúc ghi nhận thu, như bản web). */
 export type SaveHarvestPlanLine = {
+  /** Chỉ có khi sửa một bè đã có trong kế hoạch. */
+  id?: string;
   raftId: string;
   laneNumbers: number[];
   expectedCageCount: number | null;
@@ -209,6 +227,9 @@ export type HarvestPlanLineDraft = {
   typed: boolean;
   people: string;
   responsible: string;
+  /** Bè đã có trong kế hoạch đang sửa; dòng mới không có. */
+  id?: string;
+  note?: string;
 };
 
 /** Cần thu của một sản phẩm, cộng mọi đơn: số lồng (null khi có đơn không quy ra lồng được) và số lượng đặt bằng chữ. */
@@ -262,11 +283,26 @@ export type RaftHarvestLane = {
   statusId: number;
   state: RaftLaneState;
   canHarvest: boolean;
+  /** Luống đang thu và người dùng được hoàn tất thu hoạch luống đó. */
+  canFinish?: boolean;
   reasonCode: string | null;
   isDamaged: boolean;
   isOutOfService: boolean;
   seededPercent: number;
   harvestedPercent: number | null;
+};
+
+/** Một lô đã thu ở bè, trên màn thu hoạch của bè. */
+export type RaftHarvestLot = {
+  id: string;
+  lotCode: string;
+  harvestDate: string;
+  statusId: number;
+  status: string;
+  cageCount: number;
+  estimatedKg: number;
+  weighedKg: number | null;
+  remainingKg: number;
 };
 
 /** Các luống của bè và cài đặt kg mỗi lồng, đọc khi mở form ghi nhận thu (chỉ lấy phần màn này dùng). */
@@ -275,7 +311,14 @@ export type RaftHarvestLanes = {
   raftCode: string;
   averageKgPerCage: number;
   canRecordHarvest: boolean;
+  /** Chu kỳ đang mở của bè; null khi bè chưa nuôi. */
+  cycle?: { id: string; startDate: string } | null;
   lanes: RaftHarvestLane[];
+  /** Các lô đã thu của chu kỳ đang mở. */
+  lots?: RaftHarvestLot[];
+  harvestedCages?: number;
+  harvestedKg?: number;
+  targetYieldKg?: number | null;
 };
 
 /** Lô vừa ghi: đi tiếp sang cân lô. */

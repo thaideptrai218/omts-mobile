@@ -103,6 +103,10 @@ export const createHarvestPlan = (body: SaveHarvestPlan) => api<HarvestPlanSaved
 /** Sửa kế hoạch đang mở (thay toàn bộ); 409 MSG06 khi máy khác vừa sửa, MSG-PLAN-03 khi bè vừa ghi lô. */
 export const updateHarvestPlan = (id: string, body: UpdateHarvestPlan) => api<HarvestPlanSaved>(`/api/harvest-plans/${id}`, { method: "PUT", body });
 
+/** Hủy kế hoạch chưa có lô nào, kèm lý do; người của các bè được báo hủy lịch. */
+export const cancelHarvestPlan = (plan: HarvestPlan, reason: string) =>
+  api<HarvestPlanSaved>(`/api/harvest-plans/${plan.id}/cancel`, { method: "POST", body: { reason: reason.trim(), rowVersion: plan.rowVersion } });
+
 /** Các chuyến thu hoạch còn mở (phiếu tạm, đã chốt, đang thu) để gắn thêm đơn. */
 export const openHarvestPlans = () => listHarvestPlans([PLAN_STATUS.draft, PLAN_STATUS.assigned, PLAN_STATUS.harvesting]);
 
@@ -123,7 +127,7 @@ export function harvestPlanBody(orderIds: string[], day: string, time: string, n
     plannedAt: `${day}T${time}:00+07:00`,
     note: note.trim() || null,
     salesOrderIds: orderIds,
-    lines: lines.map((l) => newHarvestLine(l)),
+    lines: lines.map((l) => newHarvestLine(l, l.note?.trim() || null)),
   };
 }
 

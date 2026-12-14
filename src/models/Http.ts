@@ -25,3 +25,6 @@ export type RequestOptions = {
   /** Quá thời gian (mili giây) thì ném `TimeoutError`. Mặc định không giới hạn, giữ nguyên với mọi nơi gọi cũ. */
   timeoutMs?: number;
 };
+
+/** Một giá trị trên đường dẫn truy vấn; null, undefined và chuỗi rỗng thì không gửi. */
+export type QueryValue = string | number | boolean | null | undefined | readonly string[];

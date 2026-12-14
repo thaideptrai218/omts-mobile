@@ -1,4 +1,5 @@
-import type { RaftProgress, SeedingLaneView, SeedingList } from "@/features/farming/models/Seeding";
+import type { RaftProgress, SeedingLaneView, SeedingList, SeedingRecordView } from "@/features/farming/models/Seeding";
+import { percentText } from "@/features/farming/utils/lanePercents";
 
 /** Mã trạng thái luống đã gỡ khỏi bè. */
 const LANE_REMOVED = 2002;
@@ -49,4 +50,13 @@ export function freshSeedingList(progress: RaftProgress): SeedingList {
     nurseryRemaining: null,
     productName: null,
   };
+}
+
+export const lanesText = (lanes: number[]) => (lanes.length ? `luống ${lanes.join(", ")}` : "không còn luống nào");
+
+/** "luống 1 (60%), 2 (100%)": các luống của phiên kèm phần mỗi luống, phiên cũ chưa có phần trăm thì chỉ số luống. */
+export function recordLanesText(record: SeedingRecordView): string {
+  const shares = new Map((record.lanePercents ?? []).map((p) => [p.laneNumber, p.percent]));
+  if (!record.laneNumbers.length) return lanesText([]);
+  return `luống ${record.laneNumbers.map((n) => (shares.has(n) ? `${n} (${percentText(shares.get(n)!)}%)` : String(n))).join(", ")}`;
 }

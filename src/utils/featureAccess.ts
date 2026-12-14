@@ -12,6 +12,7 @@ export const FEATURE_ACCESS: Record<FeatureKey, Access> = {
   attendanceSettings: { owner: true },
   zones: { owner: true },
   cycles: { functions: ["CULTIVATION_CYCLES"] },
+  nursery: { functions: ["CULTIVATION_CYCLES"] },
   seeding: { functions: ["CULTIVATION_CYCLES"] },
   cultivationLog: { functions: ["CULTIVATION_LOGS"] },
   water: { functions: ["WATER_MEASUREMENTS"] },
@@ -26,6 +27,7 @@ export const FEATURE_ACCESS: Record<FeatureKey, Access> = {
   salesOrders: { functions: ["PURCHASE_REQUESTS"] },
   // Đơn đặt hàng (SALES_ORDERS, không theo vùng): Chủ HTX, Quản lý vùng lập đơn tại cảng.
   customerOrders: { owner: true, functions: ["SALES_ORDERS"] },
+  invoices: { owner: true, functions: ["SALES_INVOICES"] },
   receivables: { functions: ["CUSTOMER_DEBTS"] },
   receipts: { functions: ["CUSTOMER_PAYMENTS"] },
   reconcile: { functions: ["CUSTOMER_PAYMENTS"] },
@@ -54,8 +56,11 @@ export const FEATURE_ACCESS: Record<FeatureKey, Access> = {
   harvestSettings: { owner: true },
   bankAccount: { owner: true },
   // Truy vết (TRACE-02): Quản lý vùng và Chủ HTX; backend lọc theo vùng của lô.
+  seedLots: { functions: ["PURCHASE_RECEIPTS"] },
+  harvestLots: { functions: ["HARVESTS"] },
+  oysterDisposals: { functions: ["PRODUCT_DISPOSALS"] },
   lotTrace: { owner: true, functions: ["LOT_TRACING"] },
-  // Xuất dùng (INPUT_ISSUES): Quản lý vùng lập phiếu ở vùng mình; xuất hủy và thẻ kho để bản web.
+  // Xuất dùng (INPUT_ISSUES): Quản lý vùng lập phiếu ở vùng mình; xuất hủy vật tư và thẻ kho để bản web.
   inputUses: { owner: true, functions: ["INPUT_ISSUES"] },
   trace: { everyone: true },
 };

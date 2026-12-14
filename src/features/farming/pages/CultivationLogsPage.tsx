@@ -1,6 +1,6 @@
-import type { CultivationLogDraft, CultivationLogView } from "@/features/farming/models/CultivationLog";
+import type { CultivationLogDraft, CultivationLogView, LogBook, LogType } from "@/features/farming/models/CultivationLog";
 import { useEffect, useState } from "react";
-import { Button, Input, useParams } from "zmp-ui";
+import { Button, Input, Select, useParams } from "zmp-ui";
 
 import DateField from "@/components/DateField/DateField";
 import { Empty } from "@/components/Empty/Empty";
@@ -10,26 +10,38 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { ReasonSheet } from "@/components/ReasonSheet/ReasonSheet";
 import { Section } from "@/components/Section/Section";
-import { correctLog, CULTIVATION_LIMITS, getCycle, listLogs, logDraftError, recordLog, removeLog } from "@/features/farming/services/cultivationService";
+import { RecordHistory } from "@/features/farming/components/RecordHistory/RecordHistory";
+import { correctLog, CULTIVATION_LIMITS, getCycle, listLogs, listRaftLogs, logDraftError, recordLog, recordRaftLog, removeLog } from "@/features/farming/services/cultivationService";
+import { getRaft } from "@/features/farming/services/farmService";
+import { LOG_TYPES, logTypeText } from "@/features/farming/utils/cultivationLogText";
 import { useAction } from "@/hooks/useAction";
+import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { choosePhoto } from "@/services/zaloService";
 import { date, dateTime, num, todayIso } from "@/utils/format";
 import "@/features/farming/pages/CultivationLogsPage.scss";
 
-const emptyDraft = (): CultivationLogDraft => ({ visitDate: todayIso(), notes: "", keepPhotos: [], newPhotos: [] });
+const emptyDraft = (): CultivationLogDraft => ({ visitDate: todayIso(), logType: "INSPECTION", notes: "", keepPhotos: [], newPhotos: [] });
 
 const draftOf = (log: CultivationLogView): CultivationLogDraft => ({
-  visitDate: log.visitDate, notes: log.notes ?? "", keepPhotos: [...log.photos].sort((a, b) => a.sortOrder - b.sortOrder), newPhotos: [],
+  visitDate: log.visitDate, logType: log.logType, notes: log.notes ?? "", keepPhotos: [...log.photos].sort((a, b) => a.sortOrder - b.sortOrder), newPhotos: [],
 });
 
-/** Nhật ký nuôi của một chu kỳ (CYCLE-04): mỗi lần đi bè ghi ngày, ghi chú và ảnh; Chủ HTX nhận thông báo. */
+/**
+ * Nhật ký nuôi của một chu kỳ (`:cycleId`) hoặc của bè qua mọi chu kỳ, kể cả bè chưa có chu kỳ (`:raftId`) (CYCLE-04): mỗi lần đi bè ghi ngày, loại việc, ghi chú và ảnh;
+ * Chủ HTX nhận thông báo.
+ */
 export default function CultivationLogsPage() {
-  const { cycleId = "" } = useParams();
-  const data = useLoad(async () => {
+  const { cycleId = "", raftId = "" } = useParams();
+  const can = useBusinessPermission();
+  const data = useLoad(async (): Promise<LogBook> => {
+    if (raftId) {
+      const [logs, raft] = await Promise.all([listRaftLogs(raftId), getRaft(raftId)]);
+      return { logs, raftCode: raft.code ?? "", cycleStart: "", canRecord: can("CULTIVATION_LOGS", "Create", raft.zone.id) };
+    }
     const [logs, cycle] = await Promise.all([listLogs(cycleId), getCycle(cycleId)]);
-    return { logs, cycle };
-  }, [cycleId]);
+    return { logs, raftCode: cycle.raftCode, cycleStart: cycle.startDate, canRecord: cycle.canEdit };
+  }, [cycleId, raftId]);
   /** null: đang xem; "new": ghi nhật ký mới; một nhật ký: đang sửa nhật ký đó. */
   const [editing, setEditing] = useState<"new" | CultivationLogView | null>(null);
   const [draft, setDraft] = useState(emptyDraft);
@@ -51,11 +63,11 @@ export default function CultivationLogsPage() {
   };
 
   const review = async () => {
-    const problem = logDraftError(draft, data.data?.cycle.startDate ?? "");
+    const problem = logDraftError(draft, editing === "new" ? data.data?.cycleStart ?? "" : "");
     setError(problem);
     if (problem || busy) return;
     if (editing !== "new") { setReasonFor("correct"); return; }
-    const saved = await run(() => recordLog(cycleId, draft), "Đã lưu nhật ký nuôi.");
+    const saved = await run(() => (raftId ? recordRaftLog(raftId, draft) : recordLog(cycleId, draft)), "Đã lưu nhật ký nuôi.");
     if (saved) { close(); await data.reload(); }
   };
 
@@ -76,21 +88,24 @@ export default function CultivationLogsPage() {
   // Chân trang dính chỉ giữ nút chính; nút xóa và nút quay lại nằm cuối phiếu để không che nội dung.
   const footer = !loaded ? undefined : editing ? (
     <Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void review()}>{editing === "new" ? "Lưu nhật ký" : "Lưu thay đổi"}</Button>
-  ) : loaded.cycle.canEdit ? (
+  ) : loaded.canRecord ? (
     <Button fullWidth size="large" onClick={() => open(null)}>Ghi nhật ký đi bè</Button>
   ) : undefined;
 
   return (
-    <ManagePage title={loaded ? `Nhật ký bè ${loaded.cycle.raftCode}` : "Nhật ký nuôi"} footer={footer} onBack={editing ? close : undefined}>
+    <ManagePage title={loaded ? `Nhật ký bè ${loaded.raftCode}` : "Nhật ký nuôi"} footer={footer} onBack={editing ? close : undefined}>
       <Loadable data={loaded} error={data.error} reload={() => void data.reload()}>
-        {({ logs, cycle }) =>
+        {({ logs, cycleStart, canRecord }) =>
           editing ? (
             <>
               <div className="card form">
                 <DateField label="1. Ngày đi bè" value={draft.visitDate || null} onChange={(visitDate) => { setDraft((d) => ({ ...d, visitDate })); setError(""); }} disabled={busy} />
-                <Input.TextArea label="2. Ghi chú (không bắt buộc)" value={draft.notes} maxLength={CULTIVATION_LIMITS.notes} showCount disabled={busy}
+                <Select label="2. Loại việc" value={draft.logType} closeOnSelect disabled={busy} onChange={(v) => setDraft((d) => ({ ...d, logType: String(v) as LogType }))}>
+                  {LOG_TYPES.map(([key, text]) => <Select.Option key={key} value={key} title={text} />)}
+                </Select>
+                <Input.TextArea label="3. Ghi chú (không bắt buộc)" value={draft.notes} maxLength={CULTIVATION_LIMITS.notes} showCount disabled={busy}
                   onChange={(e) => { const notes = e.target.value; setDraft((d) => ({ ...d, notes })); setError(""); }} />
-                <p className="form__intro">3. Ảnh bè (bắt buộc, từ 1 đến {CULTIVATION_LIMITS.photos} ảnh). Đã có {num(photos, "ảnh")}.</p>
+                <p className="form__intro">4. Ảnh bè (bắt buộc, từ 1 đến {CULTIVATION_LIMITS.photos} ảnh). Đã có {num(photos, "ảnh")}.</p>
                 <div className="log-photos">
                   {draft.keepPhotos.map((photo) => (
                     <PhotoTile key={photo.key} src={photo.url} disabled={busy}
@@ -107,6 +122,7 @@ export default function CultivationLogsPage() {
                 <FormError text={error} />
               </div>
               <div className="button-stack">
+                {editing !== "new" && <RecordHistory kind="cultivation-logs" id={editing.id} />}
                 {editing !== "new" && <Button fullWidth size="large" variant="tertiary" type="danger" disabled={busy} onClick={() => setReasonFor("remove")}>Xóa nhật ký này</Button>}
                 <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={close}>Không, quay lại</Button>
               </div>
@@ -114,16 +130,16 @@ export default function CultivationLogsPage() {
           ) : (
             <>
               <Facts items={[
-                ["Chu kỳ bắt đầu", date(cycle.startDate)],
+                ["Chu kỳ bắt đầu", cycleStart ? date(cycleStart) : null],
                 ["Số lần đi bè đã ghi", num(logs.length, "lần")],
               ]} />
-              {!cycle.canEdit && <p className="form__hint">Chu kỳ đã đóng hoặc bè đã ngừng dùng nên chỉ còn xem được nhật ký.</p>}
+              {!canRecord && <p className="form__hint">{cycleStart ? "Chu kỳ đã đóng hoặc bè đã ngừng dùng nên chỉ còn xem được nhật ký." : "Bạn không có quyền ghi nhật ký cho bè này."}</p>}
               <Section title="Các lần đi bè">
                 {logs.length ? (
                   <div className="log-list">
                     {logs.map((log) => (
                       <article key={log.id} className="card log-entry">
-                        <h3 className="log-entry__title">{date(log.visitDate)}</h3>
+                        <h3 className="log-entry__title">{date(log.visitDate)} · {logTypeText(log.logType)}</h3>
                         {log.notes && <p className="log-entry__notes">{log.notes}</p>}
                         <div className="log-photos">
                           {[...log.photos].sort((a, b) => a.sortOrder - b.sortOrder).map((photo) => (
@@ -131,9 +147,9 @@ export default function CultivationLogsPage() {
                           ))}
                         </div>
                         <p className="log-entry__meta">{log.recordedByName ? `${log.recordedByName} ghi` : "Đã ghi"} lúc {dateTime(log.recordedAt)}</p>
-                        {log.canCorrect && (
-                          <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => open(log)}>Sửa hoặc xóa</Button>
-                        )}
+                        {log.canCorrect
+                          ? <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => open(log)}>Sửa hoặc xóa</Button>
+                          : <RecordHistory kind="cultivation-logs" id={log.id} />}
                       </article>
                     ))}
                   </div>

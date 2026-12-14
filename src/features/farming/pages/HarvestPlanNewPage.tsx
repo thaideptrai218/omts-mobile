@@ -19,6 +19,7 @@ import {
   createHarvestPlan, eligibleRafts, getHarvestPlan, harvestPlanBody, harvestPlanFormError, openHarvestPlans, orderForPlan, raftFitsOrder, vnDayTime,
 } from "@/features/farming/services/harvestPlanService";
 import { gapText, mergeNeeds, needText, suggestedCages } from "@/features/farming/utils/harvestNeeds";
+import { copiedLineDraft } from "@/features/farming/utils/harvestPlanEdit";
 import { newHarvestLineDraft } from "@/features/farming/utils/harvestPlanText";
 import { MAX_PLAN_ORDERS } from "@/features/farming/utils/harvestTrip";
 import NativePicker from "@/features/workforce/components/NativePicker/NativePicker";
@@ -40,7 +41,7 @@ export default function HarvestPlanNewPage() {
   const permissions = useAtomValue(permissionsAtom);
   if (!permissions) return <ManagePage title={TITLE}><PermissionsPending /></ManagePage>;
   if (!permissions.isCooperativeOwner) return <ManagePage title={TITLE}><Empty icon="zi-lock" title="Chỉ Chủ HTX lập kế hoạch thu hoạch" /></ManagePage>;
-  return <PlanLoader asked={query.get("order") ?? ""} from={query.get("from") ?? ""} />;
+  return <PlanLoader asked={query.get("order") ?? ""} from={query.get("from") ?? ""} copy={query.get("copy") ?? ""} />;
 }
 
 /** Người đang phụ trách các bè chưa thu của chuyến không gắn được đơn. */
@@ -50,21 +51,24 @@ async function leadsOf(planId: string): Promise<BusyLeads | undefined> {
   return { planCode: plan.code, people: plan.lines.flatMap((l) => (l.state === "Open" && l.workPlan?.responsible ? [l.workPlan.responsible] : [])) };
 }
 
-function PlanLoader({ asked, from }: { asked: string; from: string }) {
+/** Các bè của kế hoạch đem chép. */
+const copiedLines = async (planId: string) => (planId ? (await getHarvestPlan(planId)).lines.map(copiedLineDraft) : undefined);
+
+function PlanLoader({ asked, from, copy }: { asked: string; from: string; copy: string }) {
   const start = useLoad(
-    () => Promise.all([Promise.all(asked.split(",").filter(Boolean).map(orderForPlan)), eligibleRafts(), leadsOf(from)]),
-    [asked, from],
+    () => Promise.all([Promise.all(asked.split(",").filter(Boolean).map(orderForPlan)), eligibleRafts(), leadsOf(from), copiedLines(copy)]),
+    [asked, from, copy],
   );
   return (
     <ManagePage title={TITLE}>
       <Loadable data={start.data} error={start.error} reload={() => void start.reload()}>
-        {([orders, { rafts }, busyLeads]) => {
+        {([orders, { rafts }, busyLeads, copied]) => {
           const planned = orders.filter((o) => o.planId !== null);
           return (
             <>
               {planned.map((o) => <PlannedOrder key={o.draft.salesOrder.id} order={o} />)}
               {(planned.length === 0 || planned.length < orders.length) && (
-                <PlanForm initial={orders.filter((o) => o.planId === null).map((o) => o.draft)} rafts={rafts} busyLeads={busyLeads} />
+                <PlanForm initial={orders.filter((o) => o.planId === null).map((o) => o.draft)} rafts={rafts} busyLeads={busyLeads} copied={copied} />
               )}
             </>
           );
@@ -87,7 +91,7 @@ function PlannedOrder({ order }: { order: OrderForPlan }) {
   );
 }
 
-function PlanForm({ initial, rafts, busyLeads }: { initial: HarvestPlanOrderDraft[]; rafts: EligibleRaft[]; busyLeads?: BusyLeads }) {
+function PlanForm({ initial, rafts, busyLeads, copied }: { initial: HarvestPlanOrderDraft[]; rafts: EligibleRaft[]; busyLeads?: BusyLeads; copied?: HarvestPlanLineDraft[] }) {
   const navigate = useNavigate();
   const { openSnackbar } = useSnackbar();
   const trips = useLoad(openHarvestPlans, []);
@@ -98,7 +102,7 @@ function PlanForm({ initial, rafts, busyLeads }: { initial: HarvestPlanOrderDraf
   const [day, setDay] = useState(pickup && pickup.day >= todayIso() ? pickup.day : todayIso());
   const [time, setTime] = useState(pickup?.time ?? "07:00");
   const [note, setNote] = useState("");
-  const [rows, setRows] = useState<HarvestPlanLineDraft[]>([newHarvestLineDraft()]);
+  const [rows, setRows] = useState<HarvestPlanLineDraft[]>(copied?.length ? copied : [newHarvestLineDraft()]);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [error, setError] = useState("");

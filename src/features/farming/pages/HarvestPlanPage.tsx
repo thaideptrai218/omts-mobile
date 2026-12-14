@@ -9,10 +9,14 @@ import { Facts } from "@/components/Facts/Facts";
 import FormError from "@/components/FormError/FormError";
 import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
+import { ReasonSheet } from "@/components/ReasonSheet/ReasonSheet";
+import { Row } from "@/components/Row/Row";
+import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
 import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { HarvestPlanTotals } from "@/features/farming/components/HarvestPlanTotals/HarvestPlanTotals";
-import { PLAN_STATUS, confirmHarvestPlan, getHarvestPlan, shortPlansOf, skipPlanLanes, unskipPlanLanes, vnDayTime } from "@/features/farming/services/harvestPlanService";
+import { PLAN_STATUS, cancelHarvestPlan, confirmHarvestPlan, getHarvestPlan, shortPlansOf, skipPlanLanes, unskipPlanLanes, vnDayTime } from "@/features/farming/services/harvestPlanService";
+import { PLAN_NOTE_LIMIT } from "@/features/farming/utils/harvestPlanEdit";
 import { plannedCagesHint } from "@/features/farming/utils/plannedCages";
 import { lineNeedsLock } from "@/features/farming/utils/harvestTrip";
 import { executorText, laneSummary, lineLabel, planStatusLabel, progressText } from "@/features/farming/utils/harvestPlanText";
@@ -51,6 +55,7 @@ export default function HarvestPlanPage() {
   const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
   const { busy, run } = useAction();
   const [asking, setAsking] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [skipping, setSkipping] = useState<HarvestPlanLine | null>(null);
   // Bè còn thiếu người khi chốt kế hoạch (409 CONFIRM_SHORT): hỏi Chủ HTX có vẫn chốt không.
   const [short, setShort] = useState<ShortWorkDayPlan[] | null>(null);
@@ -75,6 +80,12 @@ export default function HarvestPlanPage() {
       openSnackbar({ text: CONFIRM.done, type: "success", duration: 4000 });
       plan.setData(result.plan);
     } else void plan.reload();
+  };
+
+  const cancel = async (p: HarvestPlan, reason: string): Promise<boolean> => {
+    const saved = await run(() => cancelHarvestPlan(p, reason), "Đã hủy kế hoạch thu hoạch.");
+    if (saved) plan.setData(saved.plan);
+    return !!saved;
   };
 
   const canConfirm = !!plan.data && plan.data.allowedActions.includes("Confirm");
@@ -115,8 +126,13 @@ export default function HarvestPlanPage() {
                   ["Tiến độ", progressText(p.progress)],
                   ["Nhân công", p.staffing ? staffingText(p.staffing.confirmed + p.staffing.external, p.staffing.requiredPeople, p.staffing.ready, p.staffing.missing) : null],
                   ["Ghi chú", p.note],
+                  ["Hủy lúc", p.cancelledAt ? dateTime(p.cancelledAt) : null],
+                  ["Lý do hủy", p.cancelReason],
                 ]}
               />
+              {p.statusId === PLAN_STATUS.draft && p.orders.some((o) => o.unacceptedRequestCode) && (
+                <p className="form__hint">Nhận yêu cầu mua {p.orders.flatMap((o) => (o.unacceptedRequestCode ? [o.unacceptedRequestCode] : [])).join(", ")} trước khi chốt kế hoạch.</p>
+              )}
               {p.statusId === PLAN_STATUS.draft && !p.allowedActions.includes("Confirm") && (
                 <p className="form__hint">Phiếu tạm: mời người cho từng bè (nút ở mỗi bè bên dưới). Chủ HTX bấm "Chốt kế hoạch" rồi mới đi thu được.</p>
               )}
@@ -142,6 +158,27 @@ export default function HarvestPlanPage() {
                   ))}
                 </div>
               </Section>
+              {!!p.orderOverview?.length && (
+                <Section title="Cân và giao hàng">
+                  <Rows>
+                    {p.orderOverview.map((o) => (
+                      <Row key={o.orderId} title={o.customer ? `${o.orderCode} · ${o.customer.name}` : o.orderCode}
+                        meta={[`đặt ${num(o.orderedKg, "kg")}`, `đã cân ${num(o.weighedKg, "kg")}`, o.invoiceCodes.length ? `hóa đơn ${o.invoiceCodes.join(", ")}` : null, o.inPlan ? null : "ngoài kế hoạch"].filter(Boolean).join(" · ")}
+                        badge={o.canInvoice ? <Badge text="Lập hóa đơn được" tone="success" /> : undefined}
+                        onClick={owner ? () => navigate(`/manage/sales-orders/${o.orderId}`) : undefined} />
+                    ))}
+                  </Rows>
+                </Section>
+              )}
+              {(owner || p.allowedActions.includes("Cancel")) && (
+                <div className="button-stack">
+                  {owner && p.allowedActions.includes("Edit") && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => navigate(`/manage/harvest-plans/${p.id}/edit`)}>Sửa kế hoạch</Button>}
+                  {owner && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => navigate(`/manage/harvest-plans/new?copy=${p.id}`)}>Chép thành kế hoạch mới</Button>}
+                  {p.allowedActions.includes("Cancel") && <Button fullWidth size="large" variant="secondary" type="danger" disabled={busy} onClick={() => setCancelling(true)}>Hủy kế hoạch</Button>}
+                </div>
+              )}
+              <ReasonSheet visible={cancelling} busy={busy} danger required maxLength={PLAN_NOTE_LIMIT.plan} title={`Hủy kế hoạch ${p.code}?`} confirmText="Hủy kế hoạch"
+                intro="Lịch ngày làm của các bè trong kế hoạch cũng bị hủy và người đã mời được báo." onClose={() => setCancelling(false)} onConfirm={(reason) => cancel(p, reason)} />
               <ConfirmSheet visible={asking} title={CONFIRM.title} message={CONFIRM.message} confirmText={CONFIRM.button}
                 busy={busy} onClose={() => setAsking(false)} onConfirm={() => void confirm(p)} />
               <ConfirmSheet visible={short !== null} busy={busy} title="Vẫn chốt khi còn bè thiếu người?" confirmText="Vẫn chốt kế hoạch"

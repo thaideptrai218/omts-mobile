@@ -6,6 +6,7 @@ import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
 import FormError from "@/components/FormError/FormError";
 import { NumberInput } from "@/components/NumberInput/NumberInput";
 import { Section } from "@/components/Section/Section";
+import { OutsiderPaySheet } from "@/features/workforce/components/OutsiderPaySheet/OutsiderPaySheet";
 import { addPlanOutsider, editPlanOutsider, removePlanOutsider } from "@/features/workforce/services/workDayPlanService";
 import { isOpenPlan } from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
@@ -18,7 +19,7 @@ const MAX_PEOPLE = 500;
 
 /**
  * Người thuê ngoài (không có trong bảng lương): số người, tiền công mỗi buổi, người nhận tiền. Họ được tính vào số người cần.
- * Trả tiền làm trên web (Chủ HTX hoặc Kế toán); dòng đã trả thì không sửa hay xóa được.
+ * Chủ HTX hoặc Kế toán trả tiền từng dòng (máy chủ lập phiếu chi đúng thành tiền); dòng đã trả thì không sửa hay xóa được.
  */
 export function PlanOutsiders({ plan, onPlan }: { plan: WorkDayPlan; onPlan: (plan: WorkDayPlan) => void }) {
   const { busy, run } = useAction();
@@ -27,6 +28,8 @@ export function PlanOutsiders({ plan, onPlan }: { plan: WorkDayPlan; onPlan: (pl
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [error, setError] = useState("");
   const [removing, setRemoving] = useState<PlanOutsider | null>(null);
+  const [paying, setPaying] = useState<PlanOutsider | null>(null);
+  const canPay = plan.allowed.canPayOutsiders && plan.status !== "Cancelled";
   const outsiders = plan.outsiders ?? [];
   const staff = plan.allowed.canStaff && isOpenPlan(plan);
   const set = (patch: Partial<Draft>) => { setDraft(d => ({ ...d, ...patch })); setError(""); };
@@ -69,9 +72,10 @@ export function PlanOutsiders({ plan, onPlan }: { plan: WorkDayPlan; onPlan: (pl
           <Button size="large" variant="secondary" disabled={busy} onClick={() => open(o)}>Sửa</Button>
           <Button size="large" variant="secondary" disabled={busy} onClick={() => setRemoving(o)}>Xóa</Button>
         </div>}
+        {canPay && !o.paid && o.amount > 0 && <Button fullWidth size="large" disabled={busy} onClick={() => setPaying(o)}>Trả tiền {money(o.amount)}</Button>}
       </div>)}</div>
       : <p className="form__hint">Chưa có người thuê ngoài.</p>}
-    {outsiders.some(o => !o.paid) && <p className="form__hint">Trả tiền công cho người thuê ngoài làm trên web.</p>}
+    {!canPay && outsiders.some(o => !o.paid) && <p className="form__hint">Chủ HTX hoặc Kế toán trả tiền công cho người thuê ngoài.</p>}
     {staff && <div className="button-stack"><Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => open("new")}>Thêm người thuê ngoài</Button></div>}
 
     <Sheet visible={editing !== null} onClose={() => { if (!busy) setEditing(null); }} autoHeight mask handler title={editing === "new" ? "Thêm người thuê ngoài" : "Sửa người thuê ngoài"}>
@@ -90,5 +94,6 @@ export function PlanOutsiders({ plan, onPlan }: { plan: WorkDayPlan; onPlan: (pl
     <ConfirmSheet visible={removing !== null} danger busy={busy} title="Xóa dòng người thuê ngoài?"
       message={<p>Xóa {removing?.people} người thuê ngoài khỏi kế hoạch? Kế hoạch có thể thành chưa đủ người.</p>}
       confirmText="Xóa" cancelText="Không, giữ lại" onClose={() => { if (!busy) setRemoving(null); }} onConfirm={() => void remove()} />
+    <OutsiderPaySheet planId={plan.id} outsider={paying} onClose={() => setPaying(null)} onPaid={updated => { setPaying(null); onPlan(updated); }} />
   </Section>;
 }

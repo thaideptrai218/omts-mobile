@@ -1,4 +1,4 @@
-import type { CultivationLogDraft, CultivationLogSaved, CultivationLogView } from "@/features/farming/models/CultivationLog";
+import type { CultivationLogDraft, CultivationLogPage, CultivationLogQuery, CultivationLogSaved, CultivationLogView } from "@/features/farming/models/CultivationLog";
 import type {
   CycleClosed, CycleClosePreview, CycleDraft, CycleListItem, CycleSaved, CycleStarted, CycleSummary, CycleView, OysterKind, ZoneCycleItem,
 } from "@/features/farming/models/Cycle";
@@ -9,6 +9,7 @@ import { lanePercentsError, lanePercentsJson } from "@/features/farming/utils/la
 import { api } from "@/services/httpClient";
 import { parseNumber, todayIso } from "@/utils/format";
 import { appendPhoto, shrinkImage } from "@/utils/imageFile";
+import { queryString } from "@/utils/queryString";
 
 /** Trạng thái chu kỳ nuôi (Status catalog của backend). */
 export const CYCLE_STATUS = { open: 601, closed: 602 } as const;
@@ -221,6 +222,12 @@ export const completeSeeding = (cycleId: string, body: MarkSeedingComplete) =>
 /** Các nhật ký của chu kỳ, kèm link ảnh có hạn. */
 export const listLogs = (cycleId: string) => api<CultivationLogView[]>(`/api/cultivation-cycles/${cycleId}/cultivation-logs`);
 
+/** Các nhật ký của bè qua mọi chu kỳ, kể cả lúc bè không có chu kỳ. */
+export const listRaftLogs = (raftId: string) => api<CultivationLogView[]>(`/api/rafts/${raftId}/cultivation-logs`);
+
+/** Nhật ký của mọi bè trong các vùng được xem, lần đi bè mới nhất trước. */
+export const searchLogs = (query: CultivationLogQuery, page: number) => api<CultivationLogPage>(`/api/cultivation-logs${queryString({ ...query, page, pageSize: 20 })}`);
+
 /** Lỗi của phiếu nhật ký trước khi gửi; chuỗi rỗng là hợp lệ. */
 export function logDraftError(draft: CultivationLogDraft, cycleStart: string): string {
   if (!draft.visitDate) return "Chọn ngày đi kiểm tra bè.";
@@ -237,6 +244,7 @@ export function logDraftError(draft: CultivationLogDraft, cycleStart: string): s
 function logForm(draft: CultivationLogDraft) {
   const form = new FormData();
   form.append("visitDate", draft.visitDate);
+  form.append("logType", draft.logType);
   if (draft.notes.trim()) form.append("notes", draft.notes.trim());
   draft.newPhotos.forEach((photo) => appendPhoto(form, "photos", photo));
   return form;
@@ -245,6 +253,10 @@ function logForm(draft: CultivationLogDraft) {
 /** CYCLE-04.0: ngày đi bè, ghi chú và 1 đến 10 ảnh; báo Chủ HTX. */
 export const recordLog = (cycleId: string, draft: CultivationLogDraft) =>
   api<CultivationLogSaved>(`/api/cultivation-cycles/${cycleId}/cultivation-logs`, { method: "POST", form: logForm(draft) });
+
+/** Ghi nhật ký cho bè; ngày đi bè quyết định nhật ký thuộc chu kỳ nào, hoặc không thuộc chu kỳ nào. */
+export const recordRaftLog = (raftId: string, draft: CultivationLogDraft) =>
+  api<CultivationLogSaved>(`/api/rafts/${raftId}/cultivation-logs`, { method: "POST", form: logForm(draft) });
 
 /** CYCLE-04.1: ảnh cũ không giữ lại thì bị xóa; cần lý do. */
 export function correctLog(log: CultivationLogView, draft: CultivationLogDraft, reason: string) {

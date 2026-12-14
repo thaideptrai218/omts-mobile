@@ -42,7 +42,7 @@ const SERVER_FIELD: Record<string, string> = {
   Counter: "Điều chỉnh gửi lại (giống đề xuất của HTX thì bấm Đồng ý)",
   "Pickup date": "Ngày nhận hàng",
   "Pay later": "Cho trả sau",
-  "Start date": "Ngày bắt đầu nuôi",
+  "Start date": "Ngày bắt đầu nuôi hoặc ươm (không sau hôm nay)",
   // Thời gian trưởng thành của vật tư giống (FarmingInputItemService).
   "Maturity days": "Thời gian trưởng thành (1 đến 3650 ngày)",
   "Expected seed quantity": "Lượng giống dự kiến",
@@ -55,6 +55,8 @@ const SERVER_FIELD: Record<string, string> = {
   "Quantity": "Số lượng",
   "Seeding session": "Phiên thả giống",
   "Visit date": "Ngày đi bè",
+  Survivors: "Số mảnh sống sót (từ 0 đến số đã vào ươm)",
+  "Completed on": "Ngày hoàn tất ươm (từ ngày bắt đầu đến hôm nay)",
   // Ảnh bè của nhật ký nuôi và ảnh của khiếu nại: JPEG hoặc PNG, tối đa 10 MB mỗi ảnh.
   "Photos": "Ảnh (JPEG hoặc PNG, tối đa 10 MB mỗi ảnh)",
   "Cultivation log": "Nhật ký nuôi",
@@ -260,7 +262,11 @@ const SERVER_FIELD: Record<string, string> = {
   // Đơn đặt hàng (SalesOrderEntryReader, SalesOrderService).
   Source: "Nguồn đặt (người không phải Chủ HTX chỉ lập đơn tại cảng)",
   Discount: "Giảm giá (số đồng nguyên, không lớn hơn tiền hàng)",
-  Total: "Tổng tiền của đơn",
+  Total: "Tổng tiền",
+  // Hóa đơn bán (SalesInvoiceService).
+  "Cash amount": "Tiền mặt khách đưa",
+  "Cash given back": "Tiền mặt đã trả lại khách",
+  Payment: "Cách trả tiền",
   "Ordered at": "Thời gian đặt hàng (không được sau hiện tại)",
   "Received by": "Người nhận đặt",
   // Khiếu nại chất lượng (QualityClaimResponseService).
@@ -307,6 +313,11 @@ const ORDER_LINE_PART: Record<string, string> = {
   "unit price": "đơn giá (số đồng nguyên lớn hơn 0)",
   amount: "thành tiền (số lượng hoặc đơn giá quá lớn)",
   "VAT rate": "thuế suất GTGT",
+  // Dòng của hóa đơn bán lập từ đơn.
+  "order line": "dòng hàng của đơn",
+  "harvest lot": "lô thu hoạch (phải còn bán được và đủ số kg)",
+  "weighing sheet": "phiếu cân (phải của đơn này và đã cân xong)",
+  kg: "số kg cân (lớn hơn 0, không quá số kg còn lại của lô)",
 };
 
 /** Tên trường của MSG01, kể cả trường đánh số theo dòng ("Line 3 quantity", "Allocation 2"). */
@@ -321,7 +332,7 @@ function fieldName(d: ProblemDetails): string {
   const raftLine = /^Line (\d+) raft$/.exec(field);
   if (raftLine) return `Dòng ${raftLine[1]}: bè (phải là bè đang dùng trong vùng bạn được phép chọn)`;
   // Dòng hàng của đơn đặt hàng; "unit" và "VAT rate" cũng là của dòng phiếu nhập.
-  const orderLine = /^Line (\d+) (product|unit|unit price|amount|VAT rate)$/.exec(field);
+  const orderLine = /^Line (\d+) (product|unit|unit price|amount|VAT rate|order line|harvest lot|weighing sheet|kg)$/.exec(field);
   if (orderLine) return `Dòng ${orderLine[1]}: ${ORDER_LINE_PART[orderLine[2]]}`;
   // Dòng bè của kế hoạch thu hoạch, đánh số theo thứ tự trong kế hoạch.
   const planLine = /^Line (\d+) (lanes|cages|note|responsible|required people)$/.exec(field);
@@ -388,6 +399,20 @@ const PLAN_REASON: Record<string, string> = {
   BATCH_OTHER_KIND: "Bè đang nuôi loại hàu khác với đợt ươm đã chọn. Bè chỉ nhận giống cùng loại hàu.",
   SEED_LOT_EMPTY: "Lô giống đã chọn đã hết hàng trong kho.",
   SEED_LOT_SHORT: "Số lượng dự kiến phải lớn hơn 0 và không quá số còn lại của lô giống sau khi trừ các kế hoạch ươm khác.",
+  // Thao tác trên đợt ươm khi máy chủ không gửi sẵn câu tiếng Việt.
+  NURSERY_NOT_NURSING: "Đợt ươm không còn đang ươm nên không sửa, xóa hay hoàn tất được.",
+  NURSERY_NOT_COMPLETED: "Chỉ đợt đã ươm xong mới sửa số sống sót hoặc đóng được.",
+  NURSERY_SURVIVORS_BELOW_SEEDED: "Số sống sót không được thấp hơn số mảnh đã thả xuống bè.",
+  NURSERY_ALREADY_CLOSED: "Đợt ươm này đã đóng.",
+  NURSERY_NOTHING_TO_CLOSE: "Đợt ươm đã thả hết giống nên không cần đóng.",
+  // Sự cố và tiến độ của luống (LaneIncidentService, LaneProgressService).
+  LANE_NOT_DAMAGED: "Luống này không đang hỏng nên không cần ghi sửa. Tải lại để xem trạng thái mới.",
+  LANE_NOT_OUT_OF_SERVICE: "Luống này đang dùng được rồi. Tải lại để xem trạng thái mới.",
+  LANE_HOLDS_SEED: "Chưa dùng lại luống được: chu kỳ đang nuôi còn giống trên luống này. Hãy đóng chu kỳ trước.",
+  LANE_OUT_OF_SERVICE: "Luống này đã ngừng dùng. Dùng lại luống trước rồi thử lại.",
+  LaneOutOfService: "Luống này đã ngừng dùng. Dùng lại luống trước rồi thử lại.",
+  LaneDamaged: "Luống này đang hỏng. Ghi sửa xong luống trước rồi thử lại.",
+  LANE_NOT_SEEDED: "Luống này chưa thả giống nên chưa ghi phần trăm đã thu được.",
 };
 
 /** Lý do của kế hoạch ngày làm mà máy chủ viết sẵn câu tiếng Việt kèm mã kế hoạch, mã bè, đợt ươm hoặc số lượng. */
@@ -396,6 +421,8 @@ const PLAN_SENTENCE_REASONS = [
   "JOB_TYPE_MISSING",
   // Kho ươm và chu kỳ lấy giống từ đợt ươm (v2, 13/11/2026): máy chủ viết sẵn câu tiếng Việt (NurseryRules.Refused).
   "NURSERY_POOL_EXCEEDED", "NURSERY_POOL_EMPTY", "CYCLE_SEED_LOCKED", "SEEDING_COMPLETED",
+  // Các thao tác trên đợt ươm (NurseryRules.Refused).
+  "NURSERY_NOT_NURSING", "NURSERY_NOT_COMPLETED", "NURSERY_SURVIVORS_BELOW_SEEDED", "NURSERY_ALREADY_CLOSED", "NURSERY_NOTHING_TO_CLOSE",
 ];
 
 /** Có dấu tiếng Việt: máy chủ viết sẵn câu cho người dùng thì hiện nguyên văn, bản cũ còn gửi tiếng Anh thì dùng câu của app. */

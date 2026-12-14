@@ -9,6 +9,7 @@ import { ReasonSheet } from "@/components/ReasonSheet/ReasonSheet";
 import { PlanAttendance } from "@/features/workforce/components/PlanAttendance/PlanAttendance";
 import { PlanMembers } from "@/features/workforce/components/PlanMembers/PlanMembers";
 import { PlanOutsiders } from "@/features/workforce/components/PlanOutsiders/PlanOutsiders";
+import WorkDayPlanForm from "@/features/workforce/components/WorkDayPlanForm/WorkDayPlanForm";
 import { PlanRecord } from "@/features/workforce/components/PlanRecord/PlanRecord";
 import { cancelWorkDayPlan, completeWorkDayPlan, getWorkDayPlan, lockWorkDayPlan, unlockWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
 import {
@@ -38,7 +39,9 @@ function expectedText(plan: WorkDayPlan) {
  * Hai bước tách riêng (chốt 09/12/2026): "Chốt người" (máy chủ gọi là chốt lịch) khóa đội, lời mời đang chờ không thành công; rồi trong ngày
  * làm, "Bắt đầu ngày làm (mở mã vào ca)" ở mục Điểm danh mở mã QR vào ca. "Bỏ chốt người" mở lại để mời thêm.
  */
-export default function WorkDayPlanDetail({ planId, onChanged }: { planId: string; onChanged: (plan: WorkDayPlan) => void }) {
+export default function WorkDayPlanDetail({ planId, editing, onEditing, onChanged }: {
+  planId: string; editing: boolean; onEditing: (editing: boolean) => void; onChanged: (plan: WorkDayPlan) => void;
+}) {
   const loaded = useLoad(() => getWorkDayPlan(planId), [planId]);
   const { busy, run } = useAction();
   const [completing, setCompleting] = useState(false);
@@ -102,7 +105,8 @@ export default function WorkDayPlanDetail({ planId, onChanged }: { planId: strin
     return !!updated;
   };
 
-  return <Loadable data={loaded.data} error={loaded.error} reload={() => void loaded.reload()}>{plan => <>
+  return <Loadable data={loaded.data} error={loaded.error} reload={() => void loaded.reload()}>{plan => editing && plan.allowed.canEdit ? <WorkDayPlanForm key={plan.rowVersion} day={plan.workDate} plan={plan}
+    onSaved={saved => { setPlan(saved); onEditing(false); openSnackbar({ text: `Đã lưu kế hoạch ${saved.code}.`, type: "success" }); }} /> : <>
     <div className="card form">
       <h3 className="block__title">{plan.code} · {planKindText(plan)}</h3>
       <div><Badge {...planStatus(plan.status)} /></div>
@@ -141,7 +145,8 @@ export default function WorkDayPlanDetail({ planId, onChanged }: { planId: strin
       {plan.allowed.canLock && <Button fullWidth size="large" disabled={busy} onClick={() => setLockAsk(plan.staffing.missing > 0 ? plan.staffing.missing : 0)}>Chốt người</Button>}
       {plan.allowed.canUnlock && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setUnlocking(true)}>Bỏ chốt người</Button>}
       {plan.allowed.canComplete && <Button fullWidth size="large" disabled={busy} onClick={() => setCompleting(true)}>Hoàn thành kế hoạch</Button>}
-      <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void loaded.reload()}>Cập nhật kế hoạch</Button>
+      {plan.allowed.canEdit && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => onEditing(true)}>Sửa thông tin kế hoạch</Button>}
+      <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => void loaded.reload()}>Tải lại kế hoạch</Button>
       {plan.allowed.canCancel && <Button fullWidth size="large" variant="tertiary" type="danger" disabled={busy} onClick={() => setCancelling(true)}>Hủy kế hoạch</Button>}
     </div>
     <ConfirmSheet visible={lockAsk !== null} busy={busy} title={lockAsk ? "Vẫn chốt người?" : "Chốt người?"} confirmText={lockAsk ? "Vẫn chốt người" : "Chốt người"}
