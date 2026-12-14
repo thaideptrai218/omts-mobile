@@ -24,12 +24,12 @@ không lớn thêm theo số màn. Bản build 28/10: cả app 1,2 MB, file lớ
 | Chu kỳ nuôi | Chọn vùng rồi bè; vào từ Thả giống hoặc Nhật ký nuôi thì bè đang nuôi mở thẳng màn đó (11/11/2026) | `/manage/cycles`, `?for=seeding`, `?for=logs` | `GET api/zones/{id}/cultivation-cycles` |
 | | Các chu kỳ của bè, bắt đầu chu kỳ mới với ước tính kế hoạch | `/manage/cycles/raft/:raftId` | `GET/POST api/rafts/{id}/cultivation-cycles` |
 | | Chi tiết và tổng kết chu kỳ; sửa ngày bắt đầu và kế hoạch; hủy chu kỳ bắt đầu nhầm; đóng chu kỳ có đánh giá, đóng sớm thì Quản lý vùng xác nhận Chủ HTX đã đồng ý | `/manage/cycles/:cycleId` | `GET/PUT api/cultivation-cycles/{id}`, `…/summary`, `…/cancel`, `…/close/preview`, `…/close` |
-| | Thả giống: các luống, tổng theo lô giống, ghi phiên, sửa hoặc xóa phiên có lý do, đánh dấu thả giống xong | `/manage/cycles/:cycleId/seeding` | `api/cultivation-cycles/{id}/seeding-records`, `…/seeding-complete`, `GET api/rafts/{id}/seed-lots`, `PUT api/seeding-records/{id}`, `…/remove` |
+| | Thả giống: các luống, tổng theo lô giống, ghi phiên, sửa hoặc xóa phiên có lý do, đánh dấu thả giống xong. Phiên mới ghi theo bè từ kế hoạch ngày làm, kể cả khi bè chưa có chu kỳ (sửa 15/12/2026) | `/manage/cycles/:cycleId/seeding`, `/manage/rafts/:raftId/seeding` | `GET api/cultivation-cycles/{id}/seeding-records`, `POST api/rafts/{id}/seeding-records`, `…/seeding-complete`, `GET api/rafts/{id}/seed-lots`, `PUT api/seeding-records/{id}`, `…/remove` |
 | | Nhật ký nuôi: ngày đi bè, ghi chú, 1 đến 10 ảnh; sửa hoặc xóa có lý do | `/manage/cycles/:cycleId/logs` | `api/cultivation-cycles/{id}/cultivation-logs`, `PUT api/cultivation-logs/{id}`, `…/remove` |
 | Chỉ số nước | Số đo theo vùng, lọc trạng thái, cảnh báo vượt ngưỡng; nhập tay (nháp hoặc xác nhận ngay) | `/manage/water?zone=` | `GET/POST api/zones/{id}/water-measurements` |
 | | Chi tiết số đo: xác nhận bản nháp, hủy kèm lý do (số đo đã ghi không sửa được), các phiên bản | `/manage/water/:id` | `GET api/water-measurements/{id}`, `…/confirm`, `…/void`, `…/editing` |
 | Mua hàng | Nhà cung cấp: danh sách, chi tiết, thêm/sửa, ngừng dùng/dùng lại | `/manage/suppliers…` | `api/suppliers` |
-| | Công nợ nhà cung cấp, chi tiết từng nhà: số tổng, phiếu hoàn tất, các lần trả tiền | `/manage/supplier-debts…` | `GET api/suppliers/debts`, `GET api/suppliers/{id}/debt` |
+| | Công nợ nhà cung cấp, chi tiết từng nhà: số tổng, phiếu hoàn tất, các lần trả tiền | `/manage/supplier-debts…` | `GET api/supplier-debts`, `GET api/supplier-debts/{supplierId}` |
 | | Phiếu nhập: danh sách có tổng tiền, chi tiết, lập/sửa nháp, hoàn tất, hủy, ghi trả tiền | `/manage/purchases…` | `api/purchase-receipts`, `POST api/supplier-payments` |
 | | Các lần trả tiền nhà cung cấp | `/manage/supplier-payments` | `GET api/supplier-payments` |
 | | Danh mục vật tư: thêm, sửa, ngừng dùng/dùng lại | `/manage/input-items` | `api/farming-input-items` |
@@ -48,7 +48,7 @@ Bổ sung 04/11/2026 (không sửa backend, chi tiết ở `docs/learning/14-fie
 | | Biểu đồ pH và độ mặn theo 30 ngày hoặc 12 tháng | `/manage/water` | `GET api/zones/{id}/water-measurements/chart` |
 | Vùng nuôi | Thêm hoặc đổi ảnh bè (một ảnh) | `/manage/rafts/:raftId` | `POST api/rafts/{id}/photo` |
 | | Thêm, sửa, thay giấy tờ bằng ảnh chụp | `/manage/licenses/new`, `/manage/licenses/:id/edit`, `/manage/licenses/:id/replace` | `api/zone-licenses` |
-| Mua hàng | Trả hàng nhà cung cấp | `/manage/purchases/:id/return` | `POST api/purchase-receipts/{id}/returns` |
+| Mua hàng | Trả hàng nhà cung cấp (sửa 15/12/2026: gửi qua phiếu trả hàng chung) | `/manage/purchases/:id/return` | `POST api/purchase-returns` |
 
 Backend mới có OCR giả (`Ocr:Provider = Fake`): bản Development trả số mẫu, môi trường khác báo không đọc được để người đo nhập tay.
 
@@ -141,7 +141,7 @@ chỉ chạy trong Zalo).
 
 | Màn | Đường dẫn | API |
 |---|---|---|
-| Nút "Thanh toán" ở hóa đơn còn nợ; mục "Thanh toán" trên trang chủ mở "Hóa đơn của tôi" | `/account/invoices` | `GET api/me/invoices/{id}` |
+| Nút "Thanh toán" ở hóa đơn còn nợ. Trang chủ không có mục "Thanh toán" riêng: `payment` và `myInvoices` cùng mở `/account/invoices`, nên menu chỉ giữ "Hóa đơn của tôi" (sửa 15/12/2026) | `/account/invoices` | `GET api/me/invoices/{id}` |
 | Thanh toán: tạo lần thanh toán, mở trang của Zalo, chọn "Chuyển khoản bằng mã QR" thì hiện mã QR do app tự vẽ, lưu ảnh, chép số tài khoản, số tiền, nội dung; hỏi trạng thái mỗi 4 giây, khi quay lại app và khi bấm "Tôi đã chuyển khoản" | `/account/invoices/:id/pay` | `POST api/me/invoices/{id}/checkout`, `POST api/me/checkouts/{id}/zalo-order`, `GET api/me/checkouts/{id}` |
 
 App không tự quyết định là đã trả: chỉ hiện "đã nhận đủ" khi server trả `paidInFull`. Không dùng `customer-payments/pending-transfer`
