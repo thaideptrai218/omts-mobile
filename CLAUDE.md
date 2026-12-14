@@ -58,6 +58,8 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   dự phòng "sắp có" `/feature/:key` (gỡ 07/12/2026).
   Mobile không có vai trò Kế toán (gỡ 07/12/2026, việc kế toán làm trên web): tài khoản chỉ có vai trò Kế toán dùng bộ chức năng
   của Nhân viên, vẫn lọc theo quyền thật; "Chi phí" (chỉ Kế toán có) đã xóa, các chức năng Kế toán dùng chung với Chủ HTX vẫn giữ.
+  Chốt 15/12/2026: Quản lý vùng có `ATTENDANCE/Edit` duyệt, từ chối yêu cầu nhân viên như Chủ HTX (backend kiểm vùng của từng yêu cầu); trả hàng
+  bán (CLAIM-03) làm được từ chi tiết hóa đơn; khoản tiền chưa rõ của khách nào (gắn hồ sơ, ghi trả lại) để web làm, mobile chỉ hủy.
   Mọi chức năng trên menu đều có màn thật: ngày 06/12/2026 đã gỡ "Lịch nhận hàng", "Gửi thông báo", nhóm "Sắp có" và
   màn dữ liệu mẫu `/mock`, vì Zalo từ chối app có tính năng dở dang hay demo. Thêm chức năng chỉ khi đã có màn hình thật:
   thêm vào `FEATURES`, `FEATURE_ACCESS`, `FEATURE_ROUTES`, gắn vào role và thêm route trong nhóm tương ứng ở `src/routes/`. Chưa liên kết tài khoản thì trang chủ chỉ có ô tra cứu truy xuất.
@@ -343,7 +345,9 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   mới thì thêm vào `KINDS` của `src/features/notifications/utils/notificationKinds.ts` (câu tiếng Việt dựng từ `messageParams`, màn mở khi bấm). Nghiệm thu so khớp MSGxx nguyên văn tiếng Anh
   cần thống nhất lại với SRS.
 - Trang chủ không còn số mẫu (gỡ 05/11/2026): chỉ Chủ HTX có số liệu từ API, các vai trò khác chỉ có chức năng theo quyền.
-  Tra cứu truy xuất đọc trang công khai `GET /api/public/provenance/{mã QR}` (không đăng nhập), mở từ mã QR của hóa đơn hoặc dán đường link; chưa tra được bằng mã lô gõ tay (chốt 10/11/2026).
+  Tra cứu truy xuất đọc trang công khai `GET /api/public/provenance/{mã QR}` (không đăng nhập), mở từ mã QR của hóa đơn, dán đường link, hoặc gõ mã
+  hóa đơn `HD…` (đổi ra mã QR qua `GET /api/public/trace-lookup/{mã}` như trang `/tra-cuu` của web, 15/12/2026); chưa tra được bằng mã lô.
+  Mở app bằng link có `?origin=<mã QR>` thì tự mở bản truy xuất một lần (`LaunchTrace` trong `MainLayout`).
 - `nativeStorage` của zmp-sdk không ghi gì khi chạy ngoài Zalo (`npm start`): phiên chỉ sống trong một lần
   mở trang, tải lại trang là mất; trong Zalo cần quyền native storage được duyệt.
 - Thông tin HTX (mục 4) đọc từ hồ sơ HTX công khai `GET api/public/landing` (07/12/2026): Chủ HTX sửa tên, địa chỉ, điện thoại,
