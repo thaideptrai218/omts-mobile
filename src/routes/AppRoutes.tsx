@@ -4,6 +4,7 @@ import { AnimationRoutes, Route } from "zmp-ui";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary/PageErrorBoundary";
 import AccountPage from "@/features/account/pages/AccountPage";
 import ProfilePage from "@/features/account/pages/ProfilePage";
+import TermsPage from "@/features/account/pages/TermsPage";
 import LinkAccountPage from "@/features/auth/pages/LinkAccountPage";
 import NotificationsPage from "@/features/notifications/pages/InboxPage";
 import NotificationPreferencesPage from "@/features/notifications/pages/PreferencesPage";
@@ -31,6 +32,8 @@ function AppRoutes() {
       <Route path="/account" element={guard(<AccountPage />)} />
       <Route path="/menu/:group" element={guard(<MenuGroupPage />)} />
       <Route path="/link" element={guard(<LinkAccountPage />)} />
+      {/* Ngoài `/account/` để người chưa liên kết tài khoản cũng đọc được điều khoản. */}
+      <Route path="/terms" element={guard(<TermsPage />)} />
       <Route path="/account/profile" element={guard(<ProfilePage />)} />
       <Route path="/account/notifications" element={guard(<NotificationPreferencesPage />)} />
       <Route path="/account/trader-requests" element={guard(<TraderRequestsPage />)} />

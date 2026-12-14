@@ -356,7 +356,10 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   khi mở từ QR truy xuất, và cân nhắc `selfControlLoading` (xem mục 8).
 - "Cỡ chữ" lưu bằng `nativeStorage`, mà quyền này phải xin Zalo duyệt (mục 5). Chưa duyệt thì lựa chọn chỉ
   giữ trong lần mở app hiện tại.
-- Nội dung "Điều khoản sử dụng" trong `src/features/account/pages/AccountPage.tsx` là bản nháp, HTX cần duyệt trước khi gửi Zalo.
+- "Điều khoản sử dụng" là trang `/terms` (`src/features/account/pages/TermsPage.tsx`, viết 07/12/2026 theo khung "Thỏa thuận sử dụng
+  dịch vụ Zalo": mục đánh số, khoản 1.1, ý (i)), nằm ngoài `/account/` để người chưa liên kết cũng đọc được. Mỗi câu phải đúng với
+  việc app đang làm: đổi luồng liên kết, quyền xin của Zalo, dữ liệu gửi đi hay cách thanh toán thì sửa mục tương ứng và ngày
+  `UPDATED_AT`. Vẫn là bản nháp, HTX cần duyệt trước khi gửi Zalo.
 - "Xóa dữ liệu của tôi" (chốt 07/12/2026) gỡ liên kết Zalo bằng `DELETE api/me/zalo-link` (máy chủ kết thúc mọi phiên Mini App của
   tài khoản) và xóa phiên trên máy. Tài khoản và giấy tờ nghiệp vụ vẫn giữ; muốn xóa hẳn tài khoản thì liên hệ HTX.
 - Tên Mini App ở Mini App Center vẫn là tên cũ cho tới khi ticket đổi tên được duyệt (xem mục 3). Code đã dùng tên mới.

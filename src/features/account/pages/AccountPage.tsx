@@ -54,7 +54,6 @@ function AccountPage() {
   const { logout, busy: loggingOut } = useLogout();
   const [infoOpen, setInfoOpen] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
-  const [termsOpen, setTermsOpen] = useState(false);
   const [sizeOpen, setSizeOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [unlinkOpen, setUnlinkOpen] = useState(false);
@@ -148,7 +147,7 @@ function AccountPage() {
           <ul className="list">
             <MenuRow icon="zi-info-circle" area="farm" label="Thông tin HTX và hỗ trợ" onClick={() => setInfoOpen(true)} />
             <MenuRow icon="zi-shield-solid" area="org" label="Chính sách bảo mật" onClick={() => setPolicyOpen(true)} />
-            <MenuRow icon="zi-note" area="people" label="Điều khoản sử dụng" onClick={() => setTermsOpen(true)} />
+            <MenuRow icon="zi-note" area="people" label="Điều khoản sử dụng" onClick={() => navigate("/terms")} />
             {session && <MenuRow icon="zi-delete" area="stone" label="Xóa dữ liệu của tôi" onClick={() => setDeleteOpen(true)} />}
           </ul>
         </section>
@@ -174,24 +173,6 @@ function AccountPage() {
             Bạn tự xóa được dữ liệu Zalo của mình bất cứ lúc nào ở Tài khoản, mục “Xóa dữ liệu của tôi”. Muốn xóa hẳn tài khoản, liên hệ HTX theo
             mục “Thông tin HTX và hỗ trợ”.
           </p>
-        </div>
-      </Modal>
-
-      {/* Bản nháp: HTX cần đọc lại và duyệt nội dung điều khoản trước khi gửi Zalo duyệt. */}
-      <Modal
-        visible={termsOpen}
-        title="Điều khoản sử dụng"
-        onClose={() => setTermsOpen(false)}
-        actions={[{ text: "Đã hiểu", close: true, highLight: true }]}
-      >
-        <div className="policy">
-          <p>Đây là điều khoản sử dụng của Mini App “{COOPERATIVE.appName}” do {COOPERATIVE.name} vận hành.</p>
-          <p>Ai cũng có thể tra cứu nguồn gốc hàu bằng mã QR hoặc mã lô mà không cần đăng nhập. Thông tin truy xuất do HTX công bố và chịu trách nhiệm.</p>
-          <p>
-            Các chức năng quản lý chỉ dành cho nhân viên và thương lái đã được HTX cấp tài khoản và đã liên kết với Zalo của mình. Bạn chịu trách
-            nhiệm về các thông tin mình nhập vào ứng dụng.
-          </p>
-          <p>Mọi thắc mắc và khiếu nại, vui lòng gọi điện hoặc nhắn tin Zalo cho HTX theo mục “Thông tin HTX và hỗ trợ”.</p>
         </div>
       </Modal>
 
