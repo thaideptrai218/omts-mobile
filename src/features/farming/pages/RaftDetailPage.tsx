@@ -104,12 +104,12 @@ function RaftDetailPage() {
                   </Button>
                 )}
                 {(can("CULTIVATION_CYCLES", "View", r.zone.id) || can("HARVESTS", "View", r.zone.id)) && (
-                  <Button variant="secondary" size="large" onClick={() => navigate(`/manage/rafts/${r.id}/history`)}>
+                  <Button variant="secondary" size="large" onClick={() => navigate(`/manage/rafts/${r.id}/history?zone=${encodeURIComponent(r.zone.id)}`)}>
                     Lịch sử thả giống và thu hoạch
                   </Button>
                 )}
                 {can("CULTIVATION_LOGS", "View", r.zone.id) && (
-                  <Button variant="secondary" size="large" onClick={() => navigate(`/manage/rafts/${r.id}/logs`)}>
+                  <Button variant="secondary" size="large" onClick={() => navigate(`/manage/rafts/${r.id}/logs`, { state: { raftId: r.id, zoneId: r.zone.id, raftCode: r.code } })}>
                     Nhật ký nuôi của bè
                   </Button>
                 )}

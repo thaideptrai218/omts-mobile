@@ -1,6 +1,7 @@
 import type { CycleListItem } from "@/features/farming/models/Cycle";
 import type { HarvestLotItem } from "@/features/farming/models/HarvestLot";
 import type { SeedingRecordView } from "@/features/farming/models/Seeding";
+import { useAtomValue } from "jotai";
 import { useCallback, useState } from "react";
 import { Select, useLocation, useNavigate, useParams } from "zmp-ui";
 
@@ -13,6 +14,8 @@ import { ManagePage } from "@/components/ManagePage/ManagePage";
 import PagedList from "@/components/PagedList/PagedList";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
+import { PermissionsPending } from "@/features/auth/components/PermissionsPending/PermissionsPending";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { raftCycles, seedingList } from "@/features/farming/services/cultivationService";
 import { getRaft } from "@/features/farming/services/farmService";
 import { listHarvestLots } from "@/features/farming/services/harvestLotService";
@@ -21,10 +24,10 @@ import type { Days } from "@/features/farming/utils/raftHistory";
 import { harvestWindow, inDays } from "@/features/farming/utils/raftHistory";
 import { recordLanesText } from "@/features/farming/utils/seedingLanes";
 import { lotStatusLabel } from "@/features/sales/utils/lotStatus";
-import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { usePaged } from "@/hooks/usePaged";
 import { date, num } from "@/utils/format";
+import { hasPermissionAction } from "@/utils/permissionAction";
 
 type Kind = "seeding" | "harvest";
 const ANY = "all";
@@ -33,41 +36,51 @@ const cycleTitle = (c: CycleListItem) => `Từ ${date(c.startDate)}${c.closeDate
 /** Mọi phiên thả giống và lô thu hoạch của một bè qua các chu kỳ, chỉ để xem; bấm một dòng để mở phiên hoặc lô đó. */
 export default function RaftHistoryPage() {
   const { raftId = "" } = useParams();
-  const can = useBusinessPermission();
+  const query = new URLSearchParams(useLocation().search);
+  const zone = query.get("zone");
+  const permissions = useAtomValue(permissionsAtom);
+  const seesCycles = hasPermissionAction(permissions, "CULTIVATION_CYCLES", "View", zone);
+  const seesHarvests = hasPermissionAction(permissions, "HARVESTS", "View", zone);
   const base = useLoad(async () => {
-    const [raft, cycles] = await Promise.all([getRaft(raftId), raftCycles(raftId)]);
+    if (!seesCycles) return null;
+    const raft = await getRaft(raftId);
+    const cycles = await raftCycles(raftId);
     return { raft, cycles };
-  }, [raftId]);
+  }, [raftId, seesCycles]);
+  const loaded = seesCycles && base.data?.raft.id === raftId ? base.data : null;
+  const kinds: [Kind, string][] = [];
+  if (loaded) kinds.push(["seeding", "Thả giống"]);
+  if (loaded ? hasPermissionAction(permissions, "HARVESTS", "View", loaded.raft.zone.id) : seesHarvests) kinds.push(["harvest", "Thu hoạch"]);
 
-  return <ManagePage title={base.data ? `Lịch sử bè ${base.data.raft.code ?? ""}` : "Lịch sử bè"}>
-    <Loadable data={base.data} error={base.error} reload={() => void base.reload()}>{({ raft, cycles }) => {
-      const kinds: [Kind, string][] = [
-        ...(can("CULTIVATION_CYCLES", "View", raft.zone.id) ? [["seeding", "Thả giống"] as [Kind, string]] : []),
-        ...(can("HARVESTS", "View", raft.zone.id) ? [["harvest", "Thu hoạch"] as [Kind, string]] : []),
-      ];
-      return kinds.length ? <History raftId={raftId} cycles={cycles} kinds={kinds} /> : <Empty title="Không có quyền xem" text="Bạn chưa được phân quyền xem thả giống hay thu hoạch của bè này." />;
-    }}</Loadable>
+  const loadingCycles = seesCycles && !loaded && (!base.error || !seesHarvests);
+  return <ManagePage title={loaded?.raft.code ? `Lịch sử bè ${loaded.raft.code}` : "Lịch sử bè"}>
+    {!permissions ? <PermissionsPending />
+      : loadingCycles ? <Loadable data={null} error={base.error} reload={() => void base.reload()}>{() => null}</Loadable>
+        : kinds.length ? <History key={`${raftId}:${kinds.map(([kind]) => kind).join(",")}`} raftId={raftId} cycles={loaded?.cycles} kinds={kinds} />
+          : <Empty title="Không có quyền xem" text="Bạn chưa được phân quyền xem thả giống hay thu hoạch của bè này." />}
   </ManagePage>;
 }
 
-function History({ raftId, cycles, kinds }: { raftId: string; cycles: CycleListItem[]; kinds: [Kind, string][] }) {
-  const asked = new URLSearchParams(useLocation().search).get("cycle");
-  const [kind, setKind] = useState<Kind>(kinds[0][0]);
-  const [cycleId, setCycleId] = useState(cycles.some(c => c.id === asked) ? asked! : ANY);
+function History({ raftId, cycles, kinds }: { raftId: string; cycles?: CycleListItem[]; kinds: [Kind, string][] }) {
+  const query = new URLSearchParams(useLocation().search);
+  const asked = query.get("cycle");
+  const requested = kinds.find(([kind]) => kind === query.get("tab"));
+  const [kind, setKind] = useState<Kind>(requested?.[0] ?? kinds[0][0]);
+  const [cycleId, setCycleId] = useState(asked && cycles?.some(c => c.id === asked) ? asked : ANY);
   const [days, setDays] = useState<Days>({ from: "", to: "" });
-  const cycle = cycles.find(c => c.id === cycleId);
+  const cycle = cycles?.find(c => c.id === cycleId);
 
   return <>
     <div className="card form">
-      <Select label="Chu kỳ nuôi" value={cycleId} closeOnSelect onChange={v => setCycleId(String(v))}>
+      {cycles && <Select label="Chu kỳ nuôi" value={cycleId} closeOnSelect onChange={v => setCycleId(String(v))}>
         <Select.Option value={ANY} title="Tất cả chu kỳ" />
         {cycles.map(c => <Select.Option key={c.id} value={c.id} title={cycleTitle(c)} />)}
-      </Select>
+      </Select>}
       <DateRange from={days.from} to={days.to} onChange={(from, to) => setDays({ from, to })} />
     </div>
     {kinds.length > 1 && <Chips options={kinds} value={kind} onChange={setKind} />}
     {kind === "seeding"
-      ? <SeedingHistory cycles={cycle ? [cycle] : cycles} days={days} />
+      ? <SeedingHistory cycles={cycle ? [cycle] : cycles ?? []} days={days} />
       : <HarvestHistory key={`${cycleId}|${days.from}|${days.to}`} raftId={raftId} cycle={cycle} days={days} />}
   </>;
 }

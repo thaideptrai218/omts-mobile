@@ -29,6 +29,7 @@ import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { absoluteUrl } from "@/services/httpClient";
 import { date, dateTime, money, num } from "@/utils/format";
+import { hasPermissionAction } from "@/utils/permissionAction";
 
 type Ask = "close" | "reopen" | "remove";
 
@@ -133,6 +134,11 @@ export default function HarvestLotPage() {
               ["Mở lại ngày", l.reopenedOn ? date(l.reopenedOn) : null],
               ["Lý do thu vượt kế hoạch", l.overPlanReason],
             ]} />
+            {hasPermissionAction(permissions, "HARVESTS", "View", l.zoneId) && (
+              <Button fullWidth size="large" variant="secondary" onClick={() => navigate(`/manage/rafts/${l.raftId}/history?zone=${encodeURIComponent(l.zoneId)}&tab=harvest`)}>
+                Lịch sử thu hoạch của bè
+              </Button>
+            )}
           </Section>
           {l.photos.length > 0 && <Section title="Ảnh thu hoạch">
             <PhotoGrid photos={l.photos.map((p) => ({ id: p.key, url: absoluteUrl(p.url) ?? p.url }))} alt="Ảnh thu hoạch" />

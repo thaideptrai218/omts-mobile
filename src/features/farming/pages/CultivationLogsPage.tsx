@@ -1,6 +1,7 @@
-import type { CultivationLogDraft, CultivationLogView, LogBook, LogType } from "@/features/farming/models/CultivationLog";
+import type { CultivationLogDraft, CultivationLogView, LogBook, LogRaftRef, LogType } from "@/features/farming/models/CultivationLog";
+import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
-import { Button, Input, Select, useParams } from "zmp-ui";
+import { Button, Input, Select, useLocation, useParams } from "zmp-ui";
 
 import DateField from "@/components/DateField/DateField";
 import { Empty } from "@/components/Empty/Empty";
@@ -10,15 +11,17 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { ReasonSheet } from "@/components/ReasonSheet/ReasonSheet";
 import { Section } from "@/components/Section/Section";
+import { PermissionsPending } from "@/features/auth/components/PermissionsPending/PermissionsPending";
+import { permissionsAtom } from "@/features/auth/state/authAtoms";
 import { RecordHistory } from "@/features/farming/components/RecordHistory/RecordHistory";
 import { correctLog, CULTIVATION_LIMITS, getCycle, listLogs, listRaftLogs, logDraftError, recordLog, recordRaftLog, removeLog } from "@/features/farming/services/cultivationService";
 import { getRaft } from "@/features/farming/services/farmService";
 import { LOG_TYPES, logTypeText } from "@/features/farming/utils/cultivationLogText";
 import { useAction } from "@/hooks/useAction";
-import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { choosePhoto } from "@/services/zaloService";
 import { date, dateTime, num, todayIso } from "@/utils/format";
+import { hasPermissionAction } from "@/utils/permissionAction";
 import "@/features/farming/pages/CultivationLogsPage.scss";
 
 const emptyDraft = (): CultivationLogDraft => ({ visitDate: todayIso(), logType: "INSPECTION", notes: "", keepPhotos: [], newPhotos: [] });
@@ -33,15 +36,25 @@ const draftOf = (log: CultivationLogView): CultivationLogDraft => ({
  */
 export default function CultivationLogsPage() {
   const { cycleId = "", raftId = "" } = useParams();
-  const can = useBusinessPermission();
-  const data = useLoad(async (): Promise<LogBook> => {
+  const permissions = useAtomValue(permissionsAtom);
+  const state = useLocation().state as LogRaftRef | null;
+  const selected = state?.raftId === raftId ? state : null;
+  const canRead = hasPermissionAction(permissions, "CULTIVATION_LOGS", "View", selected?.zoneId);
+  const canReadCycle = hasPermissionAction(permissions, "CULTIVATION_CYCLES", "View");
+  const data = useLoad(async (): Promise<LogBook | null> => {
+    if (!permissions) return null;
     if (raftId) {
-      const [logs, raft] = await Promise.all([listRaftLogs(raftId), getRaft(raftId)]);
-      return { logs, raftCode: raft.code ?? "", cycleStart: "", canRecord: can("CULTIVATION_LOGS", "Create", raft.zone.id) };
+      // Nhật ký đã có cung cấp mã bè và vùng, kể cả khi quyền xem chu kỳ không được cấp (CYCLE-04).
+      const logs = canRead ? await listRaftLogs(raftId) : [];
+      const picked = selected ?? logs[0];
+      const raft = !picked && permissions.isCooperativeOwner ? await getRaft(raftId) : null;
+      const zoneId = picked?.zoneId ?? raft?.zone.id;
+      const canRecord = !!zoneId && hasPermissionAction(permissions, "CULTIVATION_LOGS", "Create", zoneId);
+      return { logs, raftCode: picked?.raftCode ?? raft?.code ?? "", cycleStart: "", canRecord, canRead };
     }
-    const [logs, cycle] = await Promise.all([listLogs(cycleId), getCycle(cycleId)]);
-    return { logs, raftCode: cycle.raftCode, cycleStart: cycle.startDate, canRecord: cycle.canEdit };
-  }, [cycleId, raftId]);
+    const [logs, cycle] = await Promise.all([canRead ? listLogs(cycleId) : [], canReadCycle ? getCycle(cycleId) : null]);
+    return { logs, raftCode: cycle?.raftCode ?? logs[0]?.raftCode ?? "", cycleStart: cycle?.startDate ?? "", canRecord: cycle?.canEdit ?? false, canRead };
+  }, [cycleId, raftId, selected, permissions, canRead, canReadCycle]);
   /** null: đang xem; "new": ghi nhật ký mới; một nhật ký: đang sửa nhật ký đó. */
   const [editing, setEditing] = useState<"new" | CultivationLogView | null>(null);
   const [draft, setDraft] = useState(emptyDraft);
@@ -93,9 +106,9 @@ export default function CultivationLogsPage() {
   ) : undefined;
 
   return (
-    <ManagePage title={loaded ? `Nhật ký bè ${loaded.raftCode}` : "Nhật ký nuôi"} footer={footer} onBack={editing ? close : undefined}>
-      <Loadable data={loaded} error={data.error} reload={() => void data.reload()}>
-        {({ logs, cycleStart, canRecord }) =>
+    <ManagePage title={loaded?.raftCode ? `Nhật ký bè ${loaded.raftCode}` : "Nhật ký nuôi"} footer={footer} onBack={editing ? close : undefined}>
+      {!permissions ? <PermissionsPending /> : <Loadable data={loaded} error={data.error} reload={() => void data.reload()}>
+        {({ logs, cycleStart, canRecord, canRead }) =>
           editing ? (
             <>
               <div className="card form">
@@ -127,7 +140,7 @@ export default function CultivationLogsPage() {
                 <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={close}>Không, quay lại</Button>
               </div>
             </>
-          ) : (
+          ) : canRead ? (
             <>
               <Facts items={[
                 ["Chu kỳ bắt đầu", cycleStart ? date(cycleStart) : null],
@@ -158,9 +171,10 @@ export default function CultivationLogsPage() {
                 )}
               </Section>
             </>
-          )
+          ) : canRecord ? <p className="form__hint">Chọn Ghi nhật ký đi bè để ghi lần đi bè mới.</p>
+            : <Empty icon="zi-lock" title="Bạn chưa có quyền xem nhật ký của bè này" />
         }
-      </Loadable>
+      </Loadable>}
       <ReasonSheet visible={reasonFor !== null} busy={busy} required maxLength={CULTIVATION_LIMITS.reason} danger={reasonFor === "remove"}
         title={reasonFor === "remove" ? "Xóa nhật ký này?" : "Lưu thay đổi của nhật ký?"}
         intro={reasonFor === "remove" ? "Nhật ký và ảnh bị xóa, lịch sử thao tác vẫn giữ lại cùng lý do." : "Ảnh cũ đã bỏ ra sẽ bị xóa. Ghi lý do sửa."}

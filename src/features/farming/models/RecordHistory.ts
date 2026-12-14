@@ -17,4 +17,4 @@ export type RecordHistoryEntry = {
 export type RecordHistory = { recordCode: string | null; entries: RecordHistoryEntry[] };
 
 /** Loại bản ghi có lịch sử, theo đường dẫn của máy chủ. */
-export type HistoryKind = "harvest-lots" | "seeding-records" | "material-usages" | "cultivation-logs" | "nursery-batches" | "cultivation-cycles" | "product-disposals";
+export type HistoryKind = "harvest-lots" | "seeding-records" | "material-usages" | "cultivation-logs" | "nursery-batches" | "cultivation-cycles";

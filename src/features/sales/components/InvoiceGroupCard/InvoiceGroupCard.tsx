@@ -17,7 +17,7 @@ export function InvoiceGroupCard({ group, kgLeft, owner, disabled, onChange, onP
   owner: boolean;
   disabled: boolean;
   onChange: (lines: InvoiceLineDraft[]) => void;
-  onPickLot: () => void;
+  onPickLot?: () => void;
   onDropLot: (key: string) => void;
   /** Bỏ hàng thêm ngoài đơn; hàng của đơn thì để trống số là đủ. */
   onRemove?: () => void;
@@ -43,7 +43,7 @@ export function InvoiceGroupCard({ group, kgLeft, owner, disabled, onChange, onP
         <p className="form__hint">Chưa chọn lô cho {num(lineQuantity(waiting), waiting.unitName)} còn phải giao.</p>
         <Button fullWidth size="large" variant="tertiary" disabled={disabled} onClick={() => onDropLot(waiting.key)}>Không giao lần này</Button>
       </>}
-      <Button fullWidth size="large" variant="secondary" disabled={disabled} onClick={onPickLot}>{placed.length ? "Lấy thêm từ lô khác" : "Chọn lô hoặc phiếu cân"}</Button>
+      {onPickLot && <Button fullWidth size="large" variant="secondary" disabled={disabled} onClick={onPickLot}>{placed.length ? "Lấy thêm từ lô khác" : "Chọn lô hoặc phiếu cân"}</Button>}
       <NumberInput label={`Đơn giá (đồng mỗi ${first.unitName}, chưa thuế)`} value={first.unitPrice} disabled={disabled} onChange={(unitPrice) => onChange(group.lines.map((line) => ({ ...line, unitPrice })))}
         helperText={changedPrice ? `Giá gốc ${money(first.referencePrice)}.${owner ? "" : " Giá khác cần Chủ HTX đồng ý."}` : undefined} />
       {amount > 0 && <p className="form__hint">Thành tiền {money(amount)}{vat > 0 ? ` · thuế GTGT${first.vatName ? ` ${first.vatName}` : ""} ${money(vat)}` : ""}</p>}

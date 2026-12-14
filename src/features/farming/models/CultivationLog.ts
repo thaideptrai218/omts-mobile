@@ -32,8 +32,11 @@ export type CultivationLogPage = Paged<CultivationLogView>;
 /** Bộ lọc nhật ký của mọi bè; chuỗi rỗng là không lọc. */
 export type CultivationLogQuery = { zoneId: string; logType: LogType | ""; search: string; from: string; to: string };
 
+/** Bè đã chọn từ danh sách nhật ký hoặc danh sách bè. */
+export type LogRaftRef = { raftId: string; zoneId: string; raftCode: string | null };
+
 /** Sổ nhật ký đang mở: của một chu kỳ (`cycleStart` có ngày) hoặc của bè qua mọi chu kỳ. */
-export type LogBook = { logs: CultivationLogView[]; raftCode: string; cycleStart: string; canRecord: boolean };
+export type LogBook = { logs: CultivationLogView[]; raftCode: string; cycleStart: string; canRecord: boolean; canRead: boolean };
 
 export type CultivationLogSaved = { log: CultivationLogView; message: string; messageCode: string };
 

@@ -28,28 +28,39 @@ import {
 } from "@/features/sales/utils/invoiceEditor";
 import { answerInvoice, invoiceQuestion } from "@/features/sales/utils/invoiceQuestions";
 import { useLoad } from "@/hooks/useLoad";
+import { ApiError } from "@/services/errors";
 import { errorText } from "@/utils/errorText";
 import { money, num } from "@/utils/format";
 import { newOperationId } from "@/utils/operationId";
+import { hasPermissionAction } from "@/utils/permissionAction";
 import "@/features/sales/styles/sales.scss";
 
 /** Điều kiện bắt đầu của form: lập mới từ đơn, hoặc sửa hóa đơn đã có. */
-type Start = { proposal: InvoiceProposal | null; invoice: SalesInvoice | null; lines: InvoiceLineDraft[]; lots: LotForSale[]; sheets: OrderSheet[] };
+type Start = { proposal: InvoiceProposal | null; invoice: SalesInvoice | null; lines: InvoiceLineDraft[]; lots: LotForSale[] | null; sheets: OrderSheet[] };
 
 const PAY_MODES: [InvoicePayMode, string][] = [["cash", "Tiền mặt"], ["later", "Trả sau (ghi nợ)"]];
 
-async function startNew(orderId: string): Promise<Start> {
-  const [proposal, sale] = await Promise.all([invoiceProposal(orderId), lotsForSale(orderId)]);
-  const sheets = sale.orderSheets ?? [];
-  return { proposal, invoice: null, lots: sale.lots, sheets, lines: startLines(proposal, sale.lots, sheets, newOperationId) };
+function saleChoices(orderId: string | null, canReadLots: boolean) {
+  if (!canReadLots) return Promise.resolve(null);
+  return lotsForSale(orderId).catch((e: unknown) => {
+    if (e instanceof ApiError && e.status === 403) return null;
+    throw e;
+  });
 }
 
-async function startEdit(invoiceId: string): Promise<Start> {
+async function startNew(orderId: string, canReadLots: boolean): Promise<Start> {
+  const [proposal, sale] = await Promise.all([invoiceProposal(orderId), saleChoices(orderId, canReadLots)]);
+  const sheets = sale?.orderSheets ?? [], lots = sale?.lots ?? null;
+  return { proposal, invoice: null, lots, sheets, lines: startLines(proposal, lots, sheets, newOperationId) };
+}
+
+async function startEdit(invoiceId: string, canReadLots: boolean, canReadOrder: boolean): Promise<Start> {
   const invoice = await getInvoice(invoiceId);
   const orderId = invoice.salesOrder?.id ?? null;
-  // Không đọc được đơn thì chỉ mất phần "đơn đặt bao nhiêu", hóa đơn vẫn sửa được.
-  const [sale, order] = await Promise.all([lotsForSale(orderId), orderId ? getSalesOrder(orderId).catch(() => null) : Promise.resolve(null)]);
-  return { proposal: null, invoice, lots: sale.lots, sheets: sale.orderSheets ?? [], lines: linesOfInvoice(invoice, order) };
+  if (!invoice.allowedActions?.includes("Edit")) return { proposal: null, invoice, lots: null, sheets: [], lines: [] };
+  // Số lượng của đơn chỉ để đối chiếu; các dòng hóa đơn đã có mã lô và phiếu cân.
+  const [sale, order] = await Promise.all([saleChoices(orderId, canReadLots), canReadOrder && orderId ? getSalesOrder(orderId).catch(() => null) : null]);
+  return { proposal: null, invoice, lots: sale?.lots ?? null, sheets: sale?.orderSheets ?? [], lines: linesOfInvoice(invoice, order) };
 }
 
 /** Lập hóa đơn từ đơn đặt hàng (`/manage/sales-orders/:orderId/invoice`) và sửa hóa đơn (`/manage/invoices/:id/edit`), theo màn "Xử lý đặt hàng" của bản web. */
@@ -57,11 +68,18 @@ export default function InvoiceFormPage() { return <SalesGate mode="invoices"><L
 
 function Loader() {
   const { orderId = "", id = "" } = useParams();
+  const permissions = useAtomValue(permissionsAtom);
+  const canReadLots = hasPermissionAction(permissions, "HARVESTS", "View");
+  const canReadOrder = hasPermissionAction(permissions, "SALES_ORDERS", "View");
+  const canOpen = id ? hasPermissionAction(permissions, "SALES_INVOICES", "View") && hasPermissionAction(permissions, "SALES_INVOICES", "Edit")
+    : hasPermissionAction(permissions, "SALES_INVOICES", "Create");
   const title = id ? "Sửa hóa đơn" : "Lập hóa đơn";
-  const loaded = useLoad(() => (id ? startEdit(id) : startNew(orderId)), [id, orderId]);
+  const loaded = useLoad(() => !canOpen ? Promise.resolve(null) : id ? startEdit(id, canReadLots, canReadOrder) : startNew(orderId, canReadLots),
+    [id, orderId, canOpen, canReadLots, canReadOrder]);
+  if (!canOpen) return <ManagePage title={title}><Empty icon="zi-lock" title={`Bạn chưa có quyền ${id ? "sửa" : "lập"} hóa đơn`} /></ManagePage>;
   const start = loaded.data;
   if (start?.invoice && !start.invoice.allowedActions?.includes("Edit")) {
-    return <ManagePage title={title}><Empty icon="zi-lock" title="Không sửa được hóa đơn này" text="Chỉ Chủ HTX sửa được hóa đơn chưa hủy và chưa có phiếu trả hàng." /></ManagePage>;
+    return <ManagePage title={title}><Empty icon="zi-lock" title="Không sửa được hóa đơn này" text="Cần quyền sửa trong vùng của hóa đơn. Hóa đơn phải còn hiệu lực và chưa có phiếu trả hàng." /></ManagePage>;
   }
   if (start) return <Form key={start.invoice?.rowVersion ?? start.proposal?.order.id} start={start} />;
   return <ManagePage title={title}><Loadable data={start} error={loaded.error} reload={() => void loaded.reload()}>{() => null}</Loadable></ManagePage>;
@@ -72,7 +90,9 @@ const extraNote = (change: number, subtracted: number) =>
   [change > 0 && `Trả lại khách ${money(change)}.`, subtracted > 0 && `Đã trừ ${money(subtracted)} vào nợ cũ.`].filter(Boolean).join(" ");
 
 function Form({ start }: { start: Start }) {
-  const { proposal, invoice, lots, sheets } = start;
+  const { proposal, invoice, sheets } = start;
+  const lots = start.lots ?? [];
+  const hasLotChoices = start.lots !== null;
   const navigate = useNavigate();
   const { openSnackbar } = useSnackbar();
   const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
@@ -133,7 +153,7 @@ function Form({ start }: { start: Start }) {
   const closePicker = () => setPicking(null);
   return (
     <ManagePage title={invoice ? `Sửa hóa đơn ${invoice.code}` : "Lập hóa đơn"}
-      footer={<Button fullWidth size="large" loading={busy} disabled={busy} onClick={() => void save()}>{invoice ? "Lưu hóa đơn" : "Lập hóa đơn"}</Button>}>
+      footer={<Button fullWidth size="large" loading={busy} disabled={busy || (!hasLotChoices && !lines.some(l => l.lotId))} onClick={() => void save()}>{invoice ? "Lưu hóa đơn" : "Lập hóa đơn"}</Button>}>
       <div className="form">
         <Facts items={[
           ["Đơn đặt hàng", proposal?.order.code ?? invoice?.salesOrder?.code],
@@ -143,12 +163,13 @@ function Form({ start }: { start: Start }) {
         ]} />
         <Section step={1} title="Hàng giao">
           <div className="form">
+            {!hasLotChoices && <p className="form__hint">Bạn cần quyền xem lô thu hoạch để chọn lô hoặc phiếu cân khác.</p>}
             {groups.map((group) => (
               <InvoiceGroupCard key={group.key} group={group} owner={owner} disabled={busy} kgLeft={(line) => kgLeftForLine(line, lines, lots, saved)} onChange={changeGroup}
-                onPickLot={() => setPicking(group.key)} onDropLot={(key) => set(dropLot(lines, key))}
+                onPickLot={hasLotChoices ? () => setPicking(group.key) : undefined} onDropLot={(key) => set(dropLot(lines, key))}
                 onRemove={group.lines[0].orderLineId || groups.length === 1 ? undefined : () => set(lines.filter((line) => !group.lines.some((g) => g.key === line.key)))} />
             ))}
-            <ExtraProduct groups={groups} disabled={busy} onAdd={(line) => set([...lines, line])} />
+            {hasLotChoices && <ExtraProduct groups={groups} owner={owner} disabled={busy} onAdd={(line) => set([...lines, line])} />}
           </div>
         </Section>
         <Section step={2} title="Giảm giá và ghi chú">
@@ -201,14 +222,14 @@ function MoneyFacts({ totals, invoice }: { totals: InvoiceTotals; invoice: Sales
 }
 
 /** Thêm hàng khách mua thêm ngoài đơn; danh sách sản phẩm chỉ tải khi bấm. */
-function ExtraProduct({ groups, disabled, onAdd }: { groups: InvoiceLineGroup[]; disabled: boolean; onAdd: (line: InvoiceLineDraft) => void }) {
+function ExtraProduct({ groups, owner, disabled, onAdd }: { groups: InvoiceLineGroup[]; owner: boolean; disabled: boolean; onAdd: (line: InvoiceLineDraft) => void }) {
   const [open, setOpen] = useState(false);
   if (!open) return <Button fullWidth size="large" variant="secondary" disabled={disabled} onClick={() => setOpen(true)}>Thêm hàng ngoài đơn</Button>;
-  return <ExtraProductPicker groups={groups} disabled={disabled} onAdd={(line) => { onAdd(line); setOpen(false); }} />;
+  return <ExtraProductPicker groups={groups} owner={owner} disabled={disabled} onAdd={(line) => { onAdd(line); setOpen(false); }} />;
 }
 
-function ExtraProductPicker({ groups, disabled, onAdd }: { groups: InvoiceLineGroup[]; disabled: boolean; onAdd: (line: InvoiceLineDraft) => void }) {
-  const products = useLoad(() => listOrderProducts(), []);
+function ExtraProductPicker({ groups, owner, disabled, onAdd }: { groups: InvoiceLineGroup[]; owner: boolean; disabled: boolean; onAdd: (line: InvoiceLineDraft) => void }) {
+  const products = useLoad(() => listOrderProducts(owner), [owner]);
   const extra = new Set(groups.filter((g) => !g.lines[0].orderLineId).map((g) => g.lines[0].productId));
   const pick = (list: OrderProduct[], id: string) => {
     const product = list.find((p) => p.id === id), line = product && extraLine(product, newOperationId());

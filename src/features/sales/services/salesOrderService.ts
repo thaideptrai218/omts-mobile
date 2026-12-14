@@ -58,8 +58,12 @@ export const cancelSalesOrder = (order: Pick<SalesOrderView, "id" | "rowVersion"
  * Sản phẩm đang bán kèm đơn vị và giá niêm yết, để chọn khi tạo đơn; sản phẩm chưa có đơn vị Lồng được thêm Lồng ước tính để vẫn đặt theo lồng.
  * Số kg mỗi lồng chỉ Chủ HTX đọc được; không đọc được thì sản phẩm đó đặt theo kg như cũ.
  */
-export async function listOrderProducts(): Promise<OrderProduct[]> {
-  const [rows, cages] = await Promise.all([api<OrderProduct[]>("/api/products"), listSalesProducts(true).catch((): SalesProduct[] => [])]);
+export async function listOrderProducts(includeCageEstimate = true): Promise<OrderProduct[]> {
+  const estimates: Promise<SalesProduct[]> = includeCageEstimate ? listSalesProducts(true).catch(() => []) : Promise.resolve([]);
+  const [rows, cages] = await Promise.all([
+    api<OrderProduct[]>("/api/products"),
+    estimates,
+  ]);
   const kgPerCage = new Map(cages.map((product) => [product.id, product.kgPerCage]));
   return rows
     .filter((product) => product.statusId === PRODUCT_IN_USE && product.units.length > 0)

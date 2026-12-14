@@ -11,7 +11,6 @@ import { ReasonSheet } from "@/components/ReasonSheet/ReasonSheet";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
 import { Section } from "@/components/Section/Section";
-import { RecordHistory } from "@/features/farming/components/RecordHistory/RecordHistory";
 import { cancelDisposal, completeDisposal, getDisposal, removeDisposal } from "@/features/farming/services/oysterDisposalService";
 import { DISPOSAL_LIMITS, DISPOSAL_STATUS, disposalLabel } from "@/features/farming/utils/oysterDisposal";
 import { useAction } from "@/hooks/useAction";
@@ -82,7 +81,6 @@ export default function OysterDisposalPage() {
             {draft && mayEdit && <Button fullWidth size="large" disabled={busy} onClick={() => setAsk("complete")}>Hoàn thành phiếu</Button>}
             {(draft || completed) && mayEdit && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => navigate(`/manage/disposals/${d.id}/edit`)}>Sửa phiếu</Button>}
             {can("PRODUCT_DISPOSALS", "Create", d.zoneId) && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => navigate(`/manage/disposals/new?copy=${d.id}`)}>Chép thành phiếu mới</Button>}
-            <RecordHistory kind="product-disposals" id={d.id} />
             {draft && mayDelete && <Button fullWidth size="large" variant="tertiary" type="danger" disabled={busy} onClick={() => setAsk("remove")}>Xóa phiếu tạm</Button>}
             {completed && mayDelete && <Button fullWidth size="large" variant="tertiary" type="danger" disabled={busy} onClick={() => setAsk("cancel")}>Hủy phiếu</Button>}
           </div>

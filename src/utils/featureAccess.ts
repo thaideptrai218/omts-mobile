@@ -3,12 +3,13 @@ import type { RoleKey } from "@/features/dashboard/models/Dashboard";
 import type { Access, FeatureKey } from "@/models/Navigation";
 import { hasFunction } from "@/features/auth/services/permissionsService";
 import { roleName } from "@/utils/labels";
+import { hasPermissionAction } from "@/utils/permissionAction";
 
 export const FEATURE_ACCESS: Record<FeatureKey, Access> = {
   workPlans: { functions: ["WORK_ASSIGNMENTS"] },
   salesProducts: { owner: true },
   myWork: { employee: true },
-  leaveRequests: { owner: true },
+  leaveRequests: { functions: ["WORK_ASSIGNMENTS"], view: true },
   attendanceSettings: { owner: true },
   zones: { owner: true },
   cycles: { functions: ["CULTIVATION_CYCLES"] },
@@ -17,13 +18,13 @@ export const FEATURE_ACCESS: Record<FeatureKey, Access> = {
   cultivationLog: { functions: ["CULTIVATION_LOGS"] },
   water: { functions: ["WATER_MEASUREMENTS"] },
   raftMaterials: { owner: true },
-  assignments: { functions: ["WORK_ASSIGNMENTS"] },
-  attendance: { functions: ["ATTENDANCE"] },
-  schedule: { functions: ["WORK_ASSIGNMENTS", "ATTENDANCE"] },
+  assignments: { functions: ["WORK_ASSIGNMENTS"], view: true },
+  attendance: { functions: ["ATTENDANCE"], view: true },
+  schedule: { functions: ["WORK_ASSIGNMENTS", "ATTENDANCE"], view: true },
   // Phiếu cân chỉ Chủ HTX xem và cân (chốt 03/12/2026); thương lái có màn riêng (`weighSlips`).
   portWeighing: { owner: true },
   // Kế hoạch thu hoạch: Chủ HTX và Quản lý vùng xem (HARVEST_PLANS View); ghi nhận thu cần thêm quyền ghi thu hoạch của vùng.
-  harvestPlans: { functions: ["HARVEST_PLANS"] },
+  harvestPlans: { functions: ["HARVEST_PLANS"], view: true },
   salesOrders: { functions: ["PURCHASE_REQUESTS"] },
   // Đơn đặt hàng (SALES_ORDERS, không theo vùng): Chủ HTX, Quản lý vùng lập đơn tại cảng.
   customerOrders: { owner: true, functions: ["SALES_ORDERS"] },
@@ -71,7 +72,8 @@ export function canUseFeature(permissions: MyPermissions, key: FeatureKey): bool
   if (access.employee && (permissions.subjectType === "Staff" || permissions.isCooperativeOwner)) return true;
   if (access.owner && permissions.isCooperativeOwner) return true;
   if (access.trader && permissions.subjectType === "Trader") return true;
-  return access.functions?.some((code) => hasFunction(permissions, code)) ?? false;
+  return access.functions?.some((code) => access.view
+    ? hasPermissionAction(permissions, code, "View") : hasFunction(permissions, code)) ?? false;
 }
 
 /**

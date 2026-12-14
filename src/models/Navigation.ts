@@ -24,6 +24,7 @@ export type AreaKey = "farm" | "buy" | "sell" | "people" | "org" | "stone";
  */
 export type Access = {
   functions?: string[];
+  view?: boolean;
   owner?: boolean;
   trader?: boolean;
   employee?: boolean;

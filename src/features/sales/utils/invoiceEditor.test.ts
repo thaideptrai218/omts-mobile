@@ -29,6 +29,10 @@ describe("the lines a new invoice starts with", () => {
     expect(start([lot("a", 120)])).toMatchObject([{ lotId: "a", kg: "100", unitPrice: "50.000", ordered: 100 }]);
   });
 
+  it("giữ lô gợi ý của bản lập hóa đơn khi danh sách lô bị ẩn theo quyền (SALE-05)", () => {
+    expect(startLines(proposal([wanted()]), null, [], key)).toMatchObject([{ lotId: "a", kg: "100" }]);
+  });
+
   it("never takes more than the lot has left, the rest waiting for another lot", () => {
     expect(start([lot("a", 80)])).toMatchObject([{ lotId: "a", kg: "80" }]);
     expect(start([lot("a", 80, { freeKg: 30 })])).toMatchObject([{ lotId: "a", kg: "30" }]);

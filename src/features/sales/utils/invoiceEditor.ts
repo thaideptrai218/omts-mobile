@@ -183,7 +183,7 @@ function proposedLine(source: InvoiceProposalLine, key: string): InvoiceLineDraf
  * Các dòng bắt đầu của hóa đơn mới: phiếu cân đã sẵn sàng của đơn được lấy sẵn với kg của phiếu; hàng không có phiếu thì theo lô gợi ý, không quá số kg lô còn.
  * Hàng đã có phiếu cân thì bỏ lô gợi ý của nó để không tính hai lần.
  */
-export function startLines(proposal: InvoiceProposal, lots: readonly LotForSale[], sheets: readonly OrderSheet[], makeKey: () => string): InvoiceLineDraft[] {
+export function startLines(proposal: InvoiceProposal, lots: readonly LotForSale[] | null, sheets: readonly OrderSheet[], makeKey: () => string): InvoiceLineDraft[] {
   let lines = proposal.lines.map((line) => proposedLine(line, makeKey()));
   const fromSheets = new Set<string>();
   for (const sheet of sheets.filter((s) => s.canInvoice)) {
@@ -198,6 +198,8 @@ export function startLines(proposal: InvoiceProposal, lots: readonly LotForSale[
       lines = takeSheet(lines, group.key, sheet, makeKey());
     }
   }
+  // Khi danh sách lô bị ẩn theo quyền, giữ lô mà API lập hóa đơn đã gợi ý; máy chủ kiểm số kg khi lưu (SALE-05).
+  if (lots === null) return lines;
   const capped: InvoiceLineDraft[] = [];
   for (const line of lines) {
     if (isSheetLine(line) || !line.lotId) { capped.push(line); continue; }
