@@ -17,5 +17,5 @@ export const COOPERATIVE = {
   /** Zalo OA của HTX: kênh hỗ trợ và tiếp nhận khiếu nại, mở bằng `openChat` ngay trong Zalo. */
   zaloOaId: "1516989846787639736",
   service: "Quản lý nuôi trồng và truy xuất nguồn gốc hàu của HTX Thủy Sản Trung Nam.",
-  appVersion: "1.1.1",
+  appVersion: "1.2.0",
 };
