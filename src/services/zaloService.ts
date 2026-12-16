@@ -1,4 +1,4 @@
-import type { CheckoutOrderParams, CustomPaymentEvent, CustomPaymentSelection, FakeZalo, FakeZaloWindow, PhotoSource } from "@/models/Zalo";
+import type { CheckoutOrderParams, CustomPaymentEvent, CustomPaymentSelection, PhotoSource } from "@/models/Zalo";
 import {
   CheckoutSDK, chooseImage, configAppView, EventName, events, getAccessToken, getLocation, getPhoneNumber, keepScreen, openChat, openDocument, openPermissionSetting, openPhone,
   saveImageToGallery, scanQRCode,
@@ -20,7 +20,6 @@ export function applyAppView(): void {
 
 /** Chỉ gọi sau khi người dùng bấm nút và đã được giải thích mục đích lấy vị trí. */
 export async function zaloLocationToken(): Promise<string> {
-  if (fake()?.locationToken) return fake()!.locationToken!;
   try {
     const { token } = await getLocation();
     if (!token) throw new Error();
@@ -35,8 +34,6 @@ export async function zaloLocationToken(): Promise<string> {
  * (LOCATION_REQUIRED) và vẫn ghi lại lần quét để nhân viên gửi yêu cầu chấm công. Token dùng một lần và sống ngắn, nên gọi ngay trước khi gửi.
  */
 export async function zaloLocationTokenOrNull(): Promise<string | null> {
-  const f = fake();
-  if (f) return f.locationToken ?? null;
   try {
     const { token } = await getLocation();
     return token || null;
@@ -47,7 +44,6 @@ export async function zaloLocationTokenOrNull(): Promise<string | null> {
 
 /** Giữ màn hình sáng khi đang hiện mã QR điểm danh. SDK hoặc quyền không có thì bỏ qua, màn hình vẫn dùng được. */
 export async function keepScreenAwake(on: boolean): Promise<void> {
-  if (fake()) return;
   try {
     await keepScreen({ keepScreenOn: on });
   } catch {
@@ -62,7 +58,7 @@ export async function keepScreenAwake(on: boolean): Promise<void> {
  */
 export async function choosePhoto(sources: PhotoSource[] = ["album", "camera"]): Promise<Blob | null> {
   try {
-    const path = fake()?.image ?? (await chooseImage({ count: 1, sourceType: sources, cameraType: "back" })).filePaths?.[0];
+    const path = (await chooseImage({ count: 1, sourceType: sources, cameraType: "back" })).filePaths?.[0];
     if (!path) return null;
     return await (await fetch(path)).blob();
   } catch {
@@ -70,12 +66,8 @@ export async function choosePhoto(sources: PhotoSource[] = ["album", "camera"]):
   }
 }
 
-/** Xem tệp PDF trong Zalo. Ngoài Zalo (bản dev giả lập) mở tab mới. */
+/** Xem tệp PDF trong Zalo. */
 export async function openPdf(url: string, title: string): Promise<void> {
-  if (fake()) {
-    window.open(url, "_blank");
-    return;
-  }
   try {
     await openDocument({ url, title, share: false, download: false, edit: false });
   } catch {
@@ -98,12 +90,8 @@ export async function openOaChat(oaId: string, phone: string): Promise<void> {
   }
 }
 
-/** Gọi điện bằng trình gọi của máy, qua Zalo (không rời Mini App). Ngoài Zalo (bản dev) mở `tel:`. */
+/** Gọi điện bằng trình gọi của máy qua Zalo. */
 export async function callPhone(phoneNumber: string): Promise<void> {
-  if (fake()) {
-    window.location.href = `tel:${phoneNumber}`;
-    return;
-  }
   try {
     await openPhone({ phoneNumber });
   } catch {
@@ -111,29 +99,19 @@ export async function callPhone(phoneNumber: string): Promise<void> {
   }
 }
 
-const fakeSelections = new Set<(selection: CustomPaymentSelection) => void>();
-
 /** Mở luồng thanh toán của Zalo với tham số server đã ký, trả mã đơn của Zalo. */
 export async function createCheckoutOrder(params: CheckoutOrderParams): Promise<string> {
-  const f = fake();
-  if (f?.checkoutOrderId) {
-    const orderId = f.checkoutOrderId;
-    window.setTimeout(() => fakeSelections.forEach((notify) => notify({ method: JSON.parse(params.method).id, orderId })), 50);
-    return orderId;
-  }
   const { orderId } = await CheckoutSDK.createOrder(params);
   return orderId;
 }
 
 /** Người dùng chọn phương thức riêng trên trang thanh toán của Zalo. Trả hàm hủy đăng ký. */
 export function onCustomPaymentSelected(handler: (selection: CustomPaymentSelection) => void) {
-  fakeSelections.add(handler);
   const listener = (resp: CustomPaymentEvent) => {
     if (resp?.eventType === "PAY_BY_CUSTOM_METHOD" && resp.data) handler(resp.data);
   };
   events.on(EventName.OnDataCallback, listener);
   return () => {
-    fakeSelections.delete(handler);
     events.off(EventName.OnDataCallback, listener);
   };
 }
@@ -143,13 +121,6 @@ export function onCustomPaymentSelected(handler: (selection: CustomPaymentSelect
  * phải được Zalo duyệt (CLAUDE.md mục 5); chưa duyệt hoặc người dùng từ chối thì báo lỗi để màn hình gợi ý chụp màn hình.
  */
 export async function saveImage(dataUrl: string): Promise<void> {
-  if (fake()) {
-    const link = document.createElement("a");
-    link.href = dataUrl;
-    link.download = "ma-qr.png";
-    link.click();
-    return;
-  }
   try {
     await saveImageToGallery({ imageBase64Data: dataUrl });
   } catch {
@@ -165,11 +136,6 @@ export function onAppResumed(handler: () => void) {
   };
 }
 
-function fake(): FakeZalo | null {
-  if (!import.meta.env.DEV) return null;
-  return (window as unknown as FakeZaloWindow).__OMTS_FAKE_ZALO__ ?? null;
-}
-
 /** App không chạy trong Zalo nên không lấy được định danh Zalo. */
 export class NotInZalo extends Error {
   constructor() {
@@ -180,8 +146,6 @@ export class NotInZalo extends Error {
 
 /** Access token của người dùng Zalo; từ SDK 2.35 không cần người dùng xác nhận, chỉ cho ra Zalo ID. */
 export async function zaloAccessToken(): Promise<string> {
-  const f = fake();
-  if (f?.accessToken) return f.accessToken;
   let token: string;
   try {
     token = await getAccessToken();
@@ -204,9 +168,8 @@ export async function zaloAccessTokenOrNull(): Promise<string | null> {
   }
 }
 
-/** Đang chạy trong webview của Zalo (hoặc có bản giả khi dev). Cùng cách nhận biết với SDK của Zalo: chữ "zalo" trong user agent. */
+/** Nhận biết webview của Zalo theo user agent, cùng cách với SDK. */
 export function insideZalo(): boolean {
-  if (fake()) return true;
   return typeof navigator !== "undefined" && /zalo/i.test(navigator.userAgent);
 }
 
@@ -222,11 +185,6 @@ export class PhonePermissionDeclined extends Error {
  * lần trong 2 phút và chỉ backend mới đổi được ra số thật (qua Open API, cần app secret).
  */
 export async function zaloPhoneToken(): Promise<string> {
-  const f = fake();
-  if (f) {
-    if (f.declinePhone || !f.phoneToken) throw new PhonePermissionDeclined();
-    return f.phoneToken;
-  }
   try {
     const { token } = await getPhoneNumber();
     if (!token) throw new PhonePermissionDeclined();
@@ -243,7 +201,6 @@ export async function zaloPhoneToken(): Promise<string> {
  * hỏi lại. Mở màn quản lý quyền của Zalo để người dùng tự bật lại. Ngoài Zalo thì không làm gì.
  */
 export async function openZaloPermissionSetting(): Promise<void> {
-  if (fake()) return;
   try {
     await openPermissionSetting();
   } catch {
@@ -261,11 +218,9 @@ export class ScanUnavailable extends Error {
 
 /**
  * Mở máy quét QR của Zalo và trả nội dung mã. Quyền "quét QR của Zalo" phải được Zalo duyệt theo Mini App ID
- * (CLAUDE.md mục 5). Khi dev ngoài Zalo có thể đặt `window.__OMTS_FAKE_ZALO__.scan` để giả nội dung quét được.
+ * (CLAUDE.md mục 5).
  */
 export async function scanQr(): Promise<string> {
-  const f = fake();
-  if (f?.scan) return f.scan;
   try {
     const { content } = await scanQRCode({});
     if (content) return content;
@@ -275,7 +230,7 @@ export async function scanQr(): Promise<string> {
   throw new ScanUnavailable(await zaloAvailable());
 }
 
-/** Đang chạy bên trong Zalo (hoặc có bản giả khi dev) nên gọi được các API trên. */
+/** Kiểm tra xem SDK có cấp được access token Zalo hay không. */
 export async function zaloAvailable(): Promise<boolean> {
   try {
     await zaloAccessToken();

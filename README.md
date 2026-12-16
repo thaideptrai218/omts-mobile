@@ -20,14 +20,16 @@ npm run login
 npm start                # zmp start --no-frame, then open the printed localhost URL
 ```
 
-Preview inside the **Zalo Mini App** VS Code extension simulator, or deploy a Development build and scan its QR code with Zalo.
-APIs such as `getAccessToken`, `getPhoneNumber` and Checkout SDK only work inside Zalo, not in a desktop browser.
+Use a browser or the **Zalo Mini App** VS Code extension simulator to preview public screens.
+To test account linking, role permissions and invoice payments, open a Development build in Zalo on a phone.
+Use a Zalo number that matches an OMTS profile with the permissions you want to check.
 
 | Script | Purpose |
 |---|---|
 | `npm start` | Dev server without the zmp-cli phone frame |
 | `npm run lint` | ESLint (TypeScript + React Hooks rules) |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Run the Vitest suite |
 | `npm run build` | Production build into `www/` |
 | `npm run deploy` | `zmp deploy` (Development or Testing build) |
 
@@ -41,7 +43,7 @@ src/
   assets/            imported images and global styles
   components/        reusable components, one folder per component
   features/          auth, account, dashboard, farming, organization, purchasing,
-                     sales, workforce, notifications, traceability, development
+                     sales, workforce, notifications, traceability
                      each feature owns models/, services/, pages/, components/ as needed
   models/            shared HTTP, pagination, coordinates, navigation and UI types
   hooks/             shared React hooks
@@ -52,7 +54,7 @@ src/
   contexts/          existing application providers
   utils/             formatting, coordinates, error translation and permission helpers
   constants/         environment config, cooperative info, messages and feature catalogue
-scripts/testing/     manual browser test scenarios
+scripts/workspace/   optional multi-repository editor workspace
 docs/                context, structure, contracts, learning notes
 app-config.json      Zalo window configuration
 www/                 generated build output (git-ignored)

@@ -10,9 +10,6 @@
  */
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 
-/** Gốc URL của server thử thanh toán, chỉ màn thử ở bản dev dùng. */
-export const PAYMENT_SANDBOX_URL = (import.meta.env.VITE_PAYMENT_SANDBOX_URL ?? "").replace(/\/+$/, "");
-
 /** Làm mới access token khi còn ít hơn chừng này (ms) để request không rơi đúng lúc hết hạn. */
 export const ACCESS_TOKEN_SKEW_MS = 30_000;
 

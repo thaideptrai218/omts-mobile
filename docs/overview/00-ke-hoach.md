@@ -38,7 +38,7 @@ Một bộ tài liệu trả lời bốn câu hỏi về Mini App:
 | Tệp | Nội dung | Đợt |
 |---|---|---|
 | `README.md` | Mục lục, phạm vi, ký hiệu, ma trận vai trò × chức năng (Chủ HTX, Quản lý vùng, Nhân viên, Thương lái, Quản trị, người chưa liên kết) | 3 |
-| `01-vao-app-va-dieu-huong.md` | Mở app, truy xuất công khai, liên kết tài khoản, yêu cầu làm thương lái, đăng nhập demo khi dev, `SessionGuard`, trang chủ theo vai trò, `/menu/:group`, thanh dưới, Quét mã, thông báo, trang Tài khoản (hồ sơ, tùy chọn thông báo, cỡ chữ, điều khoản, xóa dữ liệu), `/dev/payment-sandbox` | 1 |
+| `01-vao-app-va-dieu-huong.md` | Mở app, truy xuất công khai, liên kết tài khoản, yêu cầu làm thương lái, `SessionGuard`, trang chủ theo vai trò, `/menu/:group`, thanh dưới, Quét mã, thông báo, trang Tài khoản (hồ sơ, tùy chọn thông báo, cỡ chữ, điều khoản, xóa dữ liệu) | 1 |
 | `02-to-chuc.md` | Nhân viên, tài khoản, vai trò, hồ sơ HTX, duyệt thương lái, báo cáo sản lượng, lịch sử thao tác | 1 |
 | `03-nhan-cong.md` | Kế hoạch ngày làm, lời mời làm việc, chấm công bằng QR, công việc của tôi, nghỉ phép, cài đặt chấm công | 1 |
 | `04-mua-hang-va-vat-tu.md` | Nhà cung cấp, phiếu nhập, trả hàng, trả tiền và công nợ nhà cung cấp, danh mục vật tư, xuất dùng, chi phí bè | 1 |
@@ -64,9 +64,6 @@ Một bộ tài liệu trả lời bốn câu hỏi về Mini App:
 | Cao | Người dùng có quyền hợp lệ không làm xong được việc: nút hay link dẫn tới đường dẫn không có route; mobile gọi endpoint không có trên backend, hoặc lệch method/đường dẫn; mobile ẩn thao tác mà backend cho phép; màn cho vào nhưng dữ liệu chính bị backend chặn nên cả màn không dùng được; luồng dừng giữa chừng, không có màn cho bước kế tiếp |
 | Vừa | Nút hay lối vào hiện cho người thiếu quyền, bấm vào thì backend từ chối (backend vẫn chặn đúng, chỉ là trải nghiệm xấu); route không có lối vào; `FeatureKey` không thuộc vai trò hay nhóm nào; màn thiếu trạng thái tải, lỗi, rỗng hoặc mất mạng (MSG07); model lệch với DTO của backend; mã `MSGxx` backend trả mà `SERVER_TEXT` thiếu; loại thông báo của backend thiếu trong `KINDS` |
 | Thấp | Chữ hoặc tên gọi không thống nhất; tài liệu cũ mâu thuẫn với code (ví dụ `docs/owner-features.md`); có điểm trái quy tắc Zalo trong `CLAUDE.md` (link ra ngoài, chữ nhỏ hơn `0.9375rem`, ảnh dạng `/public`) |
-
-Không tính là chỗ hở: màn chỉ có ở bản dev (`import.meta.env.DEV`, bản production không chứa) gọi server thử riêng như `payment-sandbox`.
-Ghi các màn này ở phần ghi chú của tệp, không đưa vào bảng Chỗ hở.
 
 Thao tác bị ẩn hoặc bị chặn có thể do chủ dự án cố ý (ví dụ chỉ Chủ HTX duyệt trên mobile). Khi không thấy quyết định đó trong
 `CLAUDE.md` hay `docs/`, vẫn ghi là chỗ hở và thêm "cần chủ dự án xác nhận".

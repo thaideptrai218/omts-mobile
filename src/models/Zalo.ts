@@ -1,20 +1,3 @@
-/**
- * Cầu nối tới các API định danh của Zalo (CLAUDE.md mục 9). Chỉ chạy được bên trong Zalo; ngoài Zalo
- * (xem thử bằng `npm start`) `getAccessToken` trả chuỗi rỗng hoặc ném lỗi, nên ở đây đổi thành `NotInZalo`.
- * Khi dev có thể đặt `window.__OMTS_FAKE_ZALO__` để thử luồng liên kết với backend giả; đoạn đó bị loại
- * khỏi bản build production.
- */
-export type FakeZalo = {
-  accessToken?: string;
-  phoneToken?: string;
-  declinePhone?: boolean;
-  scan?: string;
-  locationToken?: string;
-  image?: string;
-  /** Giả CheckoutSDK.createOrder: trả mã đơn này rồi phát sự kiện chọn phương thức riêng. */
-  checkoutOrderId?: string;
-};
-
 /** Nguồn ảnh của bộ chọn ảnh Zalo: chụp ngay bằng camera hoặc chọn từ thư viện. */
 export type PhotoSource = "camera" | "album";
 
@@ -32,10 +15,6 @@ export type CheckoutOrderParams = {
 export type CustomPaymentSelection = {
   method: string;
   orderId: string;
-};
-
-export type FakeZaloWindow = {
-  __OMTS_FAKE_ZALO__?: FakeZalo;
 };
 
 export type CustomPaymentEvent = {

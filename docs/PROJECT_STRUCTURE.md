@@ -25,7 +25,6 @@ omts-mobile/
 │   │   │   └── state/authAtoms.ts
 │   │   ├── account/           Tài khoản và hồ sơ cá nhân
 │   │   ├── dashboard/         Component tổng quan và service số liệu
-│   │   ├── development/       Công cụ chuyển vai trò trong bản dev
 │   │   ├── farming/           Vùng nuôi, bè, bản đồ, đọc ảnh bằng Gemini (bản đồ giấy phép, giấy tờ bè), chỉ số nước
 │   │   ├── notifications/     Hộp thông báo, tùy chọn, chuông
 │   │   ├── organization/      Nhân viên, tài khoản, vai trò, hồ sơ HTX
@@ -46,7 +45,7 @@ omts-mobile/
 │   ├── main.tsx               Khởi tạo cấu hình/phiên/kết nối và mount React
 │   ├── app.ts                 Điểm vào của Zalo CLI, import main.tsx
 │   └── env.d.ts               Kiểu biến môi trường Vite
-├── scripts/testing/           Kịch bản kiểm tra thủ công
+├── scripts/workspace/         Cấu hình trình soạn thảo để mở nhiều repo
 ├── docs/                      Ngữ cảnh, cấu trúc, hợp đồng, ghi chép
 ├── .github/                   CI và quy trình GitHub
 ├── app-config.json            Cấu hình cửa sổ Mini App
@@ -81,6 +80,6 @@ features/sales/
 - Cấu hình Vite/Zalo/TypeScript giữ ở gốc. Giữ `src/app.ts` làm entry của Zalo CLI; chuỗi khởi tạo là `app.ts` → `main.tsx` → `App.tsx`. Trên Windows cần import rõ `@/App.tsx` để tránh nhầm với `app.ts`; TypeScript bật `allowImportingTsExtensions` cùng `noEmit`.
 - `.env`, token, log, bản build và script thử tạm không đặt trong source/commit.
 
-Kiểm tra: `npm run lint`, `npm run typecheck`, `npm run build`. Kịch bản tài khoản cũ ở `scripts/testing/e2e-acs.mjs`; đọc điều kiện chạy ở đầu file.
+Chạy `npm run lint`, `npm run typecheck`, `npm test` và `npm run build`. Kiểm tra liên kết tài khoản trên điện thoại theo [hướng dẫn kiểm thử](zalo-account-linking.md#9-tiêu-chí-xong).
 
 Quy định Zalo ở `CLAUDE.md`, ngữ cảnh chức năng ở `PROJECT_CONTEXT.md`. Việc sắp xếp folder không chứng minh lỗi mở link trên Zalo đã được xử lý; trạng thái đó ghi riêng trong `learning/08-device-white-screen.md`.

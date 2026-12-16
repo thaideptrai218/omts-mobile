@@ -1,14 +1,12 @@
 import type { LinkAccountStep as Step } from "@/features/auth/models/LinkAccount";
 import { useSetAtom } from "jotai";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { Button, Icon, Input, useNavigate } from "zmp-ui";
 
 import { Empty } from "@/components/Empty/Empty";
 import FormError from "@/components/FormError/FormError";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
-import DemoLogin from "@/features/auth/components/DemoLogin/DemoLogin";
 import { useLinkBack } from "@/features/auth/hooks/useLinkBack";
-import { demoLoginAvailable } from "@/features/auth/services/demoLoginService";
 import { linkZaloAccount, requestTraderAccess } from "@/features/auth/services/linkService";
 import { maskPhone } from "@/utils/masking";
 import { errorText } from "@/utils/errorText";
@@ -26,7 +24,7 @@ const MAX_NOTE = 500;
  * hồ sơ HTX đã tạo và phát phiên. Số chưa có tài khoản: thương lái nhập tên, gửi yêu cầu và chờ Chủ HTX duyệt.
  * Không có mật khẩu, mã xác minh hay quên mật khẩu.
  */
-function ZaloLinkPage() {
+export default function LinkAccountPage() {
   const navigate = useNavigate();
   const back = useLinkBack();
   const setFlash = useSetAtom(flashMessageAtom);
@@ -170,17 +168,3 @@ function ZaloLinkPage() {
     </ManagePage>
   );
 }
-
-/** Trong Zalo là "Liên kết tài khoản"; bản dev chạy trên trình duyệt thì đăng nhập bằng tài khoản demo. */
-function LinkAccountPage() {
-  const [demo, setDemo] = useState<boolean | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void demoLoginAvailable().then((value) => { if (alive) setDemo(value); });
-    return () => { alive = false; };
-  }, []);
-  if (demo === null) return null;
-  return demo ? <DemoLogin /> : <ZaloLinkPage />;
-}
-
-export default LinkAccountPage;

@@ -147,14 +147,7 @@ chỉ chạy trong Zalo).
 App không tự quyết định là đã trả: chỉ hiện "đã nhận đủ" khi server trả `paidInFull`. Không dùng `customer-payments/pending-transfer`
 và `…/{id}/qr` (VietQR ngoài Checkout SDK). Lưu ảnh QR cần quyền `saveImageToGallery` được Zalo duyệt.
 
-## 4. Dữ liệu demo bổ sung (28/10/2026)
+## 4. Kiểm thử theo quyền
 
-Thêm qua API bằng tài khoản Chủ HTX (script ngoài repo), không sửa mã seed của backend:
-vùng `DEMO-04` "Vùng nuôi Bản Sen" có 6 bè, ngưỡng nước riêng và 12 ngày số đo (số đo hôm nay vượt ngưỡng độ mặn để
-có cảnh báo); một số đo nháp ở `DEMO-02`; 2 nhà cung cấp; 2 phiếu nhập cho Bản Sen (1 nháp, 1 hoàn tất còn nợ);
-2 nhân viên; 2 yêu cầu tài khoản thương lái đang chờ duyệt (thêm thẳng vào bảng `Accounts` vì luồng thật cần Zalo).
-
-## Công cụ chỉ có ở bản dev
-
-- Khung "Thử vai trò" (công cụ `api/me/test-role` của backend) đã gỡ ngày 07/12/2026. Thử từng vai trò bằng năm tài khoản demo ở màn
-  liên kết của bản dev (`src/features/auth/data/demoAccounts.ts`).
+Mở Mini App trong Zalo bằng số điện thoại khớp với hồ sơ kiểm thử. Liên kết tài khoản rồi đối chiếu các mục trên
+Tổng quan với quyền và vùng mà máy chủ trả về cho hồ sơ đó. Dùng hóa đơn có mã QR còn hiệu lực để thử truy xuất công khai.
