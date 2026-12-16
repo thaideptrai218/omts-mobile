@@ -245,13 +245,8 @@ Bản `Fake` (giống `FakeSmsSender`, chỉ chạy ở Development):
 - Access token `fake:<zaloId>` → user ID `<zaloId>`. Chuỗi khác → `ZALO_TOKEN_INVALID`.
 - Phone token `fake:<số điện thoại>` → số đó. Chuỗi khác → `ZALO_PHONE_TOKEN_INVALID`.
 
-Thử local với mobile (`npm start`, chạy trong trình duyệt): mở DevTools của khung app rồi chạy
-
-```js
-window.__OMTS_FAKE_ZALO__ = { accessToken: "fake:u1", phoneToken: "fake:0912345678" };
-```
-
-rồi bấm "Liên kết bằng số điện thoại Zalo". Bản giả phía mobile chỉ có trong bản dev (`import.meta.env.DEV`).
+Chế độ `Fake` chỉ phục vụ kiểm thử backend. Để thử liên kết từ Mini App, cấu hình `Graph` trên máy chủ
+và mở ứng dụng trong Zalo. Mọi bản Mobile đều lấy token qua SDK Zalo.
 
 ## 7. CORS và triển khai
 
@@ -287,8 +282,6 @@ Integration test cho backend (dùng `Fake`):
 
 Kiểm thử chung với mobile:
 
-- [ ] `npm start` + backend local (`Zalo:Provider = Fake`) + `window.__OMTS_FAKE_ZALO__`: liên kết, mở lại app, đăng xuất, hủy liên kết chạy hết.
-- [ ] Bản Development deploy (`zmp deploy`), quét QR trên một máy Android và một máy iOS, backend HTTPS: liên kết bằng số Zalo thật.
-
-Kịch bản chạy tự động phía mobile: `scripts/testing/e2e-acs.mjs` (hiện giả lập ba endpoint trên bằng `page.route`; khi backend có
-thật thì bỏ phần giả lập).
+- [ ] Chạy `npm start` và mở trên trình duyệt. Kiểm tra tra cứu công khai và thông báo hướng dẫn mở Zalo khi bấm liên kết.
+- [ ] Mở bản Development trong Zalo trên Android và iOS với backend HTTPS. Liên kết bằng số Zalo khớp hồ sơ kiểm thử.
+- [ ] Kiểm tra menu theo quyền, mở lại app, đăng xuất, liên kết lại và hủy liên kết.

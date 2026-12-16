@@ -45,11 +45,8 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   lái nhập tên (và lời nhắn) gửi **yêu cầu** (`zalo/trader-requests`), tài khoản ở trạng thái Chờ duyệt cho tới khi
   Chủ HTX duyệt ở mục "Duyệt thương lái" (`/account/trader-requests`, web cũng có API này); Chủ HTX nhận thông
   báo in-app, thương lái nhận thông báo khi được duyệt. Mật khẩu chỉ dùng cho bản web. Hợp đồng API liên kết
-  ở `docs/zalo-account-linking.md`. Khi dev ngoài Zalo đặt
-  `window.__OMTS_FAKE_ZALO__` (xem `src/services/zaloService.ts`).
-  Bản dev chạy trên trình duyệt (ngoài Zalo) thay màn liên kết bằng **đăng nhập tài khoản demo** (chốt 10/11/2026): năm nút
-  `owner`, `quanlyvung1`, `thuonglai1`, `nhanvien1`, `nhanvien2` (`src/features/auth/data/demoAccounts.ts`), mật khẩu `VITE_DEV_DEMO_PASSWORD`
-  trong `.env.development.local`; các tài khoản do `seed --bootstrap --demo` của backend tạo. Bản production và trong Zalo không có màn này.
+  ở `docs/zalo-account-linking.md`. Mọi bản đều dùng cùng màn liên kết và gọi SDK Zalo. Trên trình duyệt có thể thử tra cứu
+  công khai. Để thử phân quyền, mở Mini App trong Zalo trên điện thoại bằng số khớp với hồ sơ kiểm thử của từng vai trò.
 - **Dashboard chạy theo quyền**: `GET api/me/permissions` → `permissionsAtom`; `src/utils/featureAccess.ts`
   quyết định `FeatureKey` nào hiện (mã chức năng của backend, chủ HTX, thương lái). `ROLES`
   (`src/constants/roles.ts`) chỉ còn cung cấp `actions` theo vai trò gần nhất (`roleKeyFor`), là `FeatureKey` lấy từ
@@ -65,7 +62,7 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
   thêm vào `FEATURES`, `FEATURE_ACCESS`, `FEATURE_ROUTES`, gắn vào role và thêm route trong nhóm tương ứng ở `src/routes/`. Chưa liên kết tài khoản thì trang chủ chỉ có ô tra cứu truy xuất.
 - **Chạy với backend local**: `npm start` proxy `/api` sang `API_PROXY_TARGET` (mặc định `http://localhost:5198`,
   xem `vite.config.mts`, `.env.example`); trong Zalo đặt `VITE_API_BASE_URL` (HTTPS) và backend phải trả CORS
-  cho `https://h5.zdn.vn`. Mã SMS/email giả đọc ở `GET /api/dev/sms`, `GET /api/dev/email` của backend.
+  cho `https://h5.zdn.vn`.
 - **Style**: token màu ở `:root` trong `src/assets/styles/app.scss`, bản tối ghi đè dưới `body[zaui-theme="dark"]`
   (Tailwind cũng dùng selector này cho dark mode). Màu ZaUI đổi qua biến `--zaui-light-*`.
   `--capsule-space` chừa vùng menu Zalo, `--top-safe` chừa thanh trạng thái; header tự vẽ phải dùng hai biến này.
@@ -94,7 +91,7 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 - OMTS (Oyster Management and Traceability System) của **HTX Thủy sản Trung Nam**. Tên Mini App (chốt 24/11/2026):
   "Truy xuất nguồn gốc hàu và quản lý hàu Trung Nam". Chữ hiện cho người dùng gọi hệ thống là "HTX Thủy Sản Trung Nam" (chốt
   07/12/2026), hoặc "app" khi nói về chính Mini App; không viết "OMTS". "OMTS" chỉ còn trong tên kỹ thuật (khóa `omts.*` của
-  nativeStorage, tiền tố mã QR điểm danh `OMTS-PLAN` do backend quy định, `__OMTS_FAKE_ZALO__`) và trong tài liệu.
+  nativeStorage, tiền tố mã QR điểm danh `OMTS-PLAN` do backend quy định) và trong tài liệu.
 - Đây là app **quản trị kết hợp truy xuất nguồn gốc**, không phải cửa hàng bán thực phẩm.
 - Ba nhóm người dùng:
   - Người tiêu dùng quét QR trên sản phẩm để truy xuất: công khai, không cần đăng nhập.
@@ -194,9 +191,8 @@ Cấu trúc hiện hành: `docs/PROJECT_STRUCTURE.md` (theo cây thư mục ngư
 - API server-to-server (đổi token số điện thoại/vị trí, gửi thông báo, Open API, trạng thái đơn
   Checkout SDK) **chỉ gọi từ backend**. Không bao giờ đặt app secret hay private key trong Mini App.
 - **Mọi biến `VITE_*` đọc được lúc build đều nằm trong gói gửi Zalo**: Jotai (bản ESM) đọc cả đối tượng `import.meta.env`, nên
-  Vite đóng nguyên đối tượng vào bundle. Chỉ để ở `.env` những gì được phép công khai (`VITE_API_BASE_URL`, khóa bản đồ VIETMAP);
-  biến chỉ dùng khi dev (`VITE_DEV_DEMO_PASSWORD`, `VITE_PAYMENT_SANDBOX_URL`) để ở `.env.development.local`. `build.emptyOutDir`
-  dọn `www` mỗi lần build, để file của lần build cũ không bị gửi lên Zalo.
+  Vite đóng nguyên đối tượng vào bundle. Chỉ đặt tiền tố `VITE_` cho cấu hình được phép công khai như `VITE_API_BASE_URL`
+  và khóa bản đồ VIETMAP. `build.emptyOutDir` dọn `www` mỗi lần build để tránh gửi file cũ lên Zalo.
 - Ảnh phải `import` để Vite đóng gói, không dùng đường dẫn kiểu `/public/...`.
   **Mọi ảnh để chung trong `src/assets/images`.**
 - `index.html` **không được dùng trên Zalo**; mọi thứ khởi tạo phải nằm trong JS/CSS

@@ -15,7 +15,6 @@ import MenuGroupPage from "@/pages/MenuGroupPage";
 import { ROUTES as FARM_ROUTES } from "@/routes/farmingRoutes";
 import { ROUTES as ORG_ROUTES } from "@/routes/organizationRoutes";
 import { ROUTES as PURCHASING_ROUTES } from "@/routes/purchasingRoutes";
-import { ROUTES as DEVELOPMENT_ROUTES } from "@/routes/developmentRoutes";
 import { ROUTES as SALES_ROUTES } from "@/routes/salesRoutes";
 import { ROUTES as WORKFORCE_ROUTES } from "@/routes/workforceRoutes";
 
@@ -37,7 +36,7 @@ function AppRoutes() {
       <Route path="/account/profile" element={guard(<ProfilePage />)} />
       <Route path="/account/notifications" element={guard(<NotificationPreferencesPage />)} />
       <Route path="/account/trader-requests" element={guard(<TraderRequestsPage />)} />
-      {[...FARM_ROUTES, ...PURCHASING_ROUTES, ...ORG_ROUTES, ...SALES_ROUTES, ...WORKFORCE_ROUTES, ...DEVELOPMENT_ROUTES].map((route) => (
+      {[...FARM_ROUTES, ...PURCHASING_ROUTES, ...ORG_ROUTES, ...SALES_ROUTES, ...WORKFORCE_ROUTES].map((route) => (
         <Route key={route.path} path={route.path} element={guard(route.element)} />
       ))}
     </AnimationRoutes>

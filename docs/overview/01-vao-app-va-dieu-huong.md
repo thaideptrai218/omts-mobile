@@ -11,14 +11,13 @@ Mini App mở ở Tổng quan và cho phép truy xuất công khai bằng QR ho�
 | Tổng quan | `/` | `src/pages/HomePage.tsx` | Mọi người. Menu theo phiên và quyền. | Tra nguồn gốc, mở chức năng, xem lời mời và nhắc giờ công. Chủ HTX xem số liệu và việc chờ. | `GET /api/me/permissions`, `GET /api/me/notifications`, `GET /api/me/work-day-invitations`, `GET /api/me/workforce`, `GET /api/public/provenance/{qrToken}`. Dữ liệu Chủ HTX: `GET /api/zones`, `GET /api/supplier-debts`, `GET /api/purchase-receipts`, `GET /api/trader-requests`, `GET /api/purchase-requests`, `GET /api/dashboard`, `GET /api/water-measurements/zones`. | Liên kết, nhóm chức năng, màn nghiệp vụ, Tài khoản, Thông báo |
 | Truy xuất nguồn gốc | `/trace` | `src/features/traceability/pages/TracePage.tsx` | Mọi người | Quét QR, dán link hoặc nhập token. Có query `origin` thì tra ngay. | `GET /api/public/provenance/{qrToken}` | Kết quả tại chỗ, quay lại |
 | Thông báo | `/notifications` | `src/features/notifications/pages/InboxPage.tsx` | Mọi người mở được route. Chỉ người có phiên đọc hộp thư. | Xem tin, đọc từng tin hoặc đánh dấu tất cả đã đọc. | `GET /api/me/notifications`, `POST /api/me/notifications/{id}/read`, `POST /api/me/notifications/read-all` | Bản ghi theo loại tin, nội dung tại chỗ hoặc Liên kết |
-| Tài khoản | `/account` | `src/features/account/pages/AccountPage.tsx` | Mọi người. Có phiên mới có hồ sơ, tùy chọn và thao tác phiên. | Xem thông tin HTX, phiên bản, hỗ trợ OA/điện thoại, bảo mật, điều khoản. Đổi cỡ chữ. Đăng xuất, gỡ liên kết hoặc xóa dữ liệu Zalo. | `GET /api/public/landing`, `GET /api/me/notifications`, `POST /api/auth/logout`, `DELETE /api/me/zalo-link` | Liên kết, hồ sơ, tùy chọn, điều khoản, duyệt thương lái nếu là Chủ HTX, thử thanh toán nếu là bản dev |
+| Tài khoản | `/account` | `src/features/account/pages/AccountPage.tsx` | Mọi người. Có phiên mới có hồ sơ, tùy chọn và thao tác phiên. | Xem thông tin HTX, phiên bản, hỗ trợ OA/điện thoại, bảo mật, điều khoản. Đổi cỡ chữ. Đăng xuất, gỡ liên kết hoặc xóa dữ liệu Zalo. | `GET /api/public/landing`, `GET /api/me/notifications`, `POST /api/auth/logout`, `DELETE /api/me/zalo-link` | Liên kết, hồ sơ, tùy chọn, điều khoản, duyệt thương lái nếu là Chủ HTX |
 | Nhóm chức năng | `/menu/:group` | `src/pages/MenuGroupPage.tsx` | Cần quyền đã tải và chỉ số nhóm có mục khả dụng để thấy danh sách. | Liệt kê các mục còn quyền trong nhóm. | — | Màn tương ứng trong `FEATURE_ROUTES` |
-| Liên kết tài khoản | `/link` | `src/features/auth/pages/LinkAccountPage.tsx` | Người chưa có phiên. Bản dev ngoài Zalo có nhánh demo. | Liên kết số Zalo, gửi yêu cầu làm thương lái, xem trạng thái chờ hoặc từ chối. Chọn tài khoản mẫu nếu dùng demo. | `POST /api/auth/zalo/link`, `POST /api/auth/zalo/trader-requests`, `POST /api/auth/login` (demo) | Tổng quan khi có phiên, hoặc ở lại màn liên kết |
+| Liên kết tài khoản | `/link` | `src/features/auth/pages/LinkAccountPage.tsx` | Người chưa có phiên. | Liên kết số Zalo, gửi yêu cầu làm thương lái, xem trạng thái chờ hoặc từ chối. | `POST /api/auth/zalo/link`, `POST /api/auth/zalo/trader-requests` | Tổng quan khi có phiên, hoặc ở lại màn liên kết |
 | Điều khoản sử dụng (mới, chưa commit) | `/terms` | `src/features/account/pages/TermsPage.tsx` | Mọi người | Đọc điều khoản trong app. | — | Quay lại |
 | Hồ sơ cá nhân | `/account/profile` | `src/features/account/pages/ProfilePage.tsx` | Người có phiên | Xem hồ sơ và liên hệ chỉ đọc, sửa tên hiển thị. | `GET /api/me/profile`, `PUT /api/me/profile` | Hồ sơ cập nhật, quay lại Tài khoản |
 | Tùy chọn thông báo | `/account/notifications` | `src/features/notifications/pages/PreferencesPage.tsx` | Người có phiên | Bật hoặc tắt nhận qua Zalo theo loại. Loại bắt buộc được khóa bật. | `GET /api/me/notification-preferences`, `PUT /api/me/notification-preferences` | Cùng màn, quay lại Tài khoản |
 | Duyệt thương lái | `/account/trader-requests` | `src/features/organization/pages/TraderRequestsPage.tsx` | Chủ HTX theo menu và backend. Route cần phiên. | Xem hàng chờ, duyệt hoặc từ chối có lý do. | `GET /api/trader-requests`, `POST /api/trader-requests/{accountId}/approve`, `POST /api/trader-requests/{accountId}/reject` | Danh sách cập nhật. Xem [Tổ chức](02-to-chuc.md). |
-| Thử thanh toán | `/dev/payment-sandbox` | `src/features/development/pages/PaymentSandboxPage.tsx` | Bản dev. Route ngoài nhóm yêu cầu phiên. | Tạo đơn thử, mở Checkout SDK, đọc log và trạng thái. | `POST /orders` (server thử riêng, chỉ bản dev), `POST /orders/{id}/link` (server thử riêng, chỉ bản dev), `GET /orders/{id}` (server thử riêng, chỉ bản dev) | Checkout SDK, trạng thái đơn tại chỗ |
 
 ## Luồng
 
@@ -46,17 +45,15 @@ flowchart TD
 **Tác nhân:** người chưa liên kết, Chủ HTX. **Điểm vào:** Liên kết tài khoản ở Tổng quan hoặc Tài khoản.
 
 1. Màn Liên kết → người dùng bấm liên kết → app lấy token Zalo và token số điện thoại → `POST /api/auth/zalo/link`. Khớp hồ sơ hoạt động thì lưu phiên và về Tổng quan.
-2. `ZALO_PHONE_NOT_FOUND` mở form xin tài khoản thương lái. Có thể chọn xin tài khoản ngay ở màn liên kết. Nhập tên và lời nhắn tùy chọn → `POST /api/auth/zalo/trader-requests` → chờ duyệt. Chủ HTX duyệt ở màn Duyệt thương lái. Khi duyệt xong, người dùng có thể vào lại bằng Zalo. Khi backend trả trạng thái từ chối, màn hiện lý do. Từ chối cấp số điện thoại thì app chỉ dẫn mở cài đặt quyền.
-3. Bản dev ngoài Zalo dùng `DemoLogin` với năm tài khoản mẫu. Chọn tài khoản → `POST /api/auth/login` → có phiên và về Tổng quan. Lỗi đăng nhập hoặc liên kết giữ người dùng tại màn. Nguồn: `src/features/auth/pages/LinkAccountPage.tsx`, `src/features/auth/services/linkService.ts`, `src/features/auth/services/demoLoginService.ts`, `src/features/auth/data/demoAccounts.ts`.
+2. `ZALO_PHONE_NOT_FOUND` mở form xin tài khoản thương lái. Nhập tên và lời nhắn tùy chọn → `POST /api/auth/zalo/trader-requests` → chờ duyệt. Chủ HTX duyệt ở màn Duyệt thương lái. Khi duyệt xong, người dùng có thể vào lại bằng Zalo. Khi backend trả trạng thái từ chối, màn hiện lý do. Từ chối cấp số điện thoại thì app chỉ dẫn mở cài đặt quyền.
+3. Ngoài Zalo, khi người dùng bấm liên kết, app hướng dẫn mở trong Zalo trên điện thoại. Người dùng có thể quay về Tổng quan để tra cứu công khai. Xem `src/features/auth/pages/LinkAccountPage.tsx` và `src/features/auth/services/linkService.ts`.
 
 ```mermaid
 flowchart TD
-    A[Mở Liên kết] --> Z{Bản dev ngoài Zalo?}
-    Z -->|Có| D[Chọn tài khoản demo]
-    Z -->|Không| L[Liên kết bằng số Zalo]
-    D --> H[Tổng quan có phiên]
-    L -->|Khớp hồ sơ| H
-    L -->|Chưa có hồ sơ hoặc chọn xin tài khoản| T[Gửi yêu cầu thương lái]
+    A[Mở Liên kết] --> L[Liên kết bằng số Zalo]
+    L -->|Khớp hồ sơ| H[Tổng quan có phiên]
+    L -->|Ngoài Zalo| B[Hướng dẫn mở trong Zalo]
+    L -->|Không khớp số điện thoại| T[Gửi yêu cầu thương lái]
     L -->|Từ chối quyền| C[Hướng dẫn mở cài đặt quyền]
     T --> P[Chờ Chủ HTX duyệt]
     P -->|Duyệt| R[Vào lại bằng Zalo]
@@ -131,25 +128,6 @@ flowchart TD
     G -->|Thành công| H
     G -->|Lỗi| I[Báo lỗi tại màn]
 ```
-
-### 6. Thử thanh toán ở bản dev
-
-**Tác nhân:** người kiểm thử. **Điểm vào:** nút thử thanh toán ở Tài khoản bản dev.
-
-1. Nhập số tiền → `POST /orders` trên server thử riêng → nhận đơn và cấu hình Checkout nếu server có trả.
-2. Có cấu hình → mở Checkout SDK. Kết quả tạo đơn hoặc sự kiện phương thức riêng có thể gọi `POST /orders/{id}/link`. Màn hỏi `GET /orders/{id}` theo chu kỳ khi chờ và khi quay lại app.
-3. Màn hiện dữ liệu chuyển khoản, trạng thái hoặc log theo kết quả. Thiếu URL server thử, thiếu cấu hình Checkout, lỗi mạng hoặc SDK đều có phản hồi tại màn. Nguồn: `src/features/development/pages/PaymentSandboxPage.tsx`, `src/features/development/services/paymentSandboxService.ts`.
-
-```mermaid
-flowchart TD
-    A[Nhập tiền và tạo đơn thử] --> B{Có cấu hình Checkout?}
-    B -->|Có| C[Mở Checkout và liên kết mã đơn]
-    B -->|Thiếu| D[Hiện thông tin đơn và log]
-    C --> E[Hỏi server thử và hiện trạng thái]
-    C -->|Lỗi SDK| F[Hiện lỗi]
-```
-
-**Ghi chú.** Route `/dev/payment-sandbox` chỉ được đăng ký khi `import.meta.env.DEV`. Cả ba API trên màn dùng server thử riêng qua `VITE_PAYMENT_SANDBOX_URL`. Căn cứ `src/routes/developmentRoutes.tsx:5`, `src/constants/env.ts:14` và `src/features/development/services/paymentSandboxService.ts:10`.
 
 ## Chỗ hở
 

@@ -134,14 +134,6 @@ function AccountPage() {
           </div>
         )}
 
-        {session && import.meta.env.DEV && (
-          <div className="block">
-            <Button fullWidth variant="secondary" size="large" onClick={() => navigate("/dev/payment-sandbox")}>
-              Thử thanh toán · bản dev
-            </Button>
-          </div>
-        )}
-
         <section className="block">
           <h2 className="block__title">Thông tin và hỗ trợ</h2>
           <ul className="list">

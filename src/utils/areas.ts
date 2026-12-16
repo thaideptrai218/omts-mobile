@@ -32,7 +32,5 @@ const PATH_AREAS: [string, AreaKey][] = [
 /** Khu vực của một đường dẫn. Màn không thuộc khu vực nào (hồ sơ, thông báo...) trả về undefined và dùng màu biển. */
 export function areaForPath(pathname: string): AreaKey | undefined {
   const found = PATH_AREAS.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`) || (prefix === "/manage/supplier" && pathname.startsWith(prefix)));
-  if (found) return found[1];
-  const feature = /^\/(?:feature|mock)\/([^/]+)/.exec(pathname)?.[1];
-  return feature && feature in FEATURE_AREA ? FEATURE_AREA[feature as FeatureKey] : undefined;
+  return found?.[1];
 }
