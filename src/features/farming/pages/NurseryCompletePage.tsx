@@ -29,8 +29,9 @@ import { useLoad } from "@/hooks/useLoad";
 import { date, parseNumber, todayIso } from "@/utils/format";
 
 /**
- * Hoàn tất ươm (NURSERY-03), mở từ kế hoạch Hoàn tất ươm (`?plan=<id>`): số mảnh sống sót đếm bằng mắt và ảnh. Ngày và đội lấy theo kế hoạch;
- * kế hoạch hoàn thành khi lưu. Còn người chưa chấm công ra thì chỉ Chủ HTX hoàn tất được, kèm lý do.
+ * Hoàn tất ươm (NURSERY-03), mở thẳng từ đợt ươm: ghi số mảnh sống sót đếm bằng mắt, ngày và ảnh, không cần kế hoạch hay nhân công.
+ * Kế hoạch Hoàn tất ươm lập từ trước vẫn mở được (`?plan=<id>`): ngày và đội theo kế hoạch, kế hoạch xong khi lưu; còn người chưa chấm công ra thì chỉ
+ * Chủ HTX hoàn tất được, kèm lý do.
  */
 export default function NurseryCompletePage() {
   const { id = "" } = useParams();
