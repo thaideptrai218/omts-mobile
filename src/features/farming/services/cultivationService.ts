@@ -52,8 +52,8 @@ export const oysterKinds = (current?: Pick<OysterKind, "id" | "name"> | null) =>
   });
 
 /**
- * Lối sửa kế hoạch của chu kỳ trên máy chủ (CYCLE-01.1): chu kỳ có loại hàu (hoặc đợt ươm, hoặc đang được chọn loại hàu) bắt buộc sản lượng mục tiêu và bỏ
- * qua lượng giống dự kiến; chu kỳ cũ không có loại hàu giữ cách sửa cũ, các ước tính để trống được.
+ * Lối sửa kế hoạch của chu kỳ trên máy chủ (CYCLE-01.1): chu kỳ có loại hàu (hoặc đợt ươm, hoặc đang được chọn loại hàu) bắt buộc sản lượng mục tiêu;
+ * chu kỳ cũ không có loại hàu giữ cách sửa cũ, sản lượng mục tiêu để trống được.
  */
 export const cycleHasKind = (cycle: CycleView | null, draft: CycleDraft) => !cycle || !!cycle.productId || !!cycle.nurseryBatchId || !!draft.productId;
 
@@ -63,10 +63,6 @@ export function cycleDraftError(draft: CycleDraft, cycle: CycleView | null): str
   if (!cycle && !draft.productId) return "Chọn loại hàu mà bè sẽ nuôi.";
   if (!draft.startDate) return "Chọn ngày bắt đầu nuôi.";
   if (draft.startDate > todayIso()) return "Ngày bắt đầu không được sau hôm nay.";
-  if (!withKind && draft.expectedSeedQuantity.trim()) {
-    const quantity = parseNumber(draft.expectedSeedQuantity);
-    if (quantity === null || quantity <= 0) return "Lượng giống dự kiến phải lớn hơn 0, hoặc để trống.";
-  }
   if (withKind || draft.targetYieldKg.trim()) {
     const kg = parseNumber(draft.targetYieldKg);
     if (kg === null || kg <= 0) return withKind ? "Nhập sản lượng mục tiêu (kg) lớn hơn 0." : "Sản lượng mục tiêu phải lớn hơn 0, hoặc để trống.";
@@ -89,22 +85,21 @@ function planPhoto(photo: Blob): Promise<Blob> {
 
 /**
  * CYCLE-01.0: bắt đầu chu kỳ "bè nuôi loại hàu nào từ ngày nào" (multipart): loại hàu và sản lượng mục tiêu bắt buộc; không chọn ngày thì bắt đầu hôm nay;
- * lượng giống dự kiến, ghi chú và 0 đến 3 ảnh kế hoạch không bắt buộc. Kế hoạch không còn ngày dự kiến thu hoạch.
+ * ghi chú và 0 đến 3 ảnh kế hoạch không bắt buộc. Kế hoạch không còn số mảnh giống dự kiến và ngày dự kiến thu hoạch.
  */
 export async function startCycle(raftId: string, draft: CycleDraft) {
   const form = new FormData();
   form.append("productId", draft.productId);
   form.append("targetYieldKg", formNumber(draft.targetYieldKg));
   if (draft.startDate) form.append("startDate", draft.startDate);
-  if (draft.expectedSeedQuantity.trim()) form.append("expectedSeedQuantity", formNumber(draft.expectedSeedQuantity));
   if (draft.note.trim()) form.append("note", draft.note.trim());
   for (const photo of draft.photos) appendPhoto(form, "photos", await planPhoto(photo));
   return api<CycleStarted>(`/api/rafts/${raftId}/cultivation-cycles`, { method: "POST", form });
 }
 
 /**
- * CYCLE-01.1. Chu kỳ có loại hàu: ngày bắt đầu, sản lượng mục tiêu, ghi chú (để trống là xóa) và, khi chưa có phiên thả giống, loại hàu; lượng giống
- * dự kiến không gửi vì máy chủ bỏ qua. Chu kỳ cũ không có loại hàu: ước tính để trống là xóa ước tính đó.
+ * CYCLE-01.1. Chu kỳ có loại hàu: ngày bắt đầu, sản lượng mục tiêu, ghi chú (để trống là xóa) và, khi chưa có phiên thả giống, loại hàu. Chu kỳ cũ không có
+ * loại hàu: sản lượng mục tiêu để trống là xóa nó, còn lượng giống dự kiến đã lưu được gửi lại nguyên vẹn.
  */
 export function editCycle(cycle: CycleView, draft: CycleDraft) {
   const withKind = cycleHasKind(cycle, draft);
@@ -118,7 +113,8 @@ export function editCycle(cycle: CycleView, draft: CycleDraft) {
       }
     : {
         startDate: draft.startDate || null,
-        expectedSeedQuantity: parseNumber(draft.expectedSeedQuantity),
+        // Chu kỳ cũ chưa có loại hàu: máy chủ vẫn đọc ước tính này, bỏ nó đi là xóa dữ liệu đã lưu nên gửi lại đúng giá trị đang có.
+        expectedSeedQuantity: cycle.expectedSeedQuantity,
         targetYieldKg: parseNumber(draft.targetYieldKg),
         rowVersion: cycle.rowVersion,
       };

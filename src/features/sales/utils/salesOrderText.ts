@@ -12,7 +12,7 @@ const STATUS_TEXT: Record<number, { text: string; tone: Tone }> = {
 };
 export const orderStatus = (statusId: number, fallback: string) => STATUS_TEXT[statusId] ?? { text: fallback, tone: "neutral" as Tone };
 
-export const SOURCE_TEXT: Record<OrderSource, string> = { App: "Ứng dụng", Phone: "Điện thoại", AtPort: "Tại cảng" };
+export const SOURCE_TEXT: Record<OrderSource, string> = { Web: "Trên web", App: "Ứng dụng", Phone: "Điện thoại", AtPort: "Tại cảng" };
 
 /** Kế hoạch thu hoạch đã hủy (`StatusIds.HarvestPlan.Cancelled`). */
 const PLAN_CANCELLED = 4205;

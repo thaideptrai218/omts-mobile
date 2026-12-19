@@ -73,7 +73,7 @@ export default function RaftCyclesPage() {
                     list.length ? (
                       <Rows>
                         {list.map((c) => (
-                          <Row key={c.id} title={`Từ ${date(c.startDate)}`} meta={c.closeDate ? `Đóng ${date(c.closeDate)}` : "Đang nuôi"}
+                          <Row key={c.id} title={`Từ ${date(c.startDate)}`} meta={c.closeDate ? `Đóng ${date(c.closeDate)}` : c.productName ? `Đang nuôi · ${c.productName}` : "Đang nuôi"}
                             badge={<CycleBadge cycle={c} />} onClick={() => navigate(`/manage/cycles/${c.id}`)} />
                         ))}
                       </Rows>

@@ -1,9 +1,8 @@
-import type { OrderDecisions, OrderDraft, OrderQuestion, OrderSource, SalesOrderView } from "@/features/sales/models/SalesOrder";
+import type { OrderDecisions, OrderDraft, OrderQuestion, SalesOrderView } from "@/features/sales/models/SalesOrder";
 import { useAtomValue } from "jotai";
 import { useRef, useState } from "react";
 import { Button, Icon, Input, useNavigate, useParams, useSnackbar } from "zmp-ui";
 
-import { Chips } from "@/components/Chips/Chips";
 import { ConfirmSheet } from "@/components/ConfirmSheet/ConfirmSheet";
 import { Empty } from "@/components/Empty/Empty";
 import { Facts } from "@/components/Facts/Facts";
@@ -21,7 +20,6 @@ import { createSalesOrder, getSalesOrder, listOrderProducts, updateSalesOrder } 
 import {
   buildOrderBody, draftOfOrder, MAX_ORDER_LINES, MAX_ORDER_NOTE, newOrderDraft, newOrderLine, NO_DECISIONS, orderDiscount, orderQuestion, orderTotals, validateOrder, withAnswer, withOrderProducts,
 } from "@/features/sales/utils/orderForm";
-import { SOURCE_TEXT } from "@/features/sales/utils/salesOrderText";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
@@ -30,7 +28,6 @@ import { newOperationId } from "@/utils/operationId";
 import "@/features/sales/styles/sales.scss";
 
 const TITLE = "Tạo đơn mới";
-const SOURCES: [OrderSource, string][] = [["Phone", SOURCE_TEXT.Phone], ["AtPort", SOURCE_TEXT.AtPort], ["App", SOURCE_TEXT.App]];
 
 /** Tạo đơn đặt hàng cho khách lẻ hoặc thay khách có hồ sơ (`/manage/sales-orders/new`), và sửa đơn còn mở (`/manage/sales-orders/:id/edit`), theo form "Đặt hàng" của bản web. */
 export default function SalesOrderFormPage() { return <SalesGate mode="orders"><Gate /></SalesGate>; }
@@ -65,7 +62,7 @@ function OrderForm({ order }: { order: SalesOrderView | null }) {
   const owner = !!useAtomValue(permissionsAtom)?.isCooperativeOwner;
   const products = useLoad(() => listOrderProducts().then((list) => withOrderProducts(list, order)), [order]);
   // Mã chống gửi trùng sống cùng form: gửi lại sau lỗi mạng thì máy chủ trả đơn đã lưu, không tạo đơn thứ hai.
-  const [draft, setDraft] = useState<OrderDraft>(() => (order ? draftOfOrder(order) : newOrderDraft(owner, newOperationId())));
+  const [draft, setDraft] = useState<OrderDraft>(() => (order ? draftOfOrder(order) : newOrderDraft(newOperationId())));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -75,8 +72,6 @@ function OrderForm({ order }: { order: SalesOrderView | null }) {
   const items = products.data ?? [];
   const totals = orderTotals(draft.lines, items, orderDiscount(draft.discount) ?? 0);
   const lockedCustomer = !!order && (order.advances.length > 0 || order.invoices.some((invoice) => invoice.statusId !== INVOICE_STATUS.cancelled));
-  // Đơn từ yêu cầu mua của thương lái luôn có nguồn Ứng dụng.
-  const choosesSource = owner && !order?.purchaseRequest;
 
   const save = async (decisions: OrderDecisions = NO_DECISIONS) => {
     if (lock.current) return;
@@ -133,14 +128,6 @@ function OrderForm({ order }: { order: SalesOrderView | null }) {
         <Section step={3} title="Hẹn lấy hàng và ghi chú">
           <div className="form card">
             <Input label="Hẹn lấy hàng (không bắt buộc)" type={"datetime-local" as never} value={draft.pickupAt} disabled={busy} onChange={(e) => set({ pickupAt: e.target.value })} />
-            {choosesSource ? (
-              <>
-                <p className="sales-filter-label">Nguồn đặt</p>
-                <Chips options={SOURCES} value={draft.source} onChange={(source) => { if (!busy) set({ source }); }} />
-              </>
-            ) : (
-              <p className="form__hint">Nguồn đặt: {SOURCE_TEXT[draft.source] ?? draft.source}.</p>
-            )}
             <NumberInput label="Giảm giá cả đơn (đồng, không bắt buộc)" value={draft.discount} disabled={busy} onChange={(discount) => set({ discount })}
               helperText={owner ? undefined : "Giảm giá cần Chủ HTX đồng ý."} />
             <Input.TextArea label="Ghi chú (không bắt buộc)" value={draft.note} maxLength={MAX_ORDER_NOTE} showCount disabled={busy} onChange={(e) => set({ note: e.target.value })} />

@@ -14,7 +14,7 @@ const oyster: OrderProduct = { id: "p1", code: "HAU-01", name: "Hàu sữa", uni
 const plain: OrderProduct = { id: "p2", code: "HAU-02", name: "Hàu thịt", unitPrice: 30_000, statusId: 101, units: [{ ...kg, salePrice: 30_000 }], salesVatPercent: null };
 const products = [oyster, plain];
 
-const draft = (patch: Partial<OrderDraft> = {}): OrderDraft => ({ ...newOrderDraft(true, "key-1"), customer: { id: "c1", code: "KH01", name: "Anh Tư", phone: null }, ...patch });
+const draft = (patch: Partial<OrderDraft> = {}): OrderDraft => ({ ...newOrderDraft("key-1"), customer: { id: "c1", code: "KH01", name: "Anh Tư", phone: null }, ...patch });
 const line = (product: OrderProduct, quantity: string, unitPrice?: string) => {
   const filled = withProduct(newOrderLine(), product);
   return { ...filled, quantity, unitPrice: unitPrice ?? filled.unitPrice };
@@ -118,9 +118,14 @@ describe("the body sent to the server", () => {
     ]);
   });
 
-  it("sends the customer chosen and a Zone Manager's order as taken at the port", () => {
-    const body = buildOrderBody({ ...draft({ lines: [line(plain, "1")] }), source: newOrderDraft(false, "k").source }, products, NO_DECISIONS);
-    expect(body).toMatchObject({ customerId: "c1", walkInCustomer: false, source: "AtPort", pickupAt: null, note: null });
+  it("sends the customer chosen and, for a new order, the phone source whoever makes it", () => {
+    const body = buildOrderBody(draft({ lines: [line(plain, "1")] }), products, NO_DECISIONS);
+    expect(body).toMatchObject({ customerId: "c1", walkInCustomer: false, source: "Phone", pickupAt: null, note: null });
+  });
+
+  it("sends the stored source of an order that is edited", () => {
+    const body = buildOrderBody({ ...draft({ lines: [line(plain, "1")] }), source: "Web" }, products, NO_DECISIONS);
+    expect(body).toMatchObject({ source: "Web" });
   });
 });
 
