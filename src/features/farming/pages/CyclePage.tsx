@@ -23,15 +23,15 @@ import "@/features/farming/styles/laneOptions.scss";
 
 type Mode = "view" | "edit" | "close";
 
-/** "đã có / dự kiến": số thật của chu kỳ cạnh ước tính của kế hoạch, hoặc "chưa đặt" khi không có ước tính. */
+/** "đã có (kế hoạch: dự kiến)": số thật của chu kỳ cạnh ước tính của kế hoạch, hoặc "chưa đặt" khi không có ước tính. */
 const versus = (actual: string, planned: string | null) => `${actual} (kế hoạch: ${planned ?? "chưa đặt"})`;
 
-/** "Hàu giống bản địa 3 cm · lô PN000013-1 · đợt ươm NU000007"; chu kỳ chưa thả giống thì không có. */
-function seedText(cycle: CycleView): string | null {
+/** Chu kỳ đang nuôi gì: loại hàu (chu kỳ cũ chưa có loại hàu thì tên giống), không nêu lô giống. Chưa thả giống: "Chưa thả giống", kèm loại hàu nếu có. */
+function farmingText(cycle: CycleView, seeded: boolean): string {
   const names = [...new Set(cycle.seedItemNames ?? [])];
-  const name = names.length > 1 ? names.join(" + ") : cycle.seedItemName ?? cycle.seedLot?.itemName ?? names[0] ?? null;
-  const parts = [name, cycle.seedLot ? `lô ${cycle.seedLot.code}` : null, cycle.nurseryCode ? `đợt ươm ${cycle.nurseryCode}` : null].filter(Boolean);
-  return parts.length ? parts.join(" · ") : null;
+  const kind = cycle.productName ?? null;
+  if (!seeded) return kind ? `Loại hàu: ${kind} · Chưa thả giống` : "Chưa thả giống";
+  return kind ?? (names.length > 1 ? names.join(" + ") : cycle.seedItemName ?? names[0] ?? "Chưa xác định giống");
 }
 
 /** Tổng kết chu kỳ (BR-CYCLE-06) dạng các dòng thông tin. */
@@ -40,7 +40,7 @@ function summaryFacts(s: CycleSummary): [string, ReactNode][] {
   return [
     ["Tính đến ngày", date(s.asOf)],
     ["Số ngày nuôi", num(s.daysOfFarming, "ngày")],
-    ["Giống đã thả", versus(`${num(s.seedHung, unit)} trong ${num(s.seedingSessionCount, "phiên")}`, s.expectedSeedQuantity === null ? null : num(s.expectedSeedQuantity, unit))],
+    ["Giống đã thả", `${num(s.seedHung, unit)} trong ${num(s.seedingSessionCount, "phiên")}`],
     ["Đã thu hoạch", versus(`khoảng ${num(s.kgHarvested, "kg")} trong ${num(s.harvestLotCount, "lô")}`, s.targetYieldKg === null ? null : num(s.targetYieldKg, "kg"))],
     ["Số lồng đã thu", s.harvestedCages ? num(s.harvestedCages, "lồng") : null],
     ["Lần thu cuối", s.lastHarvestDate ? date(s.lastHarvestDate) : "Chưa thu"],
@@ -159,8 +159,7 @@ export default function CyclePage() {
             <>
               <Facts items={[
                 ["Trạng thái", <CycleBadge key="status" cycle={cycle} />],
-                ["Giống đang nuôi", seedText(cycle)],
-                ["Loại hàu nuôi", cycle.productName],
+                [cycle.closeDate ? "Đã nuôi" : "Đang nuôi", farmingText(cycle, summary.seedingSessionCount > 0)],
                 ["Bắt đầu nuôi", date(cycle.startDate)],
                 ["Ngày đóng", cycle.closeDate ? date(cycle.closeDate) : null],
                 ["Thả giống xong", cycle.seedingCompletedOn ? date(cycle.seedingCompletedOn) : "Chưa đánh dấu"],

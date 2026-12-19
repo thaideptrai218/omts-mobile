@@ -23,7 +23,7 @@ export type LotOrderRefs = {
 };
 
 /** Nguồn đặt của đơn: khách đặt qua ứng dụng, gọi điện, hoặc đến tận cảng. */
-export type OrderSource = "App" | "Phone" | "AtPort";
+export type OrderSource = "Web" | "App" | "Phone" | "AtPort";
 
 /** Lọc danh sách đơn: đang mở là Phiếu tạm và Đang giao. */
 export type SalesOrderFilter = "open" | "completed" | "cancelled" | "all";

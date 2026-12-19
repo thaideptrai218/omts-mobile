@@ -34,7 +34,7 @@ function goalOf(search: string): Goal {
 /** Dòng mô tả chu kỳ của bè: đang nuôi từ ngày nào, hoặc chu kỳ gần nhất đóng ngày nào. */
 function cycleMeta(item: ZoneCycleItem): string {
   const lanes = num(item.laneCount, "luống");
-  if (item.cycle?.statusId === CYCLE_STATUS.open) return `${lanes} · nuôi từ ${date(item.cycle.startDate)}`;
+  if (item.cycle?.statusId === CYCLE_STATUS.open) return `${lanes} · nuôi từ ${date(item.cycle.startDate)}${item.cycle.productName ? ` · ${item.cycle.productName}` : ""}`;
   if (item.lastCloseDate) return `${lanes} · chu kỳ trước đóng ${date(item.lastCloseDate)}`;
   return `${lanes} · chưa có chu kỳ`;
 }

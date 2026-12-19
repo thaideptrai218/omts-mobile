@@ -1,4 +1,4 @@
-import type { OrderDecisions, OrderDraft, OrderDraftLine, OrderQuestion, OrderSource, SalesOrderView, SaveSalesOrder } from "@/features/sales/models/SalesOrder";
+import type { OrderDecisions, OrderDraft, OrderDraftLine, OrderQuestion, SalesOrderView, SaveSalesOrder } from "@/features/sales/models/SalesOrder";
 import type { OrderProduct, OrderProductUnit } from "@/features/sales/models/SalesProduct";
 import { ApiError } from "@/services/errors";
 import { fromLocalInput, money, num, parseNumber, toLocalInput } from "@/utils/format";
@@ -15,11 +15,10 @@ export const MAX_ORDER_NOTE = 1000;
 let lineKey = 0;
 export const newOrderLine = (): OrderDraftLine => ({ key: ++lineKey, productId: "", unitId: "", quantity: "", unitPrice: "" });
 
-/** Form trống. Chủ HTX chọn nguồn đặt (mặc định Điện thoại như bản web); người khác chỉ lập đơn tại cảng. */
-export const newOrderDraft = (owner: boolean, deduplicationKey: string): OrderDraft => ({
-  walkIn: false, customer: null, lines: [newOrderLine()], pickupAt: "", source: defaultSource(owner), discount: "", note: "", deduplicationKey,
+/** Form trống. Không ai chọn nguồn đặt: đơn lập trên Mini App đến qua Zalo nên là Điện thoại; đơn đã lưu giữ nguồn của nó. */
+export const newOrderDraft = (deduplicationKey: string): OrderDraft => ({
+  walkIn: false, customer: null, lines: [newOrderLine()], pickupAt: "", source: "Phone", discount: "", note: "", deduplicationKey,
 });
-export const defaultSource = (owner: boolean): OrderSource => (owner ? "Phone" : "AtPort");
 
 /** Form sửa một đơn đã lưu: các dòng giữ số đã giao, ghi chú và thuế suất của mình. */
 export const draftOfOrder = (order: SalesOrderView): OrderDraft => ({

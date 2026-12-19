@@ -20,18 +20,17 @@ export function cycleDraftOf(cycle?: CycleView): CycleDraft {
     ? {
         productId: cycle.productId ?? "",
         startDate: cycle.startDate,
-        expectedSeedQuantity: decimalText(cycle.expectedSeedQuantity),
         targetYieldKg: decimalText(cycle.targetYieldKg),
         note: cycle.note ?? "",
         photos: [],
       }
-    : { productId: "", startDate: todayIso(), expectedSeedQuantity: "", targetYieldKg: "", note: "", photos: [] };
+    : { productId: "", startDate: todayIso(), targetYieldKg: "", note: "", photos: [] };
 }
 
 /**
  * Kế hoạch của chu kỳ (CYCLE-01): bè nuôi loại hàu nào từ ngày nào, với sản lượng mục tiêu. Bắt đầu chu kỳ (`cycle` null): loại hàu và sản lượng mục tiêu bắt buộc,
- * số mảnh giống dự kiến, ghi chú và 0 đến 3 ảnh kế hoạch không bắt buộc. Sửa chu kỳ có loại hàu: loại hàu đổi được tới khi có phiên thả giống đầu tiên, không còn
- * lượng giống dự kiến (máy chủ bỏ qua). Chu kỳ cũ không có loại hàu giữ các ước tính không bắt buộc. Không còn ngày dự kiến thu hoạch.
+ * ghi chú và 0 đến 3 ảnh kế hoạch không bắt buộc. Sửa chu kỳ có loại hàu: loại hàu đổi được tới khi có phiên thả giống đầu tiên. Chu kỳ cũ không có loại hàu
+ * giữ sản lượng mục tiêu không bắt buộc. Không còn số mảnh giống dự kiến và không còn ngày dự kiến thu hoạch.
  */
 export function CycleForm({ cycle, draft, error, busy, onChange }: {
   cycle: CycleView | null;
@@ -71,10 +70,6 @@ export function CycleForm({ cycle, draft, error, busy, onChange }: {
       <DateField label="Ngày bắt đầu nuôi" value={draft.startDate || null} onChange={(startDate) => set({ startDate })} disabled={busy} />
       <NumberInput label={withKind ? "Sản lượng mục tiêu (kg, bắt buộc)" : "Sản lượng mục tiêu (kg, không bắt buộc)"} decimal value={draft.targetYieldKg} disabled={busy}
         helperText="Tổng sản lượng dự kiến thu về của chu kỳ." onChange={(targetYieldKg) => set({ targetYieldKg })} />
-      {(!cycle || !withKind) && (
-        <NumberInput label={cycle ? "Lượng giống dự kiến thả (không bắt buộc)" : "Số mảnh giống dự kiến (không bắt buộc)"} decimal value={draft.expectedSeedQuantity} disabled={busy}
-          onChange={(expectedSeedQuantity) => set({ expectedSeedQuantity })} />
-      )}
       {(!cycle || withKind) && (
         <Input.TextArea label="Ghi chú (không bắt buộc)" value={draft.note} maxLength={CULTIVATION_LIMITS.cycleNote} showCount disabled={busy}
           onChange={(e) => set({ note: e.target.value })} />

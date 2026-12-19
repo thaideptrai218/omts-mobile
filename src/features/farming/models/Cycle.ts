@@ -10,6 +10,8 @@ export type CycleListItem = {
   rowVersion: string;
   /** Chu kỳ đã đóng sớm (BR-CYCLE-07). */
   closedEarly: boolean;
+  /** Loại hàu chu kỳ nuôi; không có với chu kỳ cũ chưa có loại hàu và với backend cũ. */
+  productName?: string | null;
 };
 
 /** Một bè trên màn Chu kỳ nuôi của vùng (SCR-CYCLE-01): các nút chỉ bật khi backend sẽ nhận. */
@@ -35,6 +37,7 @@ export type CycleView = {
   raftCode: string;
   startDate: string;
   closeDate: string | null;
+  /** Không còn nhập trên app; chỉ gửi lại nguyên vẹn khi sửa chu kỳ cũ chưa có loại hàu, để không xóa dữ liệu đã lưu. */
   expectedSeedQuantity: number | null;
   targetYieldKg: number | null;
   /** Ngày đánh dấu thả giống xong. */
@@ -52,16 +55,14 @@ export type CycleView = {
   rowVersion: string;
   /** Ghi chú của kế hoạch (tối đa 1000 ký tự). */
   note: string | null;
-  /** Loại hàu (sản phẩm) chu kỳ nuôi; null với chu kỳ cũ chưa có loại hàu. Có loại hàu thì sản lượng mục tiêu bắt buộc và không còn lượng giống dự kiến. */
+  /** Loại hàu (sản phẩm) chu kỳ nuôi; null với chu kỳ cũ chưa có loại hàu. Có loại hàu thì sản lượng mục tiêu bắt buộc. */
   productId: string | null;
   productName: string | null;
   /** Chu kỳ đang mở và chưa có phiên thả giống: còn đổi được loại hàu. */
   canChangeProduct: boolean;
   /** Đợt ươm chu kỳ cũ gắn vào (bản trước 13/11/2026): phiên thả giống lấy giống từ đợt này, không chọn lô giống. */
   nurseryBatchId: string | null;
-  nurseryCode: string | null;
-  /** Giống đang nuôi: lô giống và tên giống của các phiên thả; chu kỳ cũ thả nhiều giống thì `seedItemNames` có từ hai tên. Backend cũ không gửi. */
-  seedLot?: { code: string; itemName: string | null } | null;
+  /** Tên giống của các phiên thả, dùng khi chu kỳ chưa có loại hàu; chu kỳ cũ thả nhiều giống thì `seedItemNames` có từ hai tên. Backend cũ không gửi. */
   seedItemName?: string | null;
   seedItemNames?: string[] | null;
 };
@@ -90,7 +91,6 @@ export type CycleSummary = {
   kgHarvested: number;
   lastHarvestDate: string | null;
   daysOfFarming: number;
-  expectedSeedQuantity: number | null;
   targetYieldKg: number | null;
   closedEarly: boolean;
   earlyReason: EarlyCloseReason | null;
@@ -128,7 +128,6 @@ export type CycleClosed = { cycle: CycleView; summary: CycleSummary };
 export type CycleDraft = {
   productId: string;
   startDate: string;
-  expectedSeedQuantity: string;
   targetYieldKg: string;
   note: string;
   photos: Blob[];
