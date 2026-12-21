@@ -32,7 +32,8 @@ const MAX_PEOPLE = 500;
 const at = (day: string, time: string) => (time ? `${day}T${time}:00+07:00` : null);
 /** Ngày làm thu hoạch không được sau ngày này: ngày nhận đang áp dụng, và ngày của điều chỉnh đang chờ thương lái trả lời. */
 const pickupOf = (request: PurchaseRequest) => lastHarvestDay(request);
-const ACTIONS: [NurseryAction, string][] = [["Start", NURSERY_ACTION_TEXT.Start], ["Care", NURSERY_ACTION_TEXT.Care], ["Complete", NURSERY_ACTION_TEXT.Complete]];
+/** Việc ươm lập kế hoạch được; Hoàn tất ươm ghi thẳng ở đợt ươm nên không lập kế hoạch mới. */
+const ACTIONS: [NurseryAction, string][] = [["Start", NURSERY_ACTION_TEXT.Start], ["Care", NURSERY_ACTION_TEXT.Care]];
 
 /**
  * Tạo kế hoạch ngày làm (LABOR-17): Thả giống (một bè), Ươm giống (một vùng), Việc khác (một loại công việc trong danh mục, ở một vùng, có thể

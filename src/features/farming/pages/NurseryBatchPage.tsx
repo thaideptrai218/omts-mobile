@@ -1,4 +1,3 @@
-import type { NurseryBatch } from "@/features/farming/models/Nursery";
 import { useState } from "react";
 import { Button, useNavigate, useParams } from "zmp-ui";
 
@@ -16,12 +15,10 @@ import { Section } from "@/components/Section/Section";
 import { RecordHistory } from "@/features/farming/components/RecordHistory/RecordHistory";
 import { cancelNursery, closeNursery, correctSurvivors, getNurseryBatch } from "@/features/farming/services/nurseryService";
 import { lossText, NURSERY_LIMITS, NURSERY_STATUS, nurseryStatus, pieces, survivorsError } from "@/features/farming/utils/nurseryText";
-import { workDayPlans } from "@/features/workforce/services/workDayPlanService";
-import { isOpenPlan, shiftDay, workPlansPath } from "@/features/workforce/utils/workPlanText";
 import { useAction } from "@/hooks/useAction";
 import { useBusinessPermission } from "@/hooks/useBusinessPermission";
 import { useLoad } from "@/hooks/useLoad";
-import { date, num, todayIso } from "@/utils/format";
+import { date, num } from "@/utils/format";
 
 type Ask = "cancel" | "close" | "survivors";
 
@@ -38,15 +35,6 @@ export default function NurseryBatchPage() {
   const [survivors, setSurvivors] = useState("");
   const [survivorsProblem, setSurvivorsProblem] = useState("");
   const batch = loaded.data;
-
-  /** Hoàn tất ươm ghi từ kế hoạch Hoàn tất ươm của đợt này: có sẵn thì mở kế hoạch, chưa có thì mở form tạo, điền sẵn vùng và đợt ươm. */
-  const complete = async (b: NurseryBatch) => {
-    const today = todayIso();
-    const plans = await run(() => workDayPlans(shiftDay(today, -30), shiftDay(today, 30)));
-    if (!plans) return;
-    const plan = plans.find((p) => p.kind === "Nursery" && p.nurseryAction === "Complete" && p.nurseryBatch?.id === b.id && isOpenPlan(p));
-    navigate(plan ? workPlansPath(plan.workDate, plan.id) : `/manage/work-plans?create=Nursery&action=Complete&zone=${b.zoneId}&batch=${b.id}`);
-  };
 
   const withReason = async (reason: string): Promise<boolean> => {
     if (!batch || !ask) return false;
@@ -109,7 +97,7 @@ export default function NurseryBatchPage() {
           {b.startPhotos.length > 0 && <Section title="Ảnh bắt đầu ươm"><PhotoGrid photos={b.startPhotos} alt="Ảnh bắt đầu ươm" /></Section>}
           {b.completionPhotos.length > 0 && <Section title="Ảnh hoàn tất ươm"><PhotoGrid photos={b.completionPhotos} alt="Ảnh hoàn tất ươm" /></Section>}
           <div className="button-stack">
-            {b.canComplete && <Button fullWidth size="large" disabled={busy} loading={busy} onClick={() => void complete(b)}>Hoàn tất ươm</Button>}
+            {b.canComplete && <Button fullWidth size="large" disabled={busy} onClick={() => navigate(`/manage/nursery/${b.id}/complete`)}>Hoàn tất ươm</Button>}
             {ready && can("WORK_ASSIGNMENTS", "Create", b.zoneId) && <Button fullWidth size="large" disabled={busy}
               onClick={() => navigate(`/manage/work-plans?create=Seeding&zone=${b.zoneId}&batch=${b.id}`)}>Thả giống từ đợt này</Button>}
             {b.canEdit && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => navigate(`/manage/nursery/${b.id}/edit`)}>Sửa đợt ươm</Button>}
