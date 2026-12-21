@@ -1,4 +1,4 @@
-import type { EmployeeType, EmployeeView, EmployeeForm as Form, SaveEmployee } from "@/features/organization/models/Employee";
+import type { EmployeeGender, EmployeeType, EmployeeView, EmployeeForm as Form, SaveEmployee } from "@/features/organization/models/Employee";
 import type { ZoneLookupItem } from "@/features/organization/models/OrganizationZone";
 import { useEffect, useState } from "react";
 import { Button, Input, Select, useNavigate, useParams } from "zmp-ui";
@@ -25,6 +25,9 @@ function formFrom(e: EmployeeView | null): Form {
     employeeTypeFrom: todayIso(),
     phoneNumber: e?.phoneNumber ?? "",
     birthday: e?.birthday ?? null,
+    gender: e?.gender ?? null,
+    idNumber: e?.idNumber ?? "",
+    startDate: e?.startDate ?? null,
     address: e?.address ?? "",
     area: e?.area ?? "",
     ward: e?.ward ?? "",
@@ -43,6 +46,11 @@ const EMPLOYEE_TYPES: [EmployeeType, string][] = [
   ["SeasonalWorker", "Lao động thời vụ"],
   ["Staff", "Nhân viên"],
 ];
+
+const GENDERS: [EmployeeGender, string][] = [["Male", "Nam"], ["Female", "Nữ"], ["Other", "Khác"]];
+
+/** Số CMND 9 số hoặc CCCD 12 số (`EmployeeInput`). */
+const ID_NUMBER = /^(\d{9}|\d{12})$/;
 
 /** Khu vực (tỉnh) và phường/xã tối đa 100 ký tự (`EmployeeInput`). */
 const PLACE_MAX_LENGTH = 100;
@@ -124,6 +132,15 @@ function EmployeeForm({ title, employee, zones, onSaved }: { title: string; empl
       setError(MESSAGES.MSG01("Vùng làm việc"));
       return;
     }
+    const idNumber = form.idNumber.trim();
+    if (idNumber && !ID_NUMBER.test(idNumber)) {
+      setError("Số CCCD gồm 12 chữ số (CMND cũ 9 chữ số).");
+      return;
+    }
+    if (form.startDate && form.startDate > todayIso()) {
+      setError("Ngày vào làm không được sau hôm nay.");
+      return;
+    }
     const hasBank = form.bankName.trim() || form.accountNumber.trim() || form.accountHolderName.trim();
     // Mã tỉnh, phường/xã chọn trên web: gửi lại khi chữ chưa đổi (backend lấy lại tên theo mã); đã gõ chữ khác thì bỏ mã để
     // backend giữ chữ mới. Phường/xã chỉ giữ mã khi tỉnh cũng giữ mã.
@@ -133,6 +150,10 @@ function EmployeeForm({ title, employee, zones, onSaved }: { title: string; empl
       fullName: form.fullName.trim(),
       phoneNumber: opt(form.phoneNumber),
       birthday: form.birthday,
+      gender: form.gender,
+      // Xóa trắng ô thì gửi chuỗi rỗng để backend xóa số cũ; null là giữ số cũ.
+      idNumber: idNumber || (employee?.idNumber ? "" : null),
+      startDate: form.startDate,
       address: opt(form.address),
       area: opt(form.area),
       ward: opt(form.ward),
@@ -204,6 +225,13 @@ function EmployeeForm({ title, employee, zones, onSaved }: { title: string; empl
             helperText="Số Zalo của nhân viên, dùng để liên kết tài khoản."
           />
           <DateField label="Ngày sinh" value={form.birthday} onChange={set("birthday")} disabled={busy} startYear={1940} endYear={new Date().getFullYear()} />
+          <Select label="Giới tính" placeholder="Chọn giới tính" value={form.gender ?? undefined} onChange={(v) => set("gender")(String(v) as EmployeeGender)} closeOnSelect disabled={busy}>
+            {GENDERS.map(([key, label]) => (
+              <Select.Option key={key} value={key} title={label} />
+            ))}
+          </Select>
+          <Input label="Số CCCD" value={form.idNumber} onChange={text("idNumber")} inputMode="numeric" maxLength={12} disabled={busy} />
+          <DateField label="Ngày vào làm" value={form.startDate} onChange={set("startDate")} disabled={busy} />
         </div>
       </Section>
       <Section step={2} title="Địa chỉ và vùng làm việc">

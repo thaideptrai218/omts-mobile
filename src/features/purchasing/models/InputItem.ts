@@ -84,6 +84,8 @@ export type SaveInputItem = {
   costPrice: number | null;
   productId: string | null;
   maturityDays: number | null;
+  /** Thuế suất đang dùng của HTX; null thì giữ thuế suất cũ, vật tư mới nhận thuế suất mặc định. Con giống luôn không chịu thuế. */
+  purchaseVatRateId: string | null;
   rowVersion?: string | null;
 };
 

@@ -1,4 +1,5 @@
 import type { AttendanceRoundingUnit, AttendanceSettingsVersion, AttendanceTier } from "@/features/workforce/models/Attendance";
+import type { JobPlanKind } from "@/features/workforce/models/Job";
 import { useEffect, useState } from "react";
 import { Button, Input, Select } from "zmp-ui";
 import FormError from "@/components/FormError/FormError";
@@ -24,6 +25,11 @@ import "@/features/workforce/styles/workforce.scss";
 
 const ROUNDING: [AttendanceRoundingUnit, string][] = [["None", "Không làm tròn"], ["Minutes15", "15 phút"], ["Minutes30", "30 phút"], ["Hour1", "1 giờ"]];
 const JOB_IN_USE = 101;
+/** Backend nhận tiền công là số nguyên từ 1 tới mức này (`JobTypeFields`). */
+const MAX_RATE = 999_999_999;
+const isRate = (value: number | null): value is number => value !== null && Number.isInteger(value) && value > 0 && value <= MAX_RATE;
+const PLAN_KINDS: [JobPlanKind, string][] = [["Harvest", "Kế hoạch thu hoạch"], ["Nursery", "Kế hoạch ươm giống"], ["Seeding", "Kế hoạch thả giống"]];
+const planKindText = (kind: JobPlanKind) => PLAN_KINDS.find(k => k[0] === kind)?.[1] ?? kind;
 const roundingText = (unit: AttendanceRoundingUnit) => unit === "None" ? "Không làm tròn" : `Làm tròn xuống ${ROUNDING.find(r => r[0] === unit)?.[1] ?? unit}`;
 const breakText = (v: Pick<AttendanceSettingsVersion, "breakStart" | "breakEnd">) =>
   v.breakStart ? `Nghỉ ${v.breakStart.slice(0, 5)} – ${v.breakEnd?.slice(0, 5) ?? "—"}` : "Không trừ giờ nghỉ";
@@ -46,6 +52,8 @@ function SettingsContent() {
   const jobs = useLoad(jobTypes, []);
   const [name, setName] = useState("");
   const [rate, setRate] = useState("");
+  const [shiftRate, setShiftRate] = useState("");
+  const [planKind, setPlanKind] = useState<JobPlanKind | "">("");
   const [rateFrom, setRateFrom] = useState(todayIso);
   const [effective, setEffective] = useState(todayIso);
   const [breakFrom, setBreakFrom] = useState("");
@@ -75,7 +83,9 @@ function SettingsContent() {
     try { await fn(); setSuccess(message); await Promise.all([settings.reload(), jobs.reload()]); }
     catch (e) {
       // MSG-GEN-02 (mã cũ MSG03): tên loại việc đã có, không phân biệt chữ hoa, chữ thường (BR-LABOR-12).
-      setError(where === "job" && (isApiError(e, "MSG03") || isApiError(e, "MSG-GEN-02")) ? "Đã có loại việc trùng tên này." : errorText(e));
+      const taken = where === "job" && (isApiError(e, "MSG03") || isApiError(e, "MSG-GEN-02"));
+      // Mỗi loại kế hoạch chỉ có một loại việc đang dùng: backend trả cùng mã, kèm trường PlanKind.
+      setError(!taken ? errorText(e) : e.details.field === "PlanKind" ? "Đã có loại việc khác đang dùng cho loại kế hoạch này." : "Đã có loại việc trùng tên này.");
       if (isApiError(e, "MSG06")) void settings.reload();
     } finally { setBusy(false); }
   };
@@ -83,11 +93,16 @@ function SettingsContent() {
   const result = (where: "job" | "settings") => place === where && <><FormError text={error} />{success && <p className="status-note" role="status">{success}</p>}</>;
   const addJob = () => {
     const hourly = parseNumber(rate);
-    if (!name.trim() || hourly === null || hourly <= 0 || !Number.isInteger(hourly) || !rateFrom) {
+    if (!name.trim() || !isRate(hourly) || !rateFrom) {
       fail("job", "Nhập tên loại việc, tiền công mỗi giờ (số nguyên lớn hơn 0) và ngày áp dụng.");
       return;
     }
-    void run("job", "Đã thêm loại việc.", async () => { await addJobType({ name: name.trim(), hourlyRate: hourly, effectiveFrom: rateFrom }); setName(""); setRate(""); });
+    const shift = shiftRate.trim() ? parseNumber(shiftRate) : undefined;
+    if (shift !== undefined && !isRate(shift)) { fail("job", "Tiền công mỗi công phải là số nguyên lớn hơn 0, hoặc để trống."); return; }
+    void run("job", "Đã thêm loại việc.", async () => { 
+      await addJobType({ name: name.trim(), hourlyRate: hourly, effectiveFrom: rateFrom, ...(shift !== undefined ? { shiftRate: shift } : {}), ...(planKind ? { planKind } : {}) });
+      setName(""); setRate(""); setShiftRate(""); setPlanKind("");
+    });
   };
   // Hỏi lại (MSG-LABOR-35) trước khi lưu; server kiểm tra giờ nghỉ, ngày áp dụng và kỳ lương đã chốt.
   const ask = () => {
@@ -117,8 +132,11 @@ function SettingsContent() {
       <Loadable data={jobs.data} error={jobs.error} reload={() => void jobs.reload()}>{data => data.items.length ? <>
         <Rows>{data.items.map(j => {
           const shown = j.currentRate ?? j.otherRates[0] ?? null;
+          const shift = j.currentShiftRate ?? j.otherShiftRates?.[0] ?? null;
+          const hourlyText = shown ? `${money(shown.hourlyRate)} mỗi giờ, ${j.currentRate ? "từ" : "sẽ áp dụng từ"} ${date(shown.effectiveFrom)}` : "Chưa có tiền công";
+          const shiftText = shift ? `${money(shift.shiftRate)} mỗi công, ${j.currentShiftRate ? "từ" : "sẽ áp dụng từ"} ${date(shift.effectiveFrom)}` : null;
           return <Row key={j.id} title={j.name}
-            meta={shown ? `${money(shown.hourlyRate)} mỗi giờ, ${j.currentRate ? "từ" : "sẽ áp dụng từ"} ${date(shown.effectiveFrom)}` : "Chưa có tiền công"}
+            meta={[hourlyText, shiftText, j.planKind ? planKindText(j.planKind) : null].filter(Boolean).join(" · ")}
             badge={<Badge text={j.statusId === JOB_IN_USE ? "Đang dùng" : "Ngừng dùng"} tone={j.statusId === JOB_IN_USE ? "success" : "neutral"} />} />;
         })}</Rows>
         {data.total > data.items.length && <p className="form__hint">Đang hiện {data.items.length} trên {data.total} loại việc.</p>}
@@ -126,6 +144,11 @@ function SettingsContent() {
       <div className="card form">
         <Input label="Tên loại việc mới (bắt buộc)" value={name} disabled={busy} maxLength={100} onChange={e => setName(e.target.value)} />
         <Input label="Tiền công mỗi giờ, đồng (bắt buộc)" placeholder="Ví dụ: 40.000" inputMode="numeric" value={rate} disabled={busy} maxLength={15} onChange={e => setRate(e.target.value)} />
+        <Input label="Tiền công mỗi công, đồng (không bắt buộc)" placeholder="Ví dụ: 150.000" inputMode="numeric" value={shiftRate} disabled={busy} maxLength={15} onChange={e => setShiftRate(e.target.value)} />
+        <Select label="Dùng cho kế hoạch" value={planKind || "none"} disabled={busy} onChange={v => setPlanKind(v === "none" ? "" : String(v) as JobPlanKind)} closeOnSelect>
+          <Select.Option value="none" title="Việc khác, không gắn kế hoạch" />
+          {PLAN_KINDS.map(([value, title]) => <Select.Option key={value} value={value} title={title} />)}
+        </Select>
         <DateField label="Áp dụng tiền công từ ngày (bắt buộc)" value={rateFrom} onChange={setRateFrom} />
         <Button size="large" fullWidth disabled={busy} loading={busy && place === "job"} onClick={addJob}>Thêm loại việc</Button>
         {result("job")}

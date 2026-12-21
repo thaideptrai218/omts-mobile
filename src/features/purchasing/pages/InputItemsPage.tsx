@@ -20,6 +20,7 @@ import {
   createInputItem,
   listInputItems,
   listSeedProducts,
+  listVatRates,
   setInputItemInUse,
   STATUS_IN_USE,
   updateInputItem,
@@ -145,12 +146,19 @@ function ItemForm({
   const [description, setDescription] = useState(existing?.description ?? "");
   const [productId, setProductId] = useState(existing?.productId ?? "");
   const [maturityDays, setMaturityDays] = useState(existing?.maturityDays != null ? String(existing.maturityDays) : "");
+  const savedVatId = existing && existing.group !== "Seed" ? existing.purchaseVatRateId : null;
+  const [vatRateId, setVatRateId] = useState(savedVatId ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const locked = Boolean(existing?.isUsed);
   const seed = group === "Seed";
   // Loại hàu chỉ cần khi là con giống: tải khi chọn nhóm Con giống.
   const products = useLoad(() => (seed ? listSeedProducts() : Promise.resolve([])), [seed]);
+  // Con giống luôn không chịu thuế nên chỉ vật tư và hàng khác mới chọn thuế suất.
+  const vatRates = useLoad(() => (seed ? Promise.resolve([]) : listVatRates()), [seed]);
+  const shownVat = vatRateId || vatRates.data?.find((r) => r.isDefault)?.id;
+  // Thuế suất đang gắn mà đã ngừng dùng: vẫn hiện để ô chọn không trống, và không gửi lại vì backend từ chối thuế suất đã ngừng.
+  const keptVatId = !seed && savedVatId && vatRates.data && !vatRates.data.some((r) => r.id === savedVatId) ? savedVatId : null;
   // Loại hàu đang gắn mà đã ngừng dùng: vẫn hiện để ô chọn không trống; lưu thì backend báo để chọn loại khác.
   const keptProduct =
     existing?.product && products.data && !products.data.some((p) => p.id === existing.product?.id) ? existing.product : null;
@@ -192,6 +200,7 @@ function ItemForm({
       costPrice: existing?.costPrice ?? null,
       productId: seed ? productId : null,
       maturityDays: days,
+      purchaseVatRateId: seed || !vatRateId || vatRateId === savedVatId ? null : vatRateId,
       rowVersion: existing?.rowVersion,
     };
     void submit(() => (existing ? updateInputItem(existing.id, body) : createInputItem(body)));
@@ -210,6 +219,17 @@ function ItemForm({
         ))}
       </Select>
       <Input label="Đơn vị (bắt buộc)" helperText="Ví dụ: cái, cuộn, kg…" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={50} disabled={busy || locked} />
+      {!seed && (vatRates.error ? (
+        <p className="form__hint">Chưa tải được danh sách thuế suất. Vẫn lưu được: vật tư giữ thuế suất đang có, vật tư mới nhận thuế suất mặc định.</p>
+      ) : (
+        <Select label="Thuế GTGT mua vào" helperText="Dòng mới của phiếu nhập lấy thuế suất này." placeholder={vatRates.data ? "Chọn thuế suất" : "Đang tải thuế suất…"}
+          value={shownVat} onChange={(v) => setVatRateId(String(v ?? ""))} closeOnSelect disabled={busy || !vatRates.data}>
+          {keptVatId && <Select.Option value={keptVatId} title={`${existing?.purchaseVatRateName ?? "Thuế suất cũ"} (ngừng dùng)`} />}
+          {(vatRates.data ?? []).map((r) => (
+            <Select.Option key={r.id} value={r.id} title={r.name} />
+          ))}
+        </Select>
+      ))}
       {seed && (
         <>
           {products.error ? (

@@ -168,7 +168,7 @@ export function seedingDraftError(draft: SeedingDraft, opts: SeedingDraftContext
  * Máy chủ nhận phiên thả giống dạng multipart: mỗi luống một trường `laneNumbers`, phần trăm từng luống trong một trường `lanePercents` (JSON, các luống đã nhập;
  * luống để trống khi sửa phiên thì giữ phần cũ). Giống lấy từ đợt ươm thì không gửi `seedLotId`: máy chủ dùng lô của đợt ươm, lô khác bị từ chối (PLAN_MISMATCH).
  */
-function seedingForm(draft: SeedingDraft) {
+function seedingForm(draft: SeedingDraft, overPlanReason: string | null) {
   const form = new FormData();
   form.append("seedingDate", draft.seedingDate);
   if (draft.seedLotId) form.append("seedLotId", draft.seedLotId);
@@ -176,24 +176,28 @@ function seedingForm(draft: SeedingDraft) {
   const typed = draft.laneNumbers.filter((n) => (draft.percents[n] ?? "").trim());
   if (typed.length) form.append("lanePercents", lanePercentsJson(typed, draft.percents));
   form.append("quantity", formNumber(draft.quantity));
+  if (overPlanReason !== null) {
+    form.append("confirmOverPlan", "true");
+    form.append("overPlanReason", overPlanReason.trim());
+  }
   return form;
 }
 
 /**
  * CYCLE-02.0: một phiên thả giống ghi từ kế hoạch ngày làm Thả giống của bè (`workDayPlanId`), qua đường của bè: bè có chu kỳ đang mở thì phiên vào chu kỳ đó;
  * bè chưa có chu kỳ thì lần lưu này mở chu kỳ theo loại hàu của đợt ươm nguồn của kế hoạch (`cycleStarted`). Ngày, đợt ươm, người phụ trách và đội làm việc
- * là của kế hoạch; kế hoạch hoàn thành khi phiên được lưu.
+ * là của kế hoạch; kế hoạch hoàn thành khi phiên được lưu. `overPlanReason` khác null: người dùng đồng ý vượt lượng giống dự kiến (xem `seedingOverPlanOf`).
  */
-export const recordSeeding = (raftId: string, draft: SeedingDraft, workDayPlanId: string) => {
-  const form = seedingForm(draft);
+export const recordSeeding = (raftId: string, draft: SeedingDraft, workDayPlanId: string, overPlanReason: string | null = null) => {
+  const form = seedingForm(draft, overPlanReason);
   form.append("workDayPlanId", workDayPlanId);
   draft.photos.forEach((photo) => appendPhoto(form, "photos", photo));
   return api<SeedingRecordSaved>(`/api/rafts/${raftId}/seeding-records`, { method: "POST", form });
 };
 
 /** CYCLE-02.2: sửa phiên, kèm lý do. Không gửi ảnh nên ảnh cũ giữ nguyên; luống không nêu phần trăm thì giữ phần cũ. */
-export const correctSeeding = (record: SeedingRecordView, draft: SeedingDraft, reason: string) => {
-  const form = seedingForm(draft);
+export const correctSeeding = (record: SeedingRecordView, draft: SeedingDraft, reason: string, overPlanReason: string | null = null) => {
+  const form = seedingForm(draft, overPlanReason);
   form.append("reason", reason.trim());
   form.append("rowVersion", record.rowVersion);
   return api<SeedingRecordSaved>(`/api/seeding-records/${record.id}`, { method: "PUT", form });

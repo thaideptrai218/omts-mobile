@@ -32,6 +32,7 @@ import {
 import { lanePercentRefusal, percentText, seedingLimits, unknownShares } from "@/features/farming/utils/lanePercents";
 import { openCrewOf } from "@/features/farming/utils/openCrew";
 import { freshSeedingList, lanesText, recordLanesText, seedingChoices } from "@/features/farming/utils/seedingLanes";
+import { overPlanText, type SeedingOverPlan, seedingOverPlanOf } from "@/features/farming/utils/seedingOverPlan";
 import { LockPlanSheet } from "@/features/workforce/components/LockPlanSheet/LockPlanSheet";
 import { getWorkDayPlan } from "@/features/workforce/services/workDayPlanService";
 import {
@@ -145,6 +146,8 @@ export default function SeedingPage() {
   const [openCrew, setOpenCrew] = useState<OpenAttendanceEmployee[] | null>(null);
   // Kế hoạch cần chốt người (máy chủ từ chối PLAN_NOT_LOCKED, hoặc người dùng chọn chốt ngay); phiếu đang nhập được giữ nguyên.
   const [lockAsk, setLockAsk] = useState<PlanLockRequest | null>(null);
+  // Phiên làm chu kỳ vượt lượng giống dự kiến: hỏi lý do rồi gửi lại. `correction` là lý do sửa đã nhập; null khi ghi phiên mới.
+  const [overPlan, setOverPlan] = useState<(SeedingOverPlan & { correction: string | null }) | null>(null);
   const { busy, run } = useAction();
   const { openSnackbar } = useSnackbar();
 
@@ -175,24 +178,35 @@ export default function SeedingPage() {
     if (problem || busy) return;
     if (record) { setReasonFor("correct"); return; }
     if (!planId) { setError("Cần kế hoạch ngày làm Thả giống để ghi phiên mới. Mở Hôm nay và chọn kế hoạch của bè."); return; }
+    await saveNew(null);
+  };
+
+  /** Ghi phiên mới; `overPlanReason` khác null là người dùng đã đồng ý vượt lượng giống dự kiến. */
+  const saveNew = async (overPlanReason: string | null): Promise<boolean> => {
+    const screen = data.data;
+    if (!screen || !planId) return false;
     // Không truyền chữ thành công cho `run`: bị từ chối vì chưa chốt người hay vì phần trăm cũng trả về null mà không phải đã lưu.
     const saved = await run(async () => {
       try {
-        return await recordSeeding(screen.list.raftId, draft, planId);
+        return await recordSeeding(screen.list.raftId, draft, planId, overPlanReason);
       } catch (e) {
+        const over = seedingOverPlanOf(e);
+        if (over) { setOverPlan({ ...over, correction: null }); return null; }
         const request = planLockRequestOf(e);
-        if (request) { setLockAsk(request); return null; }
+        if (request) { setOverPlan(null); setLockAsk(request); return null; }
         const percent = lanePercentRefusal(e);
-        if (percent) { setPercentError(percent); return null; }
+        if (percent) { setOverPlan(null); setPercentError(percent); return null; }
         throw e;
       }
     });
-    if (!saved) return;
+    if (!saved) return false;
+    setOverPlan(null);
     openSnackbar({ text: saved.cycleStarted ? "Đã lưu phiên thả giống và mở chu kỳ nuôi cho bè." : "Đã lưu phiên thả giống.", type: "success", duration: 4000 });
     close();
-    if (saved.offerMarkComplete) { await data.reload(); await askCompletion(saved.record.cycleId); return; }
+    if (saved.offerMarkComplete) { await data.reload(); await askCompletion(saved.record.cycleId); return true; }
     // Kế hoạch đã hoàn thành cùng phiên này: về chi tiết kế hoạch để thấy bản ghi.
     navigate(workPlansPath(screen.plan?.workDate ?? todayIso(), planId), { replace: true });
+    return true;
   };
 
   const locked = async (planCode: string) => {
@@ -201,18 +215,21 @@ export default function SeedingPage() {
     await data.reload();
   };
 
-  const withReason = async (reason: string): Promise<boolean> => {
+  const withReason = async (reason: string, overPlanReason: string | null = null): Promise<boolean> => {
     if (!editing || editing === "new") return false;
     let done: boolean | undefined;
-    if (reasonFor === "correct") {
+    if (reasonFor === "correct" || overPlanReason !== null) {
       done = await run(async () => {
         try {
-          await correctSeeding(editing, draft, reason);
+          await correctSeeding(editing, draft, reason, overPlanReason);
           return true;
         } catch (e) {
+          const over = seedingOverPlanOf(e);
+          if (over) { setReasonFor(null); setOverPlan({ ...over, correction: reason }); return false; }
           const percent = lanePercentRefusal(e);
           if (!percent) throw e;
           setReasonFor(null);
+          setOverPlan(null);
           setPercentError(percent);
           return false;
         }
@@ -223,6 +240,7 @@ export default function SeedingPage() {
     }
     if (!done) return false;
     setReasonFor(null);
+    setOverPlan(null);
     close();
     await data.reload();
     return true;
@@ -377,7 +395,10 @@ export default function SeedingPage() {
       <ReasonSheet visible={reasonFor !== null} busy={busy} required maxLength={CULTIVATION_LIMITS.reason} danger={reasonFor === "remove"}
         title={reasonFor === "remove" ? "Xóa phiên thả giống này?" : "Lưu thay đổi của phiên?"}
         intro={reasonFor === "remove" ? "Phiên bị xóa vẫn còn trong lịch sử thao tác cùng lý do." : "Ghi lý do sửa để người khác hiểu vì sao số liệu đổi."}
-        confirmText={reasonFor === "remove" ? "Xóa phiên" : "Lưu thay đổi"} onClose={() => setReasonFor(null)} onConfirm={withReason} />
+        confirmText={reasonFor === "remove" ? "Xóa phiên" : "Lưu thay đổi"} onClose={() => setReasonFor(null)} onConfirm={(reason) => withReason(reason)} />
+      <ReasonSheet visible={overPlan !== null} busy={busy} required maxLength={CULTIVATION_LIMITS.reason} title="Vượt lượng giống dự kiến"
+        intro={overPlan ? overPlanText(overPlan) : undefined} confirmText="Vẫn lưu phiên" onClose={() => setOverPlan(null)}
+        onConfirm={(reason) => overPlan?.correction != null ? withReason(overPlan.correction, reason) : saveNew(reason)} />
       <LockPlanSheet request={lockAsk} canLock={canLockPlan(loaded?.plan)} askText={askResponsibleText(loaded?.plan)} onClose={() => setLockAsk(null)} onLocked={(code) => void locked(code)} />
       <ConfirmSheet visible={completion !== null && openCrew === null} busy={busy} title="Đánh dấu thả giống xong?" confirmText="Đúng, đã thả xong"
         message={completion && (
