@@ -9,6 +9,7 @@ import { date, money, num } from "@/utils/format";
 const SERVER_FIELD: Record<string, string> = {
   // Nhận đơn cần kế hoạch ngày làm thu hoạch đủ người; đề xuất điều chỉnh không còn được khi đã lập kế hoạch (quyết định 29/11/2026).
   "Work plan": "Kế hoạch ngày làm thu hoạch đủ người",
+  "Harvest lots": "Lô còn dư (phải còn bán được và đủ kg cho số lồng nhận)",
   "Work plan required": "Cần tạo kế hoạch và chọn người phụ trách trước khi phân công",
   "Work plan already assigned": "Kế hoạch đã phân công hoặc mời nhân viên; không thể sửa nội dung ca",
   "Work plan already answered": "Kế hoạch đã có phản hồi",
