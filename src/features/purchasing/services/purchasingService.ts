@@ -13,6 +13,7 @@ import type {
 import type { RaftMaterialCostResult } from "@/features/purchasing/models/RaftMaterialCost";
 import type { SaveSupplier, SupplierListItem, SupplierSearchParams, SupplierView } from "@/features/purchasing/models/Supplier";
 import type { SupplierDebtDetail, SupplierDebtList, SupplierDebtSearchParams, SupplierDebtStatement } from "@/features/purchasing/models/SupplierDebt";
+import type { VatRate } from "@/features/purchasing/models/VatRate";
 import type { SaveSupplierPayment, SupplierPayment, SupplierPaymentSearch, SupplierPaymentSearchParams } from "@/features/purchasing/models/SupplierPayment";
 import type { Paged } from "@/models/Pagination";
 import type { StatementPeriod } from "@/models/Period";
@@ -83,6 +84,11 @@ export function removeSupplierCertificate(id: string, index: number) {
 
 export function listInputItems(filter: InputItemSearchParams = {}) {
   return api<InputItem[]>(`/api/farming-input-items${query({ group: filter.group, statusId: filter.statusId })}`);
+}
+
+/** Các thuế suất GTGT đang dùng. */
+export function listVatRates() {
+  return api<VatRate[]>("/api/vat-rates?active=true");
 }
 
 export function createInputItem(body: SaveInputItem) {
