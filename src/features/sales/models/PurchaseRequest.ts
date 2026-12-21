@@ -172,4 +172,6 @@ export type AcceptPurchaseRequest = {
   pickupDate: string;
   payLaterAgreed: boolean;
   note: string;
+  /** Các lô đã cân còn dư mà đơn được bán từ đó, khi yêu cầu chưa có kế hoạch thu hoạch (quyết định 22/12/2026). */
+  harvestLotIds?: string[];
 };

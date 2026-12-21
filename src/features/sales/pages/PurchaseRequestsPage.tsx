@@ -9,6 +9,9 @@ import { PurchaseBadge, PurchaseFacts, PurchasePager, PURCHASE_FILTERS } from "@
 import SalesGate from "@/features/sales/components/SalesGate/SalesGate";
 import OrderHarvestPlans from "@/features/sales/components/OrderHarvestPlans/OrderHarvestPlans";
 import ProposeTermsSheet from "@/features/sales/components/ProposeTermsSheet/ProposeTermsSheet";
+import StockLots from "@/features/sales/components/StockLots/StockLots";
+import { lotsForSale } from "@/features/sales/services/invoiceService";
+import { lotsCover, stockLotsOf } from "@/features/sales/utils/stockLots";
 import PurchaseWorkPlan from "@/features/sales/components/PurchaseWorkPlan/PurchaseWorkPlan";
 import { Chips } from "@/components/Chips/Chips";
 import { Empty } from "@/components/Empty/Empty";
@@ -16,7 +19,7 @@ import { Loadable } from "@/components/Loadable/Loadable";
 import { ManagePage } from "@/components/ManagePage/ManagePage";
 import { Row } from "@/components/Row/Row";
 import { Rows } from "@/components/Rows/Rows";
-import { harvestPlansOfOrder, orderPlansStaffed } from "@/features/farming/services/harvestPlanService";
+import { harvestPlansOfOrder, orderPlansStaffed, PLAN_STATUS } from "@/features/farming/services/harvestPlanService";
 import { useLoad } from "@/hooks/useLoad";
 import { errorText } from "@/utils/errorText";
 import { date, num, todayIso } from "@/utils/format";
@@ -39,6 +42,13 @@ function Inbox() {
   // Kế hoạch thu hoạch (KHT) của đơn mà yêu cầu tạo ra: hiện ở chi tiết và quyết định nút nhận đơn khi yêu cầu không có kế hoạch ngày làm riêng.
   const orderId = owner ? selected?.salesOrderId ?? null : null;
   const orderPlans = useLoad(() => (orderId ? harvestPlansOfOrder(orderId) : Promise.resolve({ items: [], page: 1, pageSize: 20, total: 0 })), [orderId, selected?.rowVersion]);
+  // Chưa có kế hoạch nào thì đơn có thể bán từ các lô đã cân còn dư (quyết định 22/12/2026).
+  const noPlan = !!owner && !!selected && !selected.workPlan && isAwaitingAnswer(selected.statusId) && (!orderId || (!!orderPlans.data && orderPlans.data.items.every(p => p.statusId === PLAN_STATUS.cancelled)));
+  const productId = noPlan ? selected.productId : null;
+  const stock = useLoad(async () => (productId ? stockLotsOf((await lotsForSale(null)).lots, productId) : []), [productId, selected?.rowVersion]);
+  const [lotIds, setLotIds] = useState<string[]>([]);
+  useEffect(() => setLotIds([]), [selected?.id]);
+  const chosenLots = noPlan ? (stock.data ?? []).filter(lot => lotIds.includes(lot.id)) : [];
   const open = async (id: string) => {
     if (lock.current) return; lock.current = true; setBusy(true); setError(""); setNotice("");
     try { setSelected(await getPurchaseRequest(id)); }
@@ -61,7 +71,7 @@ function Inbox() {
     if (!decision && !note.trim()) { setError("Nhập lý do từ chối cho thương lái."); return; }
     lock.current = true; setBusy(true); setError("");
     try {
-      setSelected(decision ? await acceptPurchaseRequest(selected, { acceptedCages: count!, pickupDate: pickup, payLaterAgreed: payLater, note: note.trim() }) : await declinePurchaseRequest(selected, note.trim()));
+      setSelected(decision ? await acceptPurchaseRequest(selected, { acceptedCages: count!, pickupDate: pickup, payLaterAgreed: payLater, note: note.trim(), ...(chosenLots.length ? { harvestLotIds: chosenLots.map(lot => lot.id) } : {}) }) : await declinePurchaseRequest(selected, note.trim()));
       setDecision(null); setNotice("Đã gửi phản hồi cho thương lái."); await list.reload();
     } catch (e) { setError(errorText(e)); } finally { lock.current = false; setBusy(false); }
   };
@@ -78,7 +88,7 @@ function Inbox() {
   // Quyết định 29/11/2026: chỉ nhận đơn khi việc thu của yêu cầu đã đủ người: kế hoạch ngày làm riêng của yêu cầu (cách cũ của điện thoại), không có thì
   // mọi bè của kế hoạch thu hoạch (KHT) phục vụ đơn, như bản web. Backend kiểm tra lại khi nhận.
   const harvestStaffed = selected?.workPlan ? selected.workPlan.staffed : orderPlansStaffed(orderPlans.data?.items ?? []);
-  const canAccept = !!selected && isAwaitingAnswer(selected.statusId) && harvestStaffed;
+  const canAccept = !!selected && isAwaitingAnswer(selected.statusId) && (harvestStaffed || lotsCover(chosenLots, selected.estimate?.kg ?? null));
   // Không đủ người hoặc muốn đổi bất cứ gì thì gửi điều chỉnh cho thương lái, cả khi đã có kế hoạch; yêu cầu mời ca kiểu cũ thì giữ điều kiện.
   const canPropose = !!owner && !!selected && selected.statusId === PURCHASE_STATUS.awaitingResponse && !selected.staffing;
   const footer = canDecide ? <div className="sheet-actions">
@@ -95,7 +105,8 @@ function Inbox() {
           plans={orderPlans.data} error={orderPlans.error} reload={() => void orderPlans.reload()} canCreate={!selected.workPlan && allowsHarvestPlan(selected.statusId)}
           nextStep="mời đủ người rồi mới nhận đơn." />
       )}
-      {canDecide && !waitingTrader && !canAccept && <div className="button-stack"><p className="form__hint">Chưa nhận đơn được: cần kế hoạch thu hoạch đủ người ở mọi bè. Không đủ người thì gửi điều chỉnh số lồng cho thương lái.</p></div>}
+      {noPlan && <StockLots lots={stock.data} error={stock.error} reload={() => void stock.reload()} neededKg={selected.estimate?.kg ?? null} chosen={lotIds} busy={busy} onChoose={setLotIds} />}
+      {canDecide && !waitingTrader && !canAccept && <div className="button-stack"><p className="form__hint">Chưa nhận đơn được: chọn lô còn dư đủ kg, hoặc cần kế hoạch thu hoạch đủ người ở mọi bè. Không đủ người thì gửi điều chỉnh số lồng cho thương lái.</p></div>}
       {(canPropose || (owner && selected.canCancel)) && <div className="button-stack">
         {canPropose && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setProposing(true)}>Gửi điều chỉnh cho thương lái</Button>}
         {owner && selected.canCancel && <Button fullWidth size="large" variant="secondary" disabled={busy} onClick={() => setCancelling(true)}>Hủy yêu cầu (khách báo hủy)</Button>}
